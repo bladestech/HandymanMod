@@ -62,16 +62,19 @@ Player commands use in-game chat. Use `!hm` as an alternate prefix if the chat i
 | `/hm bank East 1` | Read position, fuel, remaining updates at the current load, wires and spare capacity. |
 | `/hm plan East 1200! 600 80?` | Preview three new feeder loads in watts. Priority goes to critical loads marked !, then ordinary loads, then optional loads marked ?. |
 | `/hm unbind` | Remove the nearest bank from your records without breaking the circuit. |
-| `/hm meter` | Inspect the nearest meter and its lifetime reading at this location. |
+| `/hm meter` | Read current draw, delivered watts, and lifetime totals for the nearest meter. |
 | `/hm trace` | Trace upstream links and check for a disconnected line, empty tank or missing generation capacity. |
 | `/hm survey` | Identify a known utility POI and its reset bounds. This leaves quest machinery untouched. |
 | `/hm offer 171 5` | Offer player 171 a rate of five test credits per million W-updates. Both players must be online for an offer. |
 | `/hm list` | List recent agreements. Use `/hm list 2` for the next page. |
 | `/hm show 1` | Inspect agreement 1, its rate, usage and total paid. |
+| `/hm usage 1` | Preview the current load and projected cost for 1,000 updates on a pending or accepted agreement. |
 | `/hm accept 1` | Customer accepts agreement 1. Only subsequent consumption counts. Use `/hm accept 1 25` to cap total spending on it at 25 test credits. |
 | `/hm cancel 1` | Either party ends agreement 1. |
 
 The planning command makes no wiring changes. It fits up to nine proposed circuits across up to six registered banks. It reserves current measured draw and existing wire slots, ignores offline banks and keeps each proposed feeder on a single bank. Include all relay and meter overhead in your proposed wattage. Variable loads can change after the preview. Bank numbers follow registration order and can change on removal.
+
+Only the seller and customer can preview an agreement. A 7 W lamp at seven credits per million W-updates would cost 0.049 credits over 1,000 updates. The preview uses the last measured load and excludes partial draws that left devices off. It does not reserve a price or limit consumption. A cancelled contract no longer gives access to remote readings.
 
 When an accepted contract draws power, the server transfers exact millionths of test credits from the buyer to the seller. The pilot permits free delivery before acceptance or after cancellation. If the next update would exceed the chosen spending limit or overdraw the account, the contract ends and the circuit stays live. A meter removed by normal block destruction closes the contract. The cumulative location counter survives replacement. A new customer starts a new agreement with zero billed usage.
 

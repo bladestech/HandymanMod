@@ -52,10 +52,7 @@ namespace Handyman {
             if(pm==null || pm.PowerItemDictionary==null)return;
             int missing=0;
             foreach(var s in Book.Sites.ToArray()){
-                var parts=s.Meter.Split(',');
-                int x,y,z;
-                if(parts.Length!=3 || !int.TryParse(parts[0],out x) || !int.TryParse(parts[1],out y) || !int.TryParse(parts[2],out z))throw new InvalidDataException("Invalid meter position.");
-                var node=pm.GetPowerItemByWorldPos(new Vector3i(x,y,z));
+                var node=MeterNode(s.Meter);
                 if(node!=null && node.BlockID==MeterBlock)continue;
                 Book.Removed(s.Meter);
                 missing++;
@@ -70,6 +67,13 @@ namespace Handyman {
                 Changed=true;
                 Debug.LogWarning("[Handyman] Cleared "+missing+" registrations missing from saved circuits.");
             }
+        }
+        internal static PowerItem MeterNode(string key){
+            var parts=key.Split(',');
+            int x,y,z;
+            if(parts.Length!=3 || !int.TryParse(parts[0],out x) || !int.TryParse(parts[1],out y) || !int.TryParse(parts[2],out z))
+                throw new InvalidDataException("Invalid meter position.");
+            return PowerManager.Instance.GetPowerItemByWorldPos(new Vector3i(x,y,z));
         }
         internal static void Flush(){
             try {
@@ -102,6 +106,35 @@ namespace Handyman {
         static readonly ConditionalWeakTable<PowerSource,List<Branch>> cache=new ConditionalWeakTable<PowerSource,List<Branch>>();
         [ThreadStatic] internal static List<Branch> Measuring;
         [ThreadStatic] internal static int Lost;
+        // Read the same cached branch used by accounting, without advancing power.
+        internal static string Reading(PowerItem meter,long rate=0){
+            if(meter==null || meter.BlockID!=HandymanMod.MeterBlock)return "Meter unavailable";
+            PowerItem root=meter;
+            int depth=0;
+            while(root.Parent!=null){
+                if(++depth>65535)return "Circuit too deep";
+                root=root.Parent;
+                if(root.BlockID==HandymanMod.MeterBlock)return "Nested meter, upstream meter counts this line";
+            }
+            var source=root as PowerSource;
+            if(source==null || !source.IsOn || !meter.IsPowered)return "Supply off";
+            List<Branch> branches;
+            if(!Supplying(source) || !cache.TryGetValue(source,out branches))return "No metered draw";
+            foreach(var b in branches){
+                if(b.meter!=meter || b.watts>source.LastPowerUsed)continue;
+                int net=b.watts-b.loss;
+                string text=b.watts+" W drawn, "+net+" W delivered";
+                if(rate>0)text+=" | "+UtilityBook.Credits(net*rate*1000)+" credits per 1000 updates at this load";
+                return text;
+            }
+            return "No metered draw";
+        }
+        static bool Supplying(PowerSource source){
+            if(!source.IsOn || source.LastPowerUsed==0)return false;
+            var panel=source as PowerSolarPanel;
+            if(panel!=null && !panel.HasLight)return false;
+            return !(source is PowerBatteryBank) || (source.Parent==null && source.IsPowered);
+        }
         static void Prefix(PowerSource __instance) {
             Lost=0;
             Measuring=null;
@@ -115,10 +148,7 @@ namespace Handyman {
             Measuring=null;
             var store=HandymanMod.Store;
             List<Branch> branches;
-            if(store==null || !__instance.IsOn || __instance.LastPowerUsed==0 || !cache.TryGetValue(__instance,out branches))return;
-            var panel=__instance as PowerSolarPanel;
-            if(panel!=null && !panel.HasLight)return;
-            if(__instance is PowerBatteryBank && (__instance.Parent!=null || !__instance.IsPowered))return;
+            if(store==null || !Supplying(__instance) || !cache.TryGetValue(__instance,out branches))return;
             foreach(var b in branches){
                 if(!b.meter.IsPowered || b.watts<=0 || b.watts>__instance.LastPowerUsed)continue;
                 try{

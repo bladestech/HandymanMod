@@ -15,8 +15,22 @@
 [lab] ok seller ledger
 [lab] ok preview preserves wiring
 [lab] ok customer receives offer
+[lab] ok private price preview leaves usage unchanged
 [lab] ok simulated customer offer, private access, payment, cap and cancellation
 [lab] ok 48 fuel cutoff forecasts
+[lab] ok 100 mixed trigger cases
+[lab] ok real battery capacity
+[lab] drain 1 refresh=False buffer=172 watts=8 meter=7 loss=0 light=True
+[lab] drain 22 refresh=False buffer=4 watts=8 meter=154 loss=0 light=True
+[lab] drain 23 refresh=False buffer=0 watts=8 meter=161 loss=0 light=True
+[lab] drain 24 refresh=False buffer=0 watts=0 meter=161 loss=0 light=False
+[lab] ok battery cutoff tracks light, refresh False
+[lab] ok real battery capacity
+[lab] drain 1 refresh=True buffer=172 watts=8 meter=7 loss=0 light=True
+[lab] drain 22 refresh=True buffer=4 watts=8 meter=154 loss=0 light=True
+[lab] drain 23 refresh=True buffer=0 watts=4 meter=157 loss=3 light=False
+[lab] drain 24 refresh=True buffer=0 watts=0 meter=157 loss=3 light=False
+[lab] ok battery cutoff tracks light, refresh True
 [lab] ok bank destruction removes plant registration
 [lab] alternate PowerSolarPanel draw=8 on=True usage=70
 [lab] ok alternative supply PowerSolarPanel
@@ -99,4 +113,5 @@
 [lab] ok no stale charges
 [lab] ok service ends on removal
 [lab] ok installer identity callback
+[lab] ok two customers isolated through overload, reversal and reconnect
 [lab] PASS

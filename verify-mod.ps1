@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$Dynamic='dynamic11',[string]$Survey='survey3',[string]$Reset='reset3')
+param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count){
@@ -23,7 +23,25 @@ $exterior=Get-LabEvidence $Reset 2
 foreach($test in 'ok cold 0','ok starting total 700','ok meter excludes overhead 1400','ok buyer ledger','ok seller ledger','ok plant status'){
     if($main -notcontains "[lab] $test"){throw "Missing $test"}
 }
-foreach($test in 'ok separate sibling','ok no stale charges','ok bank destruction removes plant registration','ok 800 variable load and outage ticks','ok switch accounting','ok 48 fuel cutoff forecasts','ok preview preserves wiring','ok series switches 0','ok series switches 1','ok series switches 2','ok series switches 3','ok insufficient charging input','ok charging stopped, battery first True','ok charging stopped, battery first False'){
+foreach($test in 'ok separate sibling',
+    'ok no stale charges',
+    'ok bank destruction removes plant registration',
+    'ok 800 variable load and outage ticks',
+    'ok switch accounting',
+    'ok battery cutoff tracks light, refresh True',
+    'ok battery cutoff tracks light, refresh False',
+    'ok two customers isolated through overload, reversal and reconnect',
+    'ok 100 mixed trigger cases',
+    'ok private price preview leaves usage unchanged',
+    'ok 48 fuel cutoff forecasts',
+    'ok preview preserves wiring',
+    'ok series switches 0',
+    'ok series switches 1',
+    'ok series switches 2',
+    'ok series switches 3',
+    'ok insufficient charging input',
+    'ok charging stopped, battery first True',
+    'ok charging stopped, battery first False'){
     if($dyn -notcontains "[lab] $test"){throw "Missing $test"}
 }
 if(@($sites -match '^\[lab\] report .*Quest resets can affect chunks').Count -ne 2){throw 'Expected two utility locations with chunk bounds'}

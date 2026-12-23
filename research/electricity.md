@@ -48,3 +48,34 @@ The test put a car battery eight charge steps below full into a stock battery ba
 A V3.5.0 b16 industrial bank refills its buffer by 11,250 when there is enough room. Consuming the final fuel unit switches the source off before that update delivers power. For a running bank under steady load the useful amount is the current buffer plus fuel times the refill size, less the full buffer capacity. Divide positive amounts by measured demand and round up to predict remaining powered updates. A zero or negative amount means refuel before the next update. An idle line has no time estimate.
 
 The dedicated test compared this forecast to native shutdown for four loads (8, 499, 1,000 and 3,000 W), four initial buffers (0, 3,750, 3,751 and 15,000) and three initial fuel counts (1, 2 and 4). All 48 matched. Changes in consumption or a refill invalidate a previous forecast. See dynamic.txt.
+
+## Trigger pairs and the price preview
+
+The server tried all 25 ordered pairs of vanilla switch, timer, motion, pressure plate and tripwire types with four input combinations. Each case ran for four generator updates. The trigger classes received a 1 W test requirement and the end load used 7 W. Two sensors (motion, plate or tripwire) both consumed their control power and either active sensor could turn on the load. Other combinations required both active, and an inactive upstream control kept the downstream one from drawing. All 100 matched both the source draw and the meter after excluding its own overhead. The test sets sensed states directly and selects always-on or disabled timer schedules. It does not simulate a character crossing a plate or a time boundary.
+
+The participant simulation also verified a 7 W price preview on a pending offer, denial to a third party, a reading for the seller after acceptance, and denial to the buyer after cancellation. None of the queries advance power or debit an account. They reuse the measurements used for the last billing update.
+
+## Battery depletion and cached demand
+
+A battery with two remaining charge steps supplied 180 units to a 1 W meter and a 7 W light. The bank had four units left after 22 updates. The last update depended on whether the game reused its previous demand calculation.
+
+| On update 23 | Lamp powered | Cumulative downstream draw | Unbilled | Billable |
+| --- | --- | --- | --- | --- |
+| Unchanged circuit | Yes | 161 | 0 | 161 |
+| Forced demand refresh | No | 157 | 3 | 154 |
+
+In the first case vanilla still reported 8 W and the lamp remained powered for that last update. A forced refresh only sent the remaining 4 W, including 1 W to the meter. The last 3 W failed to power the lamp and were excluded. Both lamps were off by update 24. The test compares the running bill to the actual powered state on every update through 30. Billing follows powered service as simulated by the game. It does not attempt to correct vanilla energy conservation.
+
+## One supplier serving two customers
+
+Two branches each drew 1 W for a meter and 7 W for a lamp. Each buyer had a separate agreement at a different price. The test ran six updates in each phase.
+
+| Phase | North draw after meter | South draw after meter |
+| --- | ---: | ---: |
+| 16 W available | 7 | 7 |
+| 13 W available | 7 | 4 |
+| 13 W with branch order reversed | 4 | 7 |
+| South disconnected | 7 | 0 |
+| Both reconnected at 16 W | 7 | 7 |
+
+North drew 192 W-updates and South drew 150. Each had 24 unbilled W-updates. The buyers paid 504 and 1,386 microcredits respectively. Each update checked the two balances, seller revenue, individual draw and losses. The circuit uses actual vanilla power classes with simulated accounts. It also shows why the dispatch preview cannot guarantee fairness when overloaded. Vanilla allocation depended on branch order.

@@ -137,14 +137,18 @@ namespace Handyman {
                 }else if(op=="meter"){
                     var p=Near(who);
                     var node=PowerManager.Instance.GetPowerItemByWorldPos(p);
-                    result=HandymanMod.Key(p)+" | "+(node!=null && node.IsPowered?"on":"off")+" | "+HandymanMod.Total(p)+" W-updates drawn, "+HandymanMod.Loss(p)+" unbilled from partial loads.";
+                    result=HandymanMod.Key(p)+" | "+SourceTick.Reading(node)+" | "+HandymanMod.Total(p)+" W-updates drawn, "+HandymanMod.Loss(p)+" unbilled from partial loads.";
+                }else if(op=="usage" && args.Length==3){
+                    var c=b.Get(actor,Number(args[2]));
+                    if(c.Status==ServiceAgreementStatus.Cancelled)throw new InvalidOperationException("Agreement closed. Use /hm show for past charges.");
+                    result="#"+c.Number+" "+c.Status+" | "+SourceTick.Reading(HandymanMod.MeterNode(c.MeterId),c.MicroCreditsPerWattTick);
                 }else if(op=="offer" && args.Length==4){
                     var target=who.Find(Number(args[2]));
                     if(target==null || target.Id==null)throw new InvalidOperationException("Customer must be online. Ask for their /hm account number.");
                     var c=b.Offer(actor,target.Id.CombinedString,HandymanMod.Key(Near(who)),Number(args[3]));
                     HandymanMod.Flush();
                     if(HandymanMod.Book==null)throw new InvalidOperationException("Server save failed. Accounting suspended.");
-                    target.Send(Details(b,c)+". Test credits only. /hm accept "+c.Number+" [limit] or /hm cancel "+c.Number);
+                    target.Send(Details(b,c)+". Test credits only. /hm usage "+c.Number+", /hm accept "+c.Number+" [limit] or /hm cancel "+c.Number);
                     result="Offered "+Details(b,c);
                 }else if(op=="statement"){
                     result=b.Statement(actor);
@@ -156,7 +160,7 @@ namespace Handyman {
                     if(op=="cancel")b.Cancel(actor,id);
                     result=Details(b,b.Get(actor,id));
                 }else{
-                    who.Send("/hm account | statement | company <name> | offer <player number> <rate 1-100> | list | show, accept or cancel <number>. Test credits only.");
+                    who.Send("/hm account | statement | company <name> | offer <player number> <rate 1-100> | list | show, usage, accept or cancel <number>. Test credits only.");
                     who.Send("/hm plants | bind <name> | unbind | plant <name> | bank <name> <number> | plan <name> <loads>");
                     result="/hm survey | inspect | commission | site | meter | trace";
                 }

@@ -46,9 +46,9 @@ The original [relay trial](relay-results.csv) used a real player, unloaded chunk
 
 ## Next automated experiment
 
-Test two independent paying meters under one generator at the same time. Extend `tests/Dynamic.cs` using fresh synthetic positions and separate buyer identities. The current sibling fixture uses an unmetered load. Start both branches below capacity, force an overload on only the second, then change their order and let vanilla update several times with no topology changes. Record the powered devices, raw draw, unbilled partial draw, and each customer's balance. Disconnect one branch while leaving its contract open, then reattach it. Confirm the other customer is unaffected except for the power that becomes available. Check conservation of buyer and seller credits and that a remote usage preview has no side effects.
+The Dynamic suite now covers two simultaneous paying branches on one generator, overload in both wiring orders, disconnect and reconnect. Both customers and supplier balanced over 30 updates. Battery depletion with and without a demand refresh also passed. See the last sections of research/electricity.md. Keep the bill tied to the powered state. A nearly empty vanilla battery can supply one extra cached update.
 
-Run the Dynamic suite first. For a meaningful change to accounting, also run the cold restart pair using the new DLL. Add explicit assertions to `verify-mod.ps1` when new scenarios pass. Use the existing pilot economy. This test directly addresses billing isolation on a shared plant and requires no decision about pooling multiple sources.
+Extend the shared-supply test to a saved physical circuit. Place two real service meters and lamps on independent branches. Record both meter keys and contract numbers, stop cleanly, restart with the same save and compare account balances before advancing power. Interrupt one branch and verify only its customer stops paying. Confirm that the other account keeps its rate and that reconnecting does not duplicate a charge. The existing cold fixture covers a single paying line. Keep the active pilot currency and avoid making any decisions about shared generation.
 
 ## Next decisions
 
