@@ -80,3 +80,7 @@ The vanilla grid runs while a player is present anywhere on the server. Expect e
 ## Test status
 
 Server-side tests simulate placement and invoke the game's electrical methods. They do not prove the real client user interface, mesh rendering, private reply display, installer assignment during networked placement or two-player trading. Do not use this pilot for a public economy. Shared generation between independent banks, direct operation of existing machinery, custom models and HVAC remain in development.
+
+## Original model preview
+
+The [HM-07 service meter](https://github.com/bladestech/HandymanMod/blob/main/art/README.md) is a Sculta prototype for the future client pack. The downloadable server build still uses the stock visual.
