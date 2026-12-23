@@ -36,3 +36,15 @@ Synthetic measurements used plain PowerItem objects, preallocated with an incomi
 ## Reproduction
 
 Use limits-server.ps1 on a fresh trial and repeat with -Restart. No player is required. The test drives native generator updates explicitly. See limits.txt for the corrected supply tests and restart.txt for the original physical circuits. An earlier synthetic supply test did not flag the initial load change and recorded zeroes. It was discarded and repeated with the flag set. The earlier multiplayer experiment in ../relay-results.csv used a real connected player and the native server scheduler.
+
+## Real switch and battery classes in a controlled circuit
+
+The dynamic suite drives vanilla classes on the dedicated server with no players connected. With two 1 W switches in series ahead of a 7 W load, the first switch drew 1 W when open regardless of the second. Closing only the first drew 2 W. Closing both drew 9 W. The service meter itself used an additional 1 W that never appeared on the bill. Motion sensors, pressure plates and mixed trigger rules need separate tests.
+
+The test put a car battery eight charge steps below full into a stock battery bank behind a meter. Four available watts produced no charge. Five available watts restored all eight steps over the run and metered 40 W-updates. The reading then stayed at 40 for four more updates. With the generator updated first the initial refill also ran on the battery's own update, so the cell reached full one update before upstream demand settled. With the bank first the readings tracked the charge steps exactly. These results cover explicit calls in both orders. Player-driven scheduler timing and battery discharge under load remain separate checks.
+
+## Fuel warning
+
+A V3.5.0 b16 industrial bank refills its buffer by 11,250 when there is enough room. Consuming the final fuel unit switches the source off before that update delivers power. For a running bank under steady load the useful amount is the current buffer plus fuel times the refill size, less the full buffer capacity. Divide positive amounts by measured demand and round up to predict remaining powered updates. A zero or negative amount means refuel before the next update. An idle line has no time estimate.
+
+The dedicated test compared this forecast to native shutdown for four loads (8, 499, 1,000 and 3,000 W), four initial buffers (0, 3,750, 3,751 and 15,000) and three initial fuel counts (1, 2 and 4). All 48 matched. Changes in consumption or a refill invalidate a previous forecast. See dynamic.txt.

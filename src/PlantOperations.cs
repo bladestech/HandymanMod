@@ -21,7 +21,28 @@ namespace Handyman {
         }
         static int Available(PowerGenerator g){
             if(g==null || !g.IsOn || g.CurrentFuel==0 || g.Children.Count>=9)return 0;
+            if(RemainingUpdates(g)==0)return 0;
             return Math.Max(0,g.MaxOutput-g.LastPowerUsed);
+        }
+        // The last refill trips ShouldAutoTurnOff before it can feed the line.
+        // The industrial buffer can always supply a full tick between refills.
+        public static long RemainingUpdates(PowerGenerator g){
+            if(!g.IsOn || g.CurrentFuel==0)return 0;
+            int refill=(int)g.OutputPerFuel;
+            if(refill<=0 || refill!=g.OutputPerFuel || g.MaxPower-refill<g.MaxOutput ||
+                refill<g.MaxOutput || g.CurrentPower>g.MaxPower)return -1;
+            long usable=g.CurrentPower+(long)g.CurrentFuel*refill-g.MaxPower;
+            if(usable<=0)return 0;
+            int draw=g.LastPowerUsed;
+            return draw==0 ? -1 : (usable+draw-1)/draw;
+        }
+        static string FuelReport(PowerGenerator g){
+            if(g.CurrentFuel==0)return "empty, refuel";
+            if(!g.IsOn)return "off";
+            long ticks=RemainingUpdates(g);
+            if(ticks==0)return "refuel before next update";
+            if(ticks<0)return g.LastPowerUsed==0?"idle":"on";
+            return "on, ~"+ticks+" updates at this load";
         }
         public static string Plan(UtilityBook book,string actor,string name,string[] loads){
             var banks=book.Plant(actor,name).Select(Resolve).ToArray();
@@ -34,7 +55,7 @@ namespace Handyman {
             var g=Resolve(unit);
             string prefix="B"+number+" at "+unit.X+","+unit.Y+","+unit.Z;
             if(g==null)return prefix+" unavailable.";
-            return prefix+" | "+(g.IsOn?"on":"off")+" | fuel "+g.CurrentFuel+" | "+g.LastPowerUsed+"/"+g.MaxOutput+" W | "+g.Children.Count+"/9 wires | "+Available(g)+" W for new direct loads.";
+            return prefix+" | "+FuelReport(g)+" | fuel "+g.CurrentFuel+" | "+g.LastPowerUsed+"/"+g.MaxOutput+" W | "+g.Children.Count+"/9 wires | "+Available(g)+" W for new direct loads.";
         }
         public static string Summary(UtilityBook book,string actor,string name) {
             int banks=0,running=0,unavailable=0,empty=0;

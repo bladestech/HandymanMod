@@ -59,11 +59,11 @@ Player commands use in-game chat. Use `!hm` as an alternate prefix if the chat i
 | `/hm bind East` | Register the nearest industrial bank you own under the plant East. Repeat beside each bank. |
 | `/hm plants` | List your first ten plant names. |
 | `/hm plant East` | Check generation, fuel and availability, including remote banks. |
-| `/hm bank East 1` | Read bank 1 coordinates, fuel, direct outputs and usable spare capacity. |
+| `/hm bank East 1` | Read position, fuel, remaining updates at the current load, wires and spare capacity. |
 | `/hm plan East 1200! 600 80?` | Preview three new feeder loads in watts. Priority goes to critical loads marked !, then ordinary loads, then optional loads marked ?. |
 | `/hm unbind` | Remove the nearest bank from your records without breaking the circuit. |
 | `/hm meter` | Inspect the nearest meter and its lifetime reading at this location. |
-| `/hm trace` | Trace upstream links to the source, including remote links. |
+| `/hm trace` | Trace upstream links and check for a disconnected line, empty tank or missing generation capacity. |
 | `/hm survey` | Identify a known utility POI and its reset bounds. This leaves quest machinery untouched. |
 | `/hm offer 171 5` | Offer player 171 a rate of five test credits per million W-updates. Both players must be online for an offer. |
 | `/hm list` | List recent agreements. Use `/hm list 2` for the next page. |

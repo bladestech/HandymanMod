@@ -37,7 +37,10 @@ namespace Handyman {
             var source=node as PowerSource;
             if(source==null)return "Incoming line ends without a source at "+HandymanMod.Key(node.Position)+".";
             string state;
-            if(!source.IsOn)state="Source off";
+            var generator=source as PowerGenerator;
+            if(generator!=null && generator.CurrentFuel==0)state="Source off, fuel empty";
+            else if(!source.IsOn)state="Source off";
+            else if(generator!=null && generator.MaxOutput==0)state="No generator capacity, check engines";
             else if(fault!=null)state="First unpowered block "+HandymanMod.Key(fault.Position);
             else state=meter.IsPowered?"Supply on":"Supply unavailable";
             return state+" | "+links+" spans, "+Math.Round(distance)+" m | source load "+source.LastPowerUsed+" / "+source.MaxOutput+" W.";

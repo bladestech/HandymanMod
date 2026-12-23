@@ -13,8 +13,10 @@
 [lab] ok trace outage
 [lab] ok buyer ledger
 [lab] ok seller ledger
+[lab] ok preview preserves wiring
 [lab] ok customer receives offer
 [lab] ok simulated customer offer, private access, payment, cap and cancellation
+[lab] ok 48 fuel cutoff forecasts
 [lab] ok bank destruction removes plant registration
 [lab] alternate PowerSolarPanel draw=8 on=True usage=70
 [lab] ok alternative supply PowerSolarPanel
@@ -30,6 +32,66 @@
 [lab] ok one billing boundary per path
 [lab] switch on=8 off=1
 [lab] ok switch accounting
+[lab] switches 0 draw=2 metered=4
+[lab] ok series switches 0
+[lab] switches 1 draw=3 metered=8
+[lab] ok series switches 1
+[lab] switches 2 draw=2 metered=4
+[lab] ok series switches 2
+[lab] switches 3 draw=10 metered=36
+[lab] ok series switches 3
+[lab] ok insufficient charging input
+[lab] charging 1 restored=2 metered=5
+[lab] ok battery tick 1
+[lab] charging 2 restored=3 metered=10
+[lab] ok battery tick 2
+[lab] charging 3 restored=4 metered=15
+[lab] ok battery tick 3
+[lab] charging 4 restored=5 metered=20
+[lab] ok battery tick 4
+[lab] charging 5 restored=6 metered=25
+[lab] ok battery tick 5
+[lab] charging 6 restored=7 metered=30
+[lab] ok battery tick 6
+[lab] charging 7 restored=8 metered=35
+[lab] ok battery tick 7
+[lab] charging 8 restored=8 metered=40
+[lab] ok battery tick 8
+[lab] charging 9 restored=8 metered=40
+[lab] ok battery tick 9
+[lab] charging 10 restored=8 metered=40
+[lab] ok battery tick 10
+[lab] charging 11 restored=8 metered=40
+[lab] ok battery tick 11
+[lab] charging 12 restored=8 metered=40
+[lab] ok battery tick 12
+[lab] ok charging stopped, battery first False
+[lab] ok insufficient charging input
+[lab] charging 1 restored=1 metered=5
+[lab] ok battery tick 1
+[lab] charging 2 restored=2 metered=10
+[lab] ok battery tick 2
+[lab] charging 3 restored=3 metered=15
+[lab] ok battery tick 3
+[lab] charging 4 restored=4 metered=20
+[lab] ok battery tick 4
+[lab] charging 5 restored=5 metered=25
+[lab] ok battery tick 5
+[lab] charging 6 restored=6 metered=30
+[lab] ok battery tick 6
+[lab] charging 7 restored=7 metered=35
+[lab] ok battery tick 7
+[lab] charging 8 restored=8 metered=40
+[lab] ok battery tick 8
+[lab] charging 9 restored=8 metered=40
+[lab] ok battery tick 9
+[lab] charging 10 restored=8 metered=40
+[lab] ok battery tick 10
+[lab] charging 11 restored=8 metered=40
+[lab] ok battery tick 11
+[lab] charging 12 restored=8 metered=40
+[lab] ok battery tick 12
+[lab] ok charging stopped, battery first True
 [lab] ok separate sibling
 [lab] ok no downstream load
 [lab] ok rewire

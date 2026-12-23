@@ -13,9 +13,12 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 - [x] Run a real prefab reset in a disposable world. Equipment sharing an edge chunk disappeared on restart. A separate exterior chunk passed.
 - [x] Test virtual customer offers, privacy, overload discounts, removal, named plant reporting and account persistence.
 
+- [x] Verify two switches in series, charging in both update orders, and generator fuel forecasts at 48 operating points.
+- [x] Create and inspect an original HM-07 model with Sculta. Integration into the client pack remains open.
+
 ## Development priorities
 
-1. Validate combined trigger behavior and real battery charging. Extend operator diagnostics for outages and fuel shortages.
+1. Test mixed motion, timer and pressure triggers. Compare battery discharge and upstream charging with a player driving the normal scheduler.
 2. Validate dedicated-server chat, account ownership, crafting, long-wire placement and visibility with a stock client. Test two distinct connected players before treating the economy as multiplayer-ready.
 3. Confirm inspection during an actual player quest. The simulator used the running state on the original generator. Extend commissioning to other verified sites.
 4. Named plants group independent generator banks for operations reporting. Determine how independent generators should share a load, then test isolation and failures. Avoid direct multi-parent wiring in vanilla.

@@ -71,8 +71,69 @@ public partial class Lab {
         long off=HandymanMod.Total(pos);
         Debug.Log("[lab] switch on="+(on-total-8)+" off="+(off-on));
         Check(on-total-8==8 && off-on==1,"switch accounting");
+        var second=new PowerTrigger{Parent=trigger,RequiredPower=1,TriggerType=PowerTrigger.TriggerTypes.Switch};
+        trigger.Children.Clear();trigger.Children.Add(second);
+        second.Children.Add(light);light.Parent=second;
+        for(int mask=0;mask<4;mask++){
+            trigger.IsTriggered=(mask&1)!=0;
+            second.IsTriggered=(mask&2)!=0;
+            long start=HandymanMod.Total(pos);
+            g.hasChangesLocal=true;
+            for(int tick=0;tick<4;tick++)g.Update();
+            int demand=mask==3?9:mask==1?2:1;
+            Debug.Log("[lab] switches "+mask+" draw="+g.LastPowerUsed+" metered="+(HandymanMod.Total(pos)-start));
+            Check(HandymanMod.Total(pos)-start==4*demand && g.LastPowerUsed==1+demand,"series switches "+mask);
+        }
+        ChargeBattery(g,meter,false);
+        ChargeBattery(g,meter,true);
+    }
+    void ChargeBattery(PowerGenerator g,PowerItem meter,bool batteryFirst){
+        var pos=meter.Position;
+        var bank=new PowerBatteryBank{BlockID=(ushort)Block.GetBlockValue("batterybank").type};
+        bank.SetValuesFromBlock();
+        var cell=new ItemStack(ItemClass.GetItem("carBattery"),1);
+        cell.itemValue.UseTimes=8;
+        bank.Stacks=new[]{cell};
+        bank.Parent=meter;bank.isOn=true;
+        meter.Children.Clear();meter.Children.Add(bank);
+        long baseline=HandymanMod.Total(pos);
+        g.MaxOutput=5;g.hasChangesLocal=true;g.Update();bank.Update();
+        Check(cell.itemValue.UseTimes==8 && HandymanMod.Total(pos)==baseline,"insufficient charging input");
+        g.MaxOutput=6;g.hasChangesLocal=true;
+        for(int tick=1;tick<=12;tick++){
+            if(batteryFirst)bank.Update();
+            g.Update();
+            if(!batteryFirst)bank.Update();
+            int restored=8-(int)cell.itemValue.UseTimes;
+            Debug.Log("[lab] charging "+tick+" restored="+restored+" metered="+(HandymanMod.Total(pos)-baseline));
+            Check(Math.Abs(restored-Math.Min(tick,8))<=1 && HandymanMod.Total(pos)-baseline==5*Math.Min(tick,8),"battery tick "+tick);
+        }
+        Check(cell.itemValue.UseTimes==0 && bank.LastInputAmount==0 && g.LastPowerUsed==1 && HandymanMod.Loss(pos)==20,"charging stopped, battery first "+batteryFirst);
+    }
+    void FuelRange(){
+        int cases=0;
+        foreach(ushort load in new ushort[]{8,499,1000,3000})
+        foreach(ushort buffer in new ushort[]{0,3750,3751,15000})
+        foreach(ushort fuel in new ushort[]{1,2,4}){
+            var gen=new PowerGenerator{MaxPower=15000,CurrentPower=buffer,OutputPerFuel=11250,
+                MaxOutput=3000,CurrentFuel=fuel,isOn=true,hasChangesLocal=true};
+            var light=new PowerItem{Parent=gen,RequiredPower=load};
+            gen.Children.Add(light);
+            gen.Update();
+            long expected=PlantOperations.RemainingUpdates(gen);
+            int count=0;
+            while(gen.IsOn && count<8000){
+                gen.Update();
+                if(gen.IsOn)count++;
+            }
+            if(expected!=count || gen.IsOn || !Reports.Trace(light).Contains("fuel empty"))
+                throw new Exception("Fuel estimate "+load+"/"+buffer+"/"+fuel+" expected "+expected+" actual "+count);
+            cases++;
+        }
+        Check(cases==48,"48 fuel cutoff forecasts");
     }
     void Dynamic(PowerGenerator g,UtilityBook book,long total){
+        FuelRange();
         w.SetBlock(new Vector3i(1708,45,1810),BlockValue.Air,true,true);
         Check(book.Units.Count==1,"bank destruction removes plant registration");
         Alternate(new PowerSolarPanel{HasLight=true,lightUpdateTime=Time.time+1000},1);

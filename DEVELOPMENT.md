@@ -23,7 +23,7 @@ Run one at a time. Use fresh trial names. Each trial writes a private, unlisted,
 .\test-mod.ps1 -Trial sites01 -Suite Survey
 .\test-mod.ps1 -Trial reset01 -Suite Reset
 .\test-mod.ps1 -Trial reset01 -Restart
-.\verify-mod.ps1 -Integration integration01 -Dynamic dynamic01 -Survey sites01
+.\verify-mod.ps1 -Integration integration01 -Dynamic dynamic01 -Survey sites01 -Reset reset01
 ```
 
 Restart uses the original trial files. Never copy a lab DLL into a playable world. Reset intentionally rebuilds a Navezgane quest site in the temporary world. Laboratory tests call the game power update method explicitly while nobody is connected. The earlier multiplayer relay trial with a real player used the game scheduler. Results and known limitations live in research. A packaging build does not launch a server.
