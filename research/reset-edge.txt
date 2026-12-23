@@ -1,0 +1,15 @@
+[lab] ok expected world fixture
+[lab] ok same edge chunk
+[lab] ok before external nodes
+[lab] ok before external service
+[lab] ok inside control
+[lab] ok reset replaced interior block
+[lab] interior node retained=False
+[lab] ok outside meter survived
+[lab] ok after external nodes
+[lab] ok after external service
+[lab] PASS
+2026-12-23T09:10:47 140.128 INF Removing power item at (-548, 58, -450) as the chunk data no longer exists
+2026-12-23T09:10:47 140.130 INF Removing power item at (-548, 58, -453) as the chunk data no longer exists
+[lab] ok cold after reset
+[lab] FAIL System.Exception: restart external nodes

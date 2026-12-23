@@ -1,0 +1,39 @@
+[Handyman] Meters ready
+[lab] generator 3000 capacity 15000 fuel 900
+[lab] ok industrial generator
+[lab] ok stock wire tool
+[lab] ok transmission tool
+[lab] ok starting total 0
+[lab] ok two 100 m links
+[lab] East | 1/2 running | 8 W drawn, 3000 W switched on, 3500 W installed | fuel 1349 | 0 empty, 0 missing. Independent lines.
+[lab] ok plant status
+[lab] ok trace 100 m supply
+[lab] ok meter excludes overhead 700
+[lab] ok outage
+[lab] ok trace outage
+[lab] ok buyer ledger
+[lab] ok seller ledger
+[lab] PASS
+[Handyman] Cleared 2 registrations missing from saved circuits.
+[Handyman] Meters ready
+[lab] ok cold 0
+[lab] ok cold 1
+[lab] ok cold 2
+[lab] generator 3000 capacity 15000 fuel 899
+[lab] ok industrial generator
+[lab] ok stock wire tool
+[lab] ok transmission tool
+[lab] ok missing service retired
+[lab] ok missing bank retired
+[lab] ok customer cap persisted
+[lab] ok starting total 700
+[lab] ok two 100 m links
+[lab] East | 1/2 running | 8 W drawn, 3000 W switched on, 3500 W installed | fuel 1349 | 0 empty, 0 missing. Independent lines.
+[lab] ok plant status
+[lab] ok trace 100 m supply
+[lab] ok meter excludes overhead 1400
+[lab] ok outage
+[lab] ok trace outage
+[lab] ok buyer ledger
+[lab] ok seller ledger
+[lab] PASS

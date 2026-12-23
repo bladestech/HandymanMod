@@ -1,0 +1,30 @@
+2026-12-23T08:18:25 0.072 INF Version: V 3.5.0 (b16) Compatibility Version: V 3.5.0, Build: WindowsPlayer 64 Bit
+[probe] armed
+[probe] waiting for mask 3
+[probe] entities [TE] PowerSource/104, 45, 104, blocks=generatorbank,industrialLight01_player
+[probe] stage=1 mask=3 source=PowerGenerator load=PowerConsumerToggle
+[probe] idle start fuel=100 buffer=0 demand=7 max=50
+[probe] stage=1 mask=3 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=True,True same=True,True fuel=100 buffer=0
+[probe] after 2500 fuel=98 buffer=5000 used=7 powered=True
+[probe] waiting for mask 2
+[probe] stage=2 mask=2 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=False,True same=True,True fuel=98 buffer=5000
+[probe] after 2500 fuel=96 buffer=10000 used=7 powered=True
+[probe] waiting for mask 3
+[probe] stage=3 mask=3 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=True,True same=True,True fuel=96 buffer=10000
+[probe] after 2500 fuel=95 buffer=3750 used=7 powered=True
+[probe] waiting for mask 1
+[probe] stage=4 mask=1 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=True,False same=True,True fuel=95 buffer=3750
+[probe] after 2500 fuel=93 buffer=8750 used=7 powered=True
+[probe] waiting for mask 0
+[probe] stage=5 mask=0 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=False,False same=True,True fuel=93 buffer=8750
+[probe] after 2500 fuel=92 buffer=2500 used=7 powered=True
+[probe] waiting for mask 3
+[probe] stage=6 mask=3 source=PowerGenerator load=PowerConsumerToggle
+[probe] attached=True,True same=True,True fuel=92 buffer=2500
+[probe] after 2500 fuel=90 buffer=7500 used=7 powered=True
+[probe] complete

@@ -1,0 +1,15 @@
+<configs>
+  <append xpath="/items">
+    <item name="hmLineTool">
+      <property name="Extends" value="meleeToolWireTool"/>
+      <property name="CustomIcon" value="meleeToolWireTool"/>
+      <property name="CustomIconTint" value="F8B949"/>
+      <property name="DescriptionKey" value="hmLineToolDesc"/>
+      <property class="Action1">
+        <property name="Class" value="ConnectPower"/>
+        <property name="WireOffset" value="-.2,-.1,-.1"/>
+        <property name="MaxWireLength" value="106"/>
+      </property>
+    </item>
+  </append>
+</configs>

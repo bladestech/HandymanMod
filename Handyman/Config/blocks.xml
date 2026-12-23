@@ -1,0 +1,21 @@
+<configs>
+  <append xpath="/blocks">
+    <!-- Six ungraded engines supply half the nominal output each. Buffer headroom exceeds a full draw. -->
+    <block name="hmIndustrialGenerator">
+      <property name="Extends" value="generatorbank"/>
+      <property name="CustomIcon" value="generatorBankA"/>
+      <property name="CustomIconTint" value="F8B949"/>
+      <property name="OutputPerStack" value="1000"/>
+      <property name="MaxPower" value="15000"/>
+      <property name="OutputPerFuel" value="11250"/>
+      <property name="DescriptionKey" value="hmIndustrialGeneratorDesc"/>
+    </block>
+    <block name="hmServiceMeter">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="electricwirerelay"/>
+      <property name="CustomIconTint" value="50DCCC"/>
+      <property name="RequiredPower" value="1"/>
+      <property name="DescriptionKey" value="hmServiceMeterDesc"/>
+    </block>
+  </append>
+</configs>

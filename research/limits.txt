@@ -1,0 +1,56 @@
+[limits] reload=False
+[limits] engines=1 output=50 capacity=12250 perFuel=11250
+[limits] engines=2 output=100 capacity=12250 perFuel=11250
+[limits] engines=3 output=150 capacity=12250 perFuel=11250
+[limits] engines=4 output=200 capacity=12250 perFuel=11250
+[limits] engines=5 output=250 capacity=12250 perFuel=11250
+[limits] engines=6 output=300 capacity=12250 perFuel=11250
+[limits] line=0 loaded=302 links=301 powered=300 last=False watts=300 fuel=897 max=300
+[limits] line=1 loaded=3 links=2 powered=2 last=True watts=8 fuel=899 max=300
+[limits] line=2 loaded=10 links=9 powered=9 last=True watts=9 fuel=899 max=300
+[limits] wire XML=106 default=15
+[limits] refresh=False wraps=0 requested=300 bufferCap=12250 refill=11250 first=300 mean=300 full=1000/1000
+[limits] refresh=True wraps=0 requested=300 bufferCap=12250 refill=11250 first=300 mean=300 full=1000/1000
+[limits] refresh=False wraps=0 requested=1000 bufferCap=12250 refill=11250 first=1000 mean=1000 full=1000/1000
+[limits] refresh=True wraps=0 requested=1000 bufferCap=12250 refill=11250 first=1000 mean=1000 full=1000/1000
+[limits] refresh=False wraps=0 requested=1001 bufferCap=12250 refill=11250 first=1001 mean=1001 full=1000/1000
+[limits] refresh=True wraps=0 requested=1001 bufferCap=12250 refill=11250 first=1001 mean=1001 full=1000/1000
+[limits] refresh=False wraps=0 requested=1002 bufferCap=12250 refill=11250 first=1002 mean=1002 full=1000/1000
+[limits] refresh=True wraps=0 requested=1002 bufferCap=12250 refill=11250 first=1002 mean=1002 full=1000/1000
+[limits] refresh=False wraps=0 requested=1500 bufferCap=12250 refill=11250 first=1500 mean=1500 full=1000/1000
+[limits] refresh=True wraps=0 requested=1500 bufferCap=12250 refill=11250 first=1500 mean=1500 full=1000/1000
+[limits] refresh=False wraps=137 requested=3000 bufferCap=12250 refill=11250 first=3000 mean=3000 full=1000/1000
+[limits] refresh=True wraps=0 requested=3000 bufferCap=12250 refill=11250 first=3000 mean=2812.5 full=750/1000
+[limits] refresh=False wraps=366 requested=5000 bufferCap=12250 refill=11250 first=5000 mean=5000 full=1000/1000
+[limits] refresh=True wraps=0 requested=5000 bufferCap=12250 refill=11250 first=5000 mean=3751.25 full=667/1000
+[limits] refresh=False wraps=275 requested=6000 bufferCap=12250 refill=11250 first=6000 mean=6000 full=1000/1000
+[limits] refresh=True wraps=0 requested=6000 bufferCap=12250 refill=11250 first=6000 mean=5625 full=500/1000
+[limits] refresh=False wraps=0 requested=11250 bufferCap=12250 refill=11250 first=11250 mean=11250 full=1000/1000
+[limits] refresh=True wraps=0 requested=11250 bufferCap=12250 refill=11250 first=11250 mean=11250 full=1000/1000
+[limits] refresh=False wraps=550 requested=12250 bufferCap=12250 refill=11250 first=12250 mean=12250 full=1000/1000
+[limits] refresh=True wraps=0 requested=12250 bufferCap=12250 refill=11250 first=12250 mean=11250 full=0/1000
+[limits] refresh=False wraps=550 requested=65535 bufferCap=12250 refill=11250 first=12250 mean=12250 full=0/1000
+[limits] refresh=True wraps=0 requested=65535 bufferCap=12250 refill=11250 first=12250 mean=11250 full=0/1000
+[limits] refresh=False wraps=0 requested=11250 bufferCap=65535 refill=11250 first=11250 mean=11250 full=1000/1000
+[limits] refresh=True wraps=0 requested=11250 bufferCap=65535 refill=11250 first=11250 mean=11250 full=1000/1000
+[limits] refresh=False wraps=0 requested=11251 bufferCap=65535 refill=11250 first=11251 mean=11251 full=1000/1000
+[limits] refresh=True wraps=0 requested=11251 bufferCap=65535 refill=11250 first=11251 mean=11251 full=1000/1000
+[limits] refresh=False wraps=0 requested=30000 bufferCap=65535 refill=11250 first=30000 mean=30000 full=1000/1000
+[limits] refresh=True wraps=0 requested=30000 bufferCap=65535 refill=11250 first=30000 mean=11250 full=0/1000
+[limits] refresh=False wraps=0 requested=65535 bufferCap=65535 refill=11250 first=65535 mean=65535 full=1000/1000
+[limits] refresh=True wraps=0 requested=65535 bufferCap=65535 refill=11250 first=65535 mean=11250 full=0/1000
+[limits] refresh=False wraps=0 requested=65535 bufferCap=65535 refill=65535 first=65535 mean=65535 full=1000/1000
+[limits] refresh=False wraps=0 requested=3000 bufferCap=15000 refill=11250 first=3000 mean=3000 full=1000/1000
+[limits] refresh=True wraps=0 requested=3000 bufferCap=15000 refill=11250 first=3000 mean=3000 full=1000/1000
+[limits] refresh=True wraps=0 requested=5000 bufferCap=18000 refill=11250 first=5000 mean=5000 full=1000/1000
+[limits] nodes=10 width=1 draw=10 powered=10 median_us=0.08 bytes=277
+[limits] nodes=100 width=1 draw=100 powered=100 median_us=0.89 bytes=2887
+[limits] nodes=300 width=1 draw=300 powered=300 median_us=2.82 bytes=8687
+[limits] nodes=512 width=1 draw=512 powered=512 median_us=5.07 bytes=14835
+[limits] nodes=10 width=8 draw=10 powered=10 median_us=0.08 bytes=277
+[limits] nodes=100 width=8 draw=100 powered=100 median_us=0.86 bytes=2887
+[limits] nodes=300 width=8 draw=300 powered=300 median_us=3.18 bytes=8687
+[limits] nodes=1000 width=8 draw=1000 powered=1000 median_us=8.01 bytes=28987
+[limits] nodes=10000 width=8 draw=10000 powered=10000 median_us=114.09 bytes=289987
+[limits] nodes=50000 width=8 draw=50000 powered=50000 median_us=565.18 bytes=1449987
+[limits] complete

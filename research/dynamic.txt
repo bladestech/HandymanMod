@@ -1,0 +1,40 @@
+[Handyman] Meters ready
+[lab] generator 3000 capacity 15000 fuel 900
+[lab] ok industrial generator
+[lab] ok stock wire tool
+[lab] ok transmission tool
+[lab] ok starting total 0
+[lab] ok two 100 m links
+[lab] East | 1/2 running | 8 W drawn, 3000 W switched on, 3500 W installed | fuel 1349 | 0 empty, 0 missing. Independent lines.
+[lab] ok plant status
+[lab] ok trace 100 m supply
+[lab] ok meter excludes overhead 700
+[lab] ok outage
+[lab] ok trace outage
+[lab] ok buyer ledger
+[lab] ok seller ledger
+[lab] ok customer receives offer
+[lab] ok simulated customer offer, private access, payment, cap and cancellation
+[lab] ok bank destruction removes plant registration
+[lab] alternate PowerSolarPanel draw=8 on=True usage=70
+[lab] ok alternative supply PowerSolarPanel
+[lab] ok alternative cutoff PowerSolarPanel
+[lab] ok stock battery refill
+[lab] alternate PowerBatteryBank draw=8 on=True usage=70
+[lab] ok alternative supply PowerBatteryBank
+[lab] ok alternative cutoff PowerBatteryBank
+[lab] ok 800 variable load and outage ticks
+[lab] ok overload consumes 5 W at unpowered 7 W load
+[lab] ok no billing for partial load
+[lab] ok bill only powered sibling through cached updates
+[lab] ok one billing boundary per path
+[lab] switch on=8 off=1
+[lab] ok switch accounting
+[lab] ok separate sibling
+[lab] ok no downstream load
+[lab] ok rewire
+[lab] ok meter removed
+[lab] ok no stale charges
+[lab] ok service ends on removal
+[lab] ok installer identity callback
+[lab] PASS

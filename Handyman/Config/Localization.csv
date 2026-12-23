@@ -1,0 +1,7 @@
+Key,File,Type,UsedInMainMenu,NoTranslate,KeepLoaded,english,Context / Alternate Text,german,spanish,french,italian,japanese,koreana,polish,brazilian,russian,turkish,schinese,tchinese
+hmIndustrialGenerator,blocks,Block,,,,Industrial Generator Bank,,,,,,,,,,,,,
+hmIndustrialGeneratorDesc,blocks,Block,,,,Supply 500 W per engine up to 3000 W. High demand uses fuel quickly.,,,,,,,,,,,,,
+hmLineTool,items,Item,,,,Transmission Wire Tool,,,,,,,,,,,,,
+hmLineToolDesc,items,Item,,,,Connect distant powered blocks. Aim for spans up to 100 m. Keep the starting point loaded.,,,,,,,,,,,,,
+hmServiceMeter,blocks,Block,,,,Electricity Service Meter,,,,,,,,,,,,,
+hmServiceMeterDesc,blocks,Block,,,,Wire between the supply and a customer branch. The meter consumes 1 W and measures downstream draw.,,,,,,,,,,,,,

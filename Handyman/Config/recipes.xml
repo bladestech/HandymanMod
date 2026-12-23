@@ -1,0 +1,18 @@
+<configs>
+  <append xpath="/recipes">
+    <recipe name="hmIndustrialGenerator" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="generatorbank" count="1"/>
+      <ingredient name="resourceForgedSteel" count="30"/>
+      <ingredient name="resourceMechanicalParts" count="25"/>
+      <ingredient name="resourceElectricParts" count="25"/>
+    </recipe>
+    <recipe name="hmLineTool" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="meleeToolWireTool" count="1"/>
+      <ingredient name="resourceElectricParts" count="10"/>
+    </recipe>
+    <recipe name="hmServiceMeter" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="electricwirerelay" count="1"/>
+      <ingredient name="resourceElectricParts" count="5"/>
+    </recipe>
+  </append>
+</configs>

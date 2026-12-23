@@ -1,0 +1,25 @@
+[lab] ok expected world fixture
+[lab] ok separate exterior chunk
+[lab] before generator=PowerGenerator meter=PowerConsumer customer=PowerConsumerToggle
+[lab] ok before external nodes
+[lab] ok before external service
+[lab] ok idle equipment not accepted
+[lab] utility_electric_co_01@-547,-474 | restart observed. Register a fueled external bank and attach a live service meter. Use /hm commission beside the bank.
+[lab] utility_electric_co_01@-547,-474 | commissioned. Exterior service is live.
+[lab] ok live site
+[lab] ok inside control
+[lab] ok reset replaced interior block
+[lab] interior node retained=False
+[lab] ok outside meter survived
+[lab] after generator=PowerGenerator meter=PowerConsumer customer=PowerConsumerToggle
+[lab] ok after external nodes
+[lab] ok after external service
+[lab] ok service after reset
+[lab] PASS
+[lab] ok cold after reset
+[lab] restart generator=PowerGenerator meter=PowerConsumer customer=PowerConsumerToggle
+[lab] ok restart external nodes
+[lab] ok restart external service
+[lab] ok service after cold restart
+[lab] ok station outage reported
+[lab] PASS

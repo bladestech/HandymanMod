@@ -1,0 +1,12 @@
+[limits] reload=False
+[limits] line=0 loaded=302 links=301 powered=300 last=False watts=300 fuel=897 max=300
+[limits] line=1 loaded=3 links=2 powered=2 last=True watts=8 fuel=899 max=300
+[limits] line=2 loaded=10 links=9 powered=9 last=True watts=9 fuel=899 max=300
+[limits] wire XML=106 default=15
+[limits] complete
+[limits] reload=True
+[limits] line=0 loaded=0 links=301 powered=300 last=False watts=300 fuel=894 max=300
+[limits] line=1 loaded=0 links=2 powered=2 last=True watts=8 fuel=899 max=300
+[limits] line=2 loaded=0 links=9 powered=9 last=True watts=9 fuel=899 max=300
+[limits] wire XML=106 default=15
+[limits] complete

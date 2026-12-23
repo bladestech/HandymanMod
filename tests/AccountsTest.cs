@@ -1,0 +1,108 @@
+using System;
+using System.IO;
+using Handyman;
+class AccountsTest {
+    static int checks;
+    static void Check(bool ok,string msg){if(!ok)throw new Exception(msg);checks++;}
+    static void Deny(Action op){
+        try{op();}catch(InvalidOperationException){checks++;return;}catch(ArgumentException){checks++;return;}
+        throw new Exception("Invalid operation allowed");
+    }
+    public static void Main(string[] args){
+        string path=args[0];
+        var b=UtilityBook.Load(path);
+        b.Found("A","Volt");
+        b.Found("B","West");
+        Deny(()=>b.Found("A","More"));
+        Deny(()=>b.Found("C","vOLT"));
+        Deny(()=>b.Found("C","[stuff]"));
+        b.RegisterUnit("A","South",1,2,3);
+        Deny(()=>b.Connect("A",1,2,3));
+        var project=b.Inspect("A","station",16,3,42,42);
+        Check(!project.IsExterior(16,3) && !project.IsExterior(57,44),"site edge excluded");
+        Check(project.IsExterior(-84,3) && !project.IsExterior(-85,3) && !project.IsExterior(-84,2),"exterior range");
+        Deny(()=>b.Connect("B",1,2,3));
+        b.Connect("A",1,2,3);
+        var negative=new Restoration{West=-547,East=-506,South=-474,North=-433};
+        Check(negative.InResetChunk(-548,-450) && negative.InResetChunk(-560,-450),"negative chunk edge");
+        Check(negative.IsExterior(-561,-450) && !negative.IsExterior(-560,-450),"first safe block");
+        Check(negative.InResetChunk(-497,-450) && negative.IsExterior(-496,-450),"opposite edge");
+        Check(project.Unit=="1,2,3","exterior station");
+        Check(b.Inspect("A","station",16,3,42,42)==project,"repeat survey");
+        b.RegisterUnit("A","south",2,3,4);
+        Deny(()=>b.RegisterUnit("B","West",1,2,3));
+        Deny(()=>b.UnregisterUnit("B",1,2,3));
+        Deny(()=>b.RegisterUnit("A","<>",2,3,7));
+        b.Placed("17","A");
+        Deny(()=>b.Offer("B","C","17",1));
+        Deny(()=>b.Offer("A","A","17",1));
+        Deny(()=>b.Offer("A","C","17",0));
+        Deny(()=>b.Offer("A","C","17",101));
+        var c=b.Offer("A","C","17",3);
+        Deny(()=>b.Offer("A","D","17",1));
+        Deny(()=>b.Accept("A",1));
+        Deny(()=>b.Accept("B",1));
+        Deny(()=>b.Cancel("B",1));
+        b.Deliver("17",7);
+        Check(c.TotalMicroCredits==0,"pending charge");
+        b.Accept("C",1);
+        Deny(()=>b.Accept("C",1));
+        for(int i=0;i<100;i++)b.Deliver("17",7);
+        Check(c.TotalMicroCredits==2100 && c.TotalDeliveredWattTicks==700,"usage");
+        Check(b.For("A").Balance+b.For("C").Balance==2000*UtilityBook.Unit,"conservation");
+        b.Save(path);b=UtilityBook.Load(path);
+        b.Deliver("17",100);
+        Check(b.Get("C",1).TotalMicroCredits==2400,"restart charge");
+        Check(b.Units.Count==2 && b.Units[1].Name=="South","plant restart");
+        Check(b.Projects[0].Unit=="1,2,3","site persisted");
+        b.UnregisterUnit("A",1,2,3);
+        Check(b.Projects[0].Unit==null,"site no longer supplied");
+        Check(b.DestroyUnit(2,3,4) && b.Units.Count==0,"unit removal");
+        b.Cancel("C",1);
+        b.Deliver("17",100);
+        Check(b.Get("A",1).TotalMicroCredits==2400,"cancel");
+        c=b.Offer("A","C","17",50);
+        b.Accept("C",c.Number);b.Removed("17");
+        Check(c.Status==ServiceAgreementStatus.Cancelled,"demolition");
+        Deny(()=>b.Offer("A","C","17",50));
+        b.Placed("17","B");
+        c=b.Offer("B","C","17",100);
+        b.Accept("C",c.Number);b.For("C").Balance=999;
+        b.Deliver("17",10);
+        Check(c.Status==ServiceAgreementStatus.Cancelled && b.For("C").Balance==999,"no overdraft");
+        b.Save(path);b=UtilityBook.Load(path);
+        Check(b.Accounts.Count==3 && b.Contracts.Count==3,"second reload");
+        var capped=b.Offer("B","A","17",100);
+        Deny(()=>b.Accept("A",capped.Number,0));
+        b.Accept("A",capped.Number,1);
+        b.Deliver("17",10000);
+        Check(capped.TotalMicroCredits==UtilityBook.Unit,"spending limit exact boundary");
+        b.Save(path);b=UtilityBook.Load(path);
+        b.Deliver("17",1);
+        Check(b.Get("A",4).EndReason=="spending limit" && b.Get("B",4).TotalMicroCredits==UtilityBook.Unit,"cap survives restart");
+        Check(b.Get("B",3).EndReason=="insufficient credits","empty balance reason");
+        Check(b.Get("C",2).EndReason=="meter removed","removed reason");
+        Check(b.Statement("A").Contains("sales 0.0024, purchases 1"),"company statement");
+        Check(b.Page("A",1).Contains("#4 buy") && !b.Page("A",1).Contains("#3"),"private history");
+        Deny(()=>b.Page("C",2));
+        for(int i=0;i<8;i++){var n=b.Offer("B","A","17",10);b.Cancel("A",n.Number);}
+        Check(b.Page("A",2).Contains("#1 sell"),"older history");
+        var store=new MeterStore();
+        string meter=path+".meter";
+        store.Record("17",7);store.Save(meter);
+        store.Record("17",10);store.Save(meter);
+        Check(MeterStore.Load(meter).Read("17")==17,"persist");
+        File.WriteAllText(meter,"bad");
+        Check(MeterStore.Load(meter).Read("17")==7,"backup");
+        File.WriteAllText(meter+".bak","bad");
+        try{MeterStore.Load(meter);throw new Exception("read corrupt");}catch(InvalidDataException){checks++;}
+        var slots=Dispatch.Plan(new[]{3000,0},new[]{900,100,300},new[]{0,1,1},new[]{-1,-1,-1},new[]{1,8});
+        Check(slots[0]==0 && slots[1]==-1 && slots[2]==-1,"one spare outgoing port");
+        DispatchCases.Run();
+        Console.WriteLine("Passed 408 dispatch cases.");
+        Check(PlanPreview.Describe(new[]{100,0},new[]{"77!","26?"}).Contains("26? -> no fit"),"priority preview");
+        Deny(()=>PlanPreview.Describe(new[]{3000},new[]{"0"}));
+        Deny(()=>PlanPreview.Describe(new[]{3000},new[]{"50!!"}));
+        Console.WriteLine("Passed "+checks+" checks.");
+    }
+}

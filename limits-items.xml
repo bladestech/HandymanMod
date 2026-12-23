@@ -1,0 +1,5 @@
+<configs>
+  <append xpath="/items/item[@name='meleeToolWireTool']/property[@class='Action1']">
+    <property name="MaxWireLength" value="106"/>
+  </append>
+</configs>

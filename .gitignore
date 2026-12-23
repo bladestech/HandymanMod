@@ -1,0 +1,27 @@
+# Private game data and temporary files
+/run/
+*.log
+*.dmp
+*.bak
+*.sav
+*.dat
+*.sdf
+*.ttw
+**/Saves/
+**/serverconfig.xml
+**/server.xml
+**/serveradmin.xml
+.env
+.env.*
+# Build products and local editor state
+/dist/
+*.dll
+*.pdb
+*.exe
+*.zip
+*.user
+.vs/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
