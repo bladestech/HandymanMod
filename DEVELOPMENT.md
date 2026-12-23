@@ -41,3 +41,7 @@ Restart uses the original trial files. Never copy a lab DLL into a playable worl
 - src contains the shipping C# code. tests contains isolated fixtures and the standalone suite.
 - Probe.cs, RelayProbe.cs, LimitsProbe.cs and their scripts are earlier research tools, separate from the shipping package.
 - run contains generated test worlds, server credentials, player data and diagnostic logs. Keep it private and excluded from Git.
+
+## Continuing in another session
+
+Start with the [agent handoff](AGENT_HANDOFF.md). It distinguishes live-player evidence from scripted power updates and includes a complete set of fresh trial commands.
