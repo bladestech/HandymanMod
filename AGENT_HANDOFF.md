@@ -1,5 +1,11 @@
 # Handyman Mod agent handoff
 
+## Paused at owner request
+
+Development stopped on 23 December 2026 to conserve quota. The last code commit was `bb50aa5`. Do not resume automatically. No player session is scheduled.
+
+The package passed 408 dispatch cases and 53 other checks. The verified lab set was `alpha5` including restart, `dynamic16`, `survey3` and `reset3` including restart. The latest DLL passed the first `alpha6` boot with 700 W-updates. The agent stopped the disposable server during the second boot at the owner's request, before a verdict. Do not reuse alpha6 or count it as a restart pass. When asked to resume, run a fresh base and restart pair first. Expect 700 then 1,400 W-updates and both ledger checks. Then proceed to the two-customer persistence experiment below.
+
 Updated 23 December 2026. This is a private PC prototype. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the private [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
