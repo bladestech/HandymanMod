@@ -3,19 +3,217 @@
     <!-- Six ungraded engines supply half the nominal output each. Buffer headroom exceeds a full draw. -->
     <block name="hmIndustrialGenerator">
       <property name="Extends" value="generatorbank"/>
-      <property name="CustomIcon" value="generatorBankA"/>
-      <property name="CustomIconTint" value="F8B949"/>
+      <property name="CustomIcon" value="hmIndustrialGenerator"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HG30"/>
+      <property name="HmBase" value="@:Entities/Electrical/generatorBankAPrefab.prefab"/>
+      <property name="MultiBlockDim" value="3,2,1"/>
+      <property name="HmWire" value="-0.41,0.62,0.06"/>
       <property name="OutputPerStack" value="1000"/>
       <property name="MaxPower" value="15000"/>
       <property name="OutputPerFuel" value="11250"/>
+      <property name="HmSound" value="diesel,1"/>
       <property name="DescriptionKey" value="hmIndustrialGeneratorDesc"/>
+    </block>
+    <!-- Up to 600 W with six top quality cells. -->
+    <block name="hmGridSolar">
+      <property name="Extends" value="solarbank"/>
+      <property name="CustomIcon" value="hmGridSolar"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HS6"/>
+      <property name="HmBase" value="@:Entities/Electrical/solar_panelPrefab.prefab"/>
+      <property name="MultiBlockDim" value="3,1,3"/>
+      <property name="ModelOffset" value="0,.5,0"/>
+      <property name="HmWire" value="-1.05,0.15,-0.85"/>
+      <property name="OutputPerStack" value="100"/>
+      <property name="DescriptionKey" value="hmGridSolarDesc"/>
+    </block>
+    <!-- Up to 1200 W. One charge step costs 450 and returns 360, wired or pooled.
+         MaxPower must stay at least one step above peak output. -->
+    <block name="hmGridBattery">
+      <property name="Extends" value="batterybank"/>
+      <property name="CustomIcon" value="hmGridBattery"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HB6"/>
+      <property name="HmBase" value="@:Entities/Electrical/battery_bankPrefab.prefab"/>
+      <property name="MultiBlockDim" value="1,2,1"/>
+      <property name="HmWire" value="0,1.4,.15"/>
+      <property name="SlotItem" value="hmGridCell"/>
+      <property name="InputPerTick" value="450"/>
+      <property name="ChargePerInput" value="1"/>
+      <property name="OutputPerCharge" value="360"/>
+      <property name="OutputPerStack" value="200"/>
+      <property name="MaxPower" value="1600"/>
+      <property name="DescriptionKey" value="hmGridBatteryDesc"/>
+    </block>
+    <!-- Supply comes from the registered plant. Engine slots and fuel are unused. -->
+    <block name="hmSwitchboard">
+      <property name="Extends" value="generatorbank"/>
+      <property name="CustomIcon" value="hmSwitchboard"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.Switchboard, Handyman"/>
+      <property name="Model" value="hm:HX9"/>
+      <property name="HmBase" value="@:Entities/Electrical/battery_bankPrefab.prefab"/>
+      <property name="MultiBlockDim" value="3,2,1"/>
+      <property name="HmWire" value="0,1.4,-0.06"/>
+      <property name="OutputPerStack" value="0"/>
+      <property name="MaxFuel" value="1"/>
+      <property name="DescriptionKey" value="hmSwitchboardDesc"/>
+    </block>
+    <block name="hmTransmissionPole">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmTransmissionPole"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HT8"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="MultiBlockDim" value="1,8,1"/>
+      <property name="HandleFace" value="Bottom"/>
+      <property name="HmCollider" value="0,3.24,0,.52,7.46,.52"/>
+      <property name="HmWire" value="0,6.97,0"/>
+      <property name="RequiredPower" value="1"/>
+      <property name="DescriptionKey" value="hmTransmissionPoleDesc"/>
+    </block>
+    <block name="hmBreakerPanel">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmBreakerPanel"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.BreakerPanel, Handyman"/>
+      <property name="Model" value="hm:HP9"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="HmWire" value="0,-.45,-.43"/>
+      <property name="RequiredPower" value="1"/>
+      <property name="DescriptionKey" value="hmBreakerPanelDesc"/>
     </block>
     <block name="hmServiceMeter">
       <property name="Extends" value="electricwirerelay"/>
-      <property name="CustomIcon" value="electricwirerelay"/>
-      <property name="CustomIconTint" value="50DCCC"/>
+      <property name="CustomIcon" value="hmServiceMeter"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ServiceMeter, Handyman"/>
+      <property name="Model" value="hm:HM07"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="HmWire" value="0,-.27,-.43"/>
       <property name="RequiredPower" value="1"/>
       <property name="DescriptionKey" value="hmServiceMeterDesc"/>
+    </block>
+    <!-- Central climate control. Server code sets the real power draw of each unit from the weather. -->
+    <block name="hmThermostat">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmThermostat"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ClimatePart, Handyman"/>
+      <property name="Model" value="hm:TH1"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmClimate" value="thermostat"/>
+      <!-- Rules for the whole server, sent to every player. -->
+      <!-- HmShelter: degrees a roof takes off the weather, 0 to 30. The stock game uses 30. -->
+      <property name="HmShelter" value="10"/>
+      <!-- HmComfort: true gives a small lasting bonus for time spent in a powered, comfortable room. -->
+      <property name="HmComfort" value="true"/>
+      <!-- HmSeasons: true replaces the stock temperatures with four seasons, colder nights and forest snow in winter. -->
+      <property name="HmSeasons" value="true"/>
+      <!-- HmSeasonDays: game days in each season, 1 to 100. The world starts on the first day of summer. -->
+      <property name="HmSeasonDays" value="7"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="DescriptionKey" value="hmThermostatDesc"/>
+    </block>
+    <block name="hmVent">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmVent"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ClimatePart, Handyman"/>
+      <property name="Model" value="hm:HV2"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmClimate" value="vent"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="DescriptionKey" value="hmVentDesc"/>
+    </block>
+    <block name="hmAirConditioner">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmAirConditioner"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ClimateUnit, Handyman"/>
+      <property name="Model" value="hm:HC5"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmClimate" value="aircon"/>
+      <property name="HandleFace" value="Bottom"/>
+      <property name="HmWire" value=".47,.12,.25"/>
+      <property name="HmSound" value="aircon,1"/>
+      <property name="RequiredPower" value="5"/>
+      <property name="DescriptionKey" value="hmAirConditionerDesc"/>
+    </block>
+    <block name="hmHeatPump">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmHeatPump"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ClimateUnit, Handyman"/>
+      <property name="Model" value="hm:HH7"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmClimate" value="heatpump"/>
+      <property name="HandleFace" value="Bottom"/>
+      <property name="MultiBlockDim" value="1,2,1"/>
+      <property name="HmWire" value=".47,.62,0"/>
+      <property name="HmSound" value="heatpump,1"/>
+      <property name="RequiredPower" value="5"/>
+      <property name="DescriptionKey" value="hmHeatPumpDesc"/>
+    </block>
+    <block name="hmFurnace">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmFurnace"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.ClimateUnit, Handyman"/>
+      <property name="Model" value="hm:HF4"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmClimate" value="furnace"/>
+      <property name="HandleFace" value="Bottom"/>
+      <property name="MultiBlockDim" value="1,2,1"/>
+      <property name="HmWire" value="-.4,.3,.25"/>
+      <property name="HmSound" value="furnace,1"/>
+      <property name="RequiredPower" value="5"/>
+      <property name="DescriptionKey" value="hmFurnaceDesc"/>
+    </block>
+    <block name="hmBulkheadLight">
+      <property name="Extends" value="industrialLight01_player"/>
+      <property name="CustomIcon" value="hmBulkheadLight"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HL1"/>
+      <property name="HmBase" value="@:Entities/Electrical/lightWallPrefab.prefab"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="HmWire" value="0,.14,-.44"/>
+      <property name="HmLight" value="0,-.05,-.2,8,1.2,1,.82,.56"/>
+      <property name="RequiredPower" value="6"/>
+      <property name="DescriptionKey" value="hmLightDesc"/>
+    </block>
+    <block name="hmHighBayLight">
+      <property name="Extends" value="ceilingLight07_player"/>
+      <property name="CustomIcon" value="hmHighBayLight"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HL2"/>
+      <property name="HmBase" value="@:Entities/Electrical/lightCeiling2PlayerPrefab.prefab"/>
+      <property name="HmOffset" value="0,.5,0"/>
+      <property name="HmWire" value="0,.44,0"/>
+      <property name="HmLight" value="0,.1,0,16,1,.86,.94,1"/>
+      <property name="RequiredPower" value="14"/>
+      <property name="DescriptionKey" value="hmLightDesc"/>
+    </block>
+    <block name="hmYardLight">
+      <property name="Extends" value="industrialLight01_player"/>
+      <property name="CustomIcon" value="hmYardLight"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Model" value="hm:HL3"/>
+      <property name="HmBase" value="@:Entities/Electrical/lightWallPrefab.prefab"/>
+      <property name="MultiBlockDim" value="1,4,1"/>
+      <property name="HandleFace" value="Bottom"/>
+      <property name="HmCollider" value="0,1.45,0,.5,3.9,.5"/>
+      <property name="HmWire" value="0,3.1,0"/>
+      <property name="HmLight" value="0,3.05,.3,20,1.5,1,.84,.6"/>
+      <property name="RequiredPower" value="30"/>
+      <property name="DescriptionKey" value="hmLightDesc"/>
     </block>
   </append>
 </configs>

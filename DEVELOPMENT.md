@@ -23,15 +23,39 @@ Run one at a time. Use fresh trial names. Each trial writes a private, unlisted,
 .\test-mod.ps1 -Trial sites01 -Suite Survey
 .\test-mod.ps1 -Trial reset01 -Suite Reset
 .\test-mod.ps1 -Trial reset01 -Restart
-.\verify-mod.ps1 -Integration integration01 -Dynamic dynamic01 -Survey sites01 -Reset reset01
+.\test-mod.ps1 -Trial shared01 -Suite Shared
+.\test-mod.ps1 -Trial shared01 -Restart
+.\test-mod.ps1 -Trial shared01 -Restart
+.\test-mod.ps1 -Trial pool01 -Suite Pool
+.\test-mod.ps1 -Trial pool01 -Restart
+.\test-mod.ps1 -Trial breakers01 -Suite Breakers
+.\test-mod.ps1 -Trial breakers01 -Suite Breakers -Restart
+.\test-mod.ps1 -Trial climate01 -Suite Climate
+.\test-mod.ps1 -Trial climate01 -Suite Climate -Restart
+.\test-mod.ps1 -Trial models01 -Suite Models -Graphics
+.\test-mod.ps1 -Trial screens01 -Suite Screens -Graphics
+.\test-mod.ps1 -Trial show01 -Suite Plant
+.\test-mod.ps1 -Trial show01 -Restart
+.\verify-mod.ps1 -Integration integration01 -Dynamic dynamic01 -Survey sites01 -Reset reset01 -Shared shared01 -Pool pool01 -Models models01 -Screens screens01 -Show show01 -Breakers breakers01 -Climate climate01
 ```
+
+Screens presses every button and renders every page. Icons photographs every item for its inventory icon. Plant builds the show power station that `play.ps1` opens.
+
+## Walk through the show plant
+
+```powershell
+.\play.ps1
+```
+
+This builds a power station owned by you, then opens it in your own game client without EAC. It uses its own folder, run/play, so your normal game, mods and saves stay as they are. `-Rebuild` starts over with the current mod and keeps the previous plant beside it. `-Prepare` builds without opening the game. `-Photo` flies a camera through the plant in a window, saves pictures to run/photo/data/Mods/HandymanTour and quits. The helper in tour is never packaged.
 
 Restart uses the original trial files. Never copy a lab DLL into a playable world. Reset intentionally rebuilds a Navezgane quest site in the temporary world. Laboratory tests call the game power update method explicitly while nobody is connected. The earlier multiplayer relay trial with a real player used the game scheduler. Results and known limitations live in research. A packaging build does not launch a server.
 
 ## Next manual check
 
-- Join a disposable alpha server from a clean PC client. Check all three recipes, names and icons. Test stock and transmission tools at 8, 50 and 100 m with different view distances. Verify meshes, server state and the cut wire after breaking a relay.
+- Join a disposable alpha server from a clean PC client. Check every recipe, name and icon. String a line between two transmission poles, put the tool away and check that it stays in view. Test stock and transmission tools at 8, 50 and 100 m with different view distances. Verify meshes, server state and the cut wire after breaking a relay.
 - Use two actual accounts to run the seller and customer steps in the README. Check that the installer can offer, only the customer can accept, an observer sees no private messages and a reconnect retains the account.
+- Let an agreement reach its limit while one party is offline. Check that the notice appears once, privately, after they rejoin and spawn. Let a registered bank run low and then dry.
 - Run a real Restore Power quest. Verify inspection before and after the activation and observe another player starting a quest at the same site. The automated test sets final activation metadata on an actual block.
 - Back up a trial world and its Handyman subfolder together. Test joining, disconnecting, fuel depletion and restarting with the company owner offline.
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using HarmonyLib;
@@ -9,9 +10,14 @@ namespace Handyman {
     static class Install {
         static void Postfix(Vector3i __2,BlockValue __3,PlatformUserIdentifierAbs __4){
             var b=HandymanMod.Book;
+            Climate.Placed(__2,__3,__4);
             if(b!=null && __3.type==HandymanMod.MeterBlock && !__3.ischild){
                 b.Placed(HandymanMod.Key(__2),__4==null?null:__4.CombinedString);
                 HandymanMod.Flush();
+            }
+            if(b!=null && __3.type==HandymanMod.PanelBlock && !__3.ischild){
+                b.RecordOwner(__2.x,__2.y,__2.z,__4==null?null:__4.CombinedString);
+                HandymanMod.Changed=true;
             }
         }
     }
@@ -22,6 +28,12 @@ namespace Handyman {
             if(b!=null && __3.type==HandymanMod.MeterBlock && !__3.ischild){
                 b.Removed(HandymanMod.Key(__2));
                 HandymanMod.Flush();
+            }
+            if(b!=null && __3.type==HandymanMod.PanelBlock && !__3.ischild){
+                string at=HandymanMod.Key(__2);
+                b.ForgetOwner(__2.x,__2.y,__2.z);
+                b.DropBreakers(l=>l.Panel==at);
+                HandymanMod.Changed=true;
             }
         }
     }
@@ -46,9 +58,12 @@ namespace Handyman {
                 float d=(new Vector3(i+.5f,j+.5f,k+.5f)-center).sqrMagnitude;
                 if(d>best)continue;
                 var p=new Vector3i(i,j,k);
-                if(w.GetBlock(p).type==(bank?HandymanMod.GeneratorBlock:HandymanMod.MeterBlock)){result=p;best=d;}
+                var found=w.GetBlock(p);
+                if(bank?!HandymanMod.PlantBlock(found.type):found.type!=HandymanMod.MeterBlock)continue;
+                // Solar banks span several blocks. Their circuit sits at the parent.
+                result=found.ischild?found.Block.multiBlockPos.GetParentPos(p,found):p;best=d;
             }
-            if(best>=16)throw new InvalidOperationException(bank?"Stand beside an industrial bank.":"Stand within four blocks of a service meter.");
+            if(best>=16)throw new InvalidOperationException(bank?"Stand beside a Handyman switchboard, generator, battery or solar array.":"Stand within four blocks of a service meter.");
             return result;
         }
         static string Details(UtilityBook b,ServiceAgreement c){
@@ -60,6 +75,8 @@ namespace Handyman {
             if(msg!="/hm" && !msg.StartsWith("/hm ",StringComparison.Ordinal))return ModEvents.EModEventResult.Continue;
             var who=data.ClientInfo;
             const ModEvents.EModEventResult stop=ModEvents.EModEventResult.StopHandlersAndVanilla;
+            var local=who==null && !GameManager.IsDedicatedServer && GameManager.Instance.World!=null?GameManager.Instance.World.GetPrimaryPlayer():null;
+            if(local!=null && local.entityId==data.SenderEntityId){Execute(new Host(local),msg);return stop;}
             if(who==null || !who.loginDone || who.InternalId==null || who.entityId!=data.SenderEntityId)return stop;
             Execute(new Connected(who),msg);
             return stop;
@@ -69,9 +86,31 @@ namespace Handyman {
             public abstract PlatformUserIdentifierAbs Id {get;}
             public abstract Vector3 Position();
             public abstract Participant Find(int n);
+            public virtual bool Ready {get{return true;}}
             public abstract void Send(string message);
+            public virtual void Show(string page){Send("Open a switchboard or meter to see its screen.");}
+            public virtual string Name {get{return "Player "+Number;}}
         }
-        sealed class Connected:Participant {
+        // The player hosting the game from their own client has no network connection to it.
+        internal sealed class Host:Participant {
+            readonly EntityPlayerLocal player;
+            internal Host(EntityPlayerLocal p){player=p;}
+            public override int Number {get{return player.entityId;}}
+            public override PlatformUserIdentifierAbs Id {get{return Platform.PlatformManager.InternalLocalUserIdentifier;}}
+            public override Vector3 Position(){return player.position;}
+            public override string Name {get{return player.EntityName;}}
+            public override Participant Find(int n){return n==Number?this:Lookup(n);}
+            public override void Send(string text){GameManager.ShowTooltip(player,"Handyman | "+text,false,false,0);}
+            public override void Show(string page){XUiC_Console.Receive(true,page,Vector3i.zero,Panel.Page(HandymanMod.Book,this,page,Vector3i.zero,0,null,false));}
+        }
+        static Participant Lookup(int n){
+            var local=GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
+            if(local!=null && local.entityId==n)return new Host(local);
+            var target=SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(n);
+            return target==null || !target.loginDone || target.InternalId==null?null:new Connected(target);
+        }
+        internal static Participant For(ClientInfo who){return who==null || !who.loginDone || who.InternalId==null?null:new Connected(who);}
+        internal sealed class Connected:Participant {
             readonly ClientInfo who;
             public Connected(ClientInfo client){who=client;}
             public override int Number {get{return who.entityId;}}
@@ -82,11 +121,26 @@ namespace Handyman {
                 return player.position;
             }
             public override Participant Find(int n){
-                var target=SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(n);
-                if(target==null || !target.loginDone || target.InternalId==null)return null;
-                return new Connected(target);
+                return Lookup(n);
             }
+            public override bool Ready {get{return GameManager.Instance.World.GetEntity(Number)!=null;}}
             public override void Send(string text){ Reply(who,text); }
+            public override string Name {get{return who.playerName;}}
+            public override void Show(string page){who.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(true,page,Vector3i.zero,Panel.Page(HandymanMod.Book,this,page,Vector3i.zero,0,null,false)));}
+        }
+        internal static IEnumerable<Participant> Online(){
+            foreach(var client in SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.List)
+                if(client.loginDone && client.InternalId!=null)yield return new Connected(client);
+            var local=GameManager.IsDedicatedServer || GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
+            if(local!=null)yield return new Host(local);
+        }
+        internal static bool DeliverNotices(UtilityBook book,IEnumerable<Participant> players){
+            bool any=false;
+            foreach(var p in players){
+                if(!p.Ready)continue;
+                foreach(var text in book.TakeNotices(p.Id.CombinedString)){p.Send(text);any=true;}
+            }
+            return any;
         }
         internal static void Execute(Participant who,string msg){
             try{
@@ -94,7 +148,8 @@ namespace Handyman {
                 if(b==null){who.Send("Accounts offline. Check server log.");return;}
                 string actor=who.Id.CombinedString;
                 var args=msg.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
-                string op=args.Length>1?args[1].ToLowerInvariant():"help";
+                string op=args.Length>1?args[1].ToLowerInvariant():"panel";
+                if(op=="panel"){who.Show("company");return;}
                 string result;
                 if(op=="company" && args.Length==3){
                     b.Found(actor,args[2]);result="Registered "+args[2]+".";

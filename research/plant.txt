@@ -1,0 +1,57 @@
+[Handyman] Meters ready
+[lab] sunlight at grid array 15, stock panel 15
+[lab] ok array does not shade its own sensor
+[lab] ok stock generator stays outside the plant
+[lab] ok switchboard starts when registered
+[lab] ok one registration per source
+[lab] ok destroyed solar bank leaves the plant
+[lab] ratings solar 600 battery 1200 generator 3000
+[lab] ok source ratings
+[lab] ok grid equipment ratings
+[lab] charging in 223600 restored 497 steps worth 178920
+[lab] ok surplus solar charges at 80 percent
+[lab] ok engines idle in sunlight
+[lab] solar only | 41 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | metered 2000 unbilled 0
+[lab] ok solar only
+[lab] solar with battery | 651 of 4800 W | solar 600, battery 51, generators 0 W | batteries 95% | metered 32500 unbilled 0
+[lab] ok solar with battery
+[lab] ok battery fills the gap
+[lab] all three sources | 2301 of 4800 W | solar 600, battery 1200, generators 501 W | batteries 95% | metered 115000 unbilled 0
+[lab] ok all three sources
+[lab] ok generator covers the rest
+[lab] sunset under load | 2301 of 4200 W | solar 0, battery 1200, generators 1101 W | batteries 95% | metered 115000 unbilled 0
+[lab] ok sunset under load
+[lab] battery switched off | 2301 of 3000 W | solar 0, battery 0, generators 2301 W | batteries 95% | metered 115000 unbilled 0
+[lab] ok battery switched off
+[lab] no supply | 0 of 0 W | solar 0, battery 0, generators 0 W | batteries 95% | metered 0 unbilled 0
+[lab] ok no supply
+[lab] ok switchboard waits for supply
+[lab] supply returns | 2301 of 3000 W | solar 0, battery 0, generators 2301 W | batteries 95% | metered 46000 unbilled 0
+[lab] ok supply returns
+[lab] overload | 3000 of 3000 W | solar 0, battery 0, generators 3000 W | batteries 95% | metered 59980 unbilled 59980
+[lab] ok overload
+[lab] ok overload uses the full budget
+[lab] extra sources clear an overload | 3201 of 4800 W | solar 600, battery 1200, generators 1401 W | batteries 95% | metered 64000 unbilled 0
+[lab] ok extra sources clear an overload
+[lab] ok separately wired generator serves its own line
+[lab] generator rejoins | 101 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | metered 2000 unbilled 0
+[lab] ok generator rejoins
+[lab] East | pooled | 101 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | 3/3 sources on | fuel 470 | 0 empty, 0 missing.
+[lab] ok plant summary
+[lab] B4 at 1708,45,1800 switchboard | 101 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | 1/9 wires.
+[lab] Preview only | 3000! -> B1, 2000? -> no fit. Use /hm bank <plant> <number> for coordinates.
+[lab] ok planner uses pooled capacity
+[lab] ok switchboard panel shows plant capacity
+[lab] PASS
+[Handyman] Meters ready
+[lab] ok cold plant
+[lab] ok ledger before power after restart
+[lab] ok battery and fuel persisted
+[lab] ok plant registration persisted
+[lab] pooled after restart | 2001 of 4800 W | solar 600, battery 1200, generators 201 W | batteries 95% | metered 100000 unbilled 0
+[lab] ok pooled after restart
+[lab] ok dispatch order after restart
+[lab] night on battery | 81 of 4200 W | solar 0, battery 81, generators 0 W | batteries 95% | metered 4000 unbilled 0
+[lab] ok night on battery
+[lab] ok no fuel burned while the battery holds
+[lab] PASS

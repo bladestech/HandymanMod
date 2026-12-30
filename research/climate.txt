@@ -1,0 +1,143 @@
+[Handyman] Meters ready
+[lab] stock weather here 26.3971672058105 biome snow
+[lab] ok all equipment is registered 6
+[lab] ok units are wired
+[lab] ok the duct tool is loaded
+[lab] ok an unlinked unit rests: Not linked. Use the Duct Tool
+[lab] ok screen points to the tool
+[lab] tool > Link an air conditioner, heat pump or furnace to this thermostat first.
+[lab] tool > Link each unit to the thermostat. Units on one thermostat share their ducts.
+[lab] tool > Run a duct from a unit to the first vent.
+[lab] tool > Control wire connected. Now pick a vent.
+[lab] tool > Control wire connected. Now pick a vent.
+[lab] tool > Control wire connected. Now pick a vent.
+[lab] tool > Duct run, 12 m, 5% lost on the way.
+[lab] tool > Duct run, 9 m, 7% lost on the way.
+[lab] tool > That would feed the duct back into itself.
+[lab] ok the duct runs from the unit to the wall behind the vent: 1719,113,1804;1715,113,1804;1715,114,1804;1715,114,1802;1711,114,1802
+[lab] ok longer ducts lose more, 0.053 and 0.069
+[lab] ok strangers cannot cut ducts
+[lab] ok closed door seals a 5 x 3 x 5 room, cells 75 gaps 0 walls 110 fault 
+[lab] ok a wall separates two rooms
+[lab] ok a roof takes ten degrees off the weather 40
+[lab] ok heat pump warms both rooms 68.1 and 68.1
+[lab] ok only the heat pump works in the cold
+[lab] ok the generator carries it, peak 315 W
+[lab] ok door is real
+[lab] ok an open door leaks 2
+[lab] ok an open door costs more, 197 W to 707 W, room at 68.6
+[lab] ok screen reports the gap: Here: 69°F, 77 m³, 2 gaps to the outside, duct loses 5%
+[lab] ok and says where: Air escapes 4 m south. Close the door or seal the hole.
+[lab] ok door is real
+[lab] ok closing it recovers 70.4
+[lab] ok a hole in the roof leaks 12
+[lab] ok mending it seals the room
+[lab] ok joined rooms mix their air 70.0
+[lab] ok and separate again
+[lab] ok airtight glassBulletproofMaster
+[lab] ok airtight woodShapes:cube
+[lab] ok airtight steelShapes:cube
+[lab] mode > Only the owner can do that.
+[lab] target:60 > Only the owner can do that.
+[lab] target:120 > Pick between 50 and 90 degrees.
+[lab] target:62 > Holding 62°F.
+[lab] ok any machine opens the same controls, now 62.4
+[lab] target:70 > Holding 70°F.
+[lab] ok cools in a heat wave 70.8
+[lab] mode > Set to heat.
+[lab] ok heat mode never cools
+[lab] mode > Set to cool.
+[lab] mode > Set to off.
+[lab] mode > Set to auto.
+[lab] ok mode returns to automatic
+[lab] fuel:1715,112,1810,0 > You are not carrying any gasoline.
+[lab] fuel:1715,112,1810,300 > Added 300 gasoline.
+[lab] ok the tank takes what the pack holds
+[lab] fuel:1715,112,1810,5000 > Added 700 gasoline.
+[lab] ok never more than fits
+[lab] fuel:1715,112,1810,50 > The tank is full.
+[lab] fuel:1715,112,1810,50 > Stand next to the furnace to fill it.
+[lab] ok furnace holds hard frost, tank 964, room 69.7
+[lab] ok screen asks for more vents: Room 1 needs 5 vents to hold 70°F in this weather.
+[lab] ok and stops asking
+[lab] ok without power rooms cool slowly and no fuel burns 63.2, Not enough power, trying again soon
+[lab] ok a long outage turns the house cold 22.1
+[lab] ok units start again by themselves
+[lab] ok the furnace covers a weak supply of 120 W: Not enough power, trying again soon
+[lab] ok a 300 W supply cools the home to 71.8
+[lab] ok only people inside feel it
+[lab] ok a player indoors feels the room
+[lab] ok never worse than shelter alone
+[lab] ok outside is the weather
+[lab] ok rest starts in a pleasant room
+[lab] ok and stops at the door
+[lab] ok nothing follows a player into another world
+[lab] ok the game's own temperature call is connected
+[lab] ok the stock shelter rule is replaced
+[lab] ok comfort effect is loaded
+[lab] ok a powered room at 70 is restful
+[lab] ok a neighbour's vent in the room does not spoil it
+[lab] ok a chilly room is not
+[lab] ok nor one that is switched off
+[lab] ok nor one without power
+[lab] ok a cold snap reaches a building slowly 54.0
+[lab] ok a basement hardly notices 57.5
+[lab] ok depth is measured from the ground around
+[lab] ok seasons are on: Summer, day 1 of 7
+[lab] ok calendar moves to Summer, day 4 of 7
+[lab] Summer pine_forest 66.3F rain
+[lab] ok pine_forest in Summer rains
+[lab] Summer burnt_forest 70.5F rain
+[lab] ok burnt_forest in Summer rains
+[lab] Summer desert 83.5F rain
+[lab] ok desert in Summer rains
+[lab] Summer snow 25.7F snow
+[lab] ok snow in Summer snows
+[lab] Summer wasteland 74.5F rain
+[lab] ok wasteland in Summer rains
+[lab] ok calendar moves to Autumn, day 4 of 7
+[lab] Autumn pine_forest 47.5F rain
+[lab] Autumn burnt_forest 53.4F rain
+[lab] ok burnt_forest in Autumn rains
+[lab] Autumn desert 66.4F rain
+[lab] ok desert in Autumn rains
+[lab] Autumn snow 11.1F snow
+[lab] ok snow in Autumn snows
+[lab] Autumn wasteland 54.1F rain
+[lab] ok wasteland in Autumn rains
+[lab] ok calendar moves to Winter, day 4 of 7
+[lab] Winter pine_forest 20.2F snow
+[lab] ok pine_forest in Winter snows
+[lab] Winter burnt_forest 35.0F rain
+[lab] ok burnt_forest in Winter rains
+[lab] Winter desert 44.0F rain
+[lab] ok desert in Winter rains
+[lab] Winter snow -2.5F snow
+[lab] ok snow in Winter snows
+[lab] Winter wasteland 35.0F rain
+[lab] ok wasteland in Winter rains
+[lab] ok calendar moves to Spring, day 4 of 7
+[lab] Spring pine_forest 44.4F rain
+[lab] Spring burnt_forest 51.8F rain
+[lab] ok burnt_forest in Spring rains
+[lab] Spring desert 59.7F rain
+[lab] ok desert in Spring rains
+[lab] Spring snow 14.6F snow
+[lab] ok snow in Spring snows
+[lab] Spring wasteland 51.8F rain
+[lab] ok wasteland in Spring rains
+[lab] tool > Link removed.
+[lab] ok cutting one vent leaves the other
+[lab] tool > Duct run, 9 m, 7% lost on the way.
+[lab] ok removed equipment is forgotten
+[lab] ok a vent outdoors says so
+[lab] PASS
+[Handyman] Meters ready
+[lab] ok equipment and fuel survive a restart
+[lab] ok links and ducts survive a restart
+[lab] ok rooms keep their warmth over a restart 66.2
+[lab] ok wiring survives
+[lab] ok climate control carries on after a restart 69.6
+[lab] measuring a 75 cell room takes 0.069 ms
+[lab] one climate step takes 0.011 ms
+[lab] PASS

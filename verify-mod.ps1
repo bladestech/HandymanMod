@@ -1,18 +1,18 @@
-param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3')
+param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-function Get-LabEvidence([string]$trial,[int]$count){
+function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
     if($trial -notmatch '^[A-Za-z0-9_-]+$'){throw 'Invalid trial ID'}
     $logs=@(Get-ChildItem -LiteralPath "run\$trial" -Filter '*.log'|Sort-Object Name)
     if($logs.Count -ne $count){throw "Expected exactly $count logs for $trial"}
-    $dir="run\$trial\data\Saves\Navezgane\HandymanAlphaLab"
+    $dir="run\$trial\data\Saves\Navezgane\$save"
     foreach($pair in 'items:hmLineTool','blocks:hmIndustrialGenerator','blocks:hmServiceMeter','recipes:hmIndustrialGenerator','recipes:hmServiceMeter','recipes:hmLineTool'){
         $file,$key=$pair.Split(':')
         if(!(Select-String -Quiet -SimpleMatch ('name="'+$key+'"') "$dir\ConfigsDump\$file.xml")){throw "Missing $pair"}
     }
     foreach($log in $logs|Select-Object -First $count){
         $lines=@(Select-String '^\[(lab|Handyman)\]' $log.FullName|ForEach-Object Line)
-        if($lines -notcontains '[lab] PASS' -or ($lines -match 'FAIL|disabled|suspended')){throw "Failed $trial"}
+        if($lines -notcontains '[lab] PASS' -or ($lines -notmatch '^\[lab\] ok ' -match 'FAIL|disabled|suspended')){throw "Failed $trial"}
         $lines
     }
 }
@@ -20,6 +20,16 @@ $main=Get-LabEvidence $Integration 2
 $dyn=Get-LabEvidence $Dynamic 1
 $sites=Get-LabEvidence $Survey 1
 $exterior=Get-LabEvidence $Reset 2
+$branches=Get-LabEvidence $Shared 3
+$plant=Get-LabEvidence $Pool 2
+$trips=Get-LabEvidence $Breakers 2
+$rooms=Get-LabEvidence $Climate 2
+$looks=Get-LabEvidence $Models 1
+$pages=Get-LabEvidence $Screens 1
+$station=Get-LabEvidence $Show 2 'HandymanPowerPlant'
+foreach($when in 'built','after restart'){
+    if($station -notcontains "[lab] ok ${when}: every machine is in the plant"){throw "Show plant incomplete $when"}
+}
 foreach($test in 'ok cold 0','ok starting total 700','ok meter excludes overhead 1400','ok buyer ledger','ok seller ledger','ok plant status'){
     if($main -notcontains "[lab] $test"){throw "Missing $test"}
 }
@@ -48,8 +58,36 @@ if(@($sites -match '^\[lab\] report .*Quest resets can affect chunks').Count -ne
 foreach($test in 'ok separate exterior chunk','ok reset replaced interior block','ok service after reset','ok service after cold restart','ok station outage reported'){
     if($exterior -notcontains "[lab] $test"){throw "Missing $test"}
 }
+foreach($test in 'ok ledger before power after restart','ok ledger during outage','ok outage persisted','ok ledger interrupted restart',
+    'ok ledger outage after restart','ok ledger reconnect alone','ok ledger after reconnect','ok limit ends billing, power stays on',
+    'ok both parties told, third party not','ok low fuel delivered once','ok dry bank delivered'){
+    if($branches -notcontains "[lab] $test"){throw "Missing $test"}
+}
+foreach($test in 'ok array does not shade its own sensor','ok stock generator stays outside the plant','ok surplus solar charges at 80 percent',
+    'ok engines idle in sunlight','ok battery fills the gap','ok generator covers the rest','ok sunset under load','ok no supply','ok supply returns','ok overload',
+    'ok separately wired generator serves its own line','ok generator rejoins','ok ledger before power after restart','ok dispatch order after restart',
+    'ok no fuel burned while the battery holds'){
+    if($plant -notcontains "[lab] $test"){throw "Missing $test"}
+}
+if(@($looks -match 'ok hm\w+ collider').Count -ne 15){throw 'Expected fifteen original models'}
+foreach($test in 'ok wall panel works on an ordinary generator','ok rides out a short surge','ok only the overloaded line trips','ok never resets by itself',
+    'ok tripped line is not billed','ok trips again while overloaded','ok supplier and customer are told','ok no billing while the supply breaker is open',
+    'ok shortage is not a trip','ok breakers survive a restart','ok nothing billed for the restart','ok open lines stay open after a restart',
+    'ok unwired line is forgotten','ok a tripped line stays off if accounting is suspended'){
+    if($trips -notcontains "[lab] $test"){throw "Missing $test"}
+}
+foreach($test in 'ok a wall separates two rooms','ok only the heat pump works in the cold','ok mending it seals the room','ok and separate again','ok heat mode never cools',
+    'ok mode returns to automatic','ok the duct tool is loaded','ok strangers cannot cut ducts','ok cutting one vent leaves the other','ok links and ducts survive a restart','ok depth is measured from the ground around','ok pine_forest in Winter snows','ok desert in Winter rains','ok wasteland in Winter rains','ok burnt_forest in Winter rains','ok units start again by themselves','ok only people inside feel it','ok never worse than shelter alone','ok the stock shelter rule is replaced','ok comfort effect is loaded','ok a powered room at 70 is restful','ok nor one without power','ok nothing follows a player into another world','ok a neighbour''s vent in the room does not spoil it',
+    "ok the game's own temperature call is connected",'ok removed equipment is forgotten','ok a vent outdoors says so','ok equipment and fuel survive a restart','ok wiring survives'){
+    if($rooms -notcontains "[lab] $test"){throw "Missing $test"}
+}
+foreach($test in '^\[lab\] ok joined rooms mix their air ','^\[lab\] ok a \d+ W supply cools the home','^\[lab\] ok the furnace covers a weak supply'){if(!($rooms -match $test)){throw "Missing $test"}}
+$rooms|Set-Content research\climate.txt
+$trips|Set-Content research\breakers.txt
+$plant|Set-Content research\plant.txt
+$branches|Set-Content research\shared.txt
 $main|Set-Content research\integration.txt
 $dyn|Set-Content research\dynamic.txt
 $sites|Set-Content research\survey.txt
 $exterior|Where-Object { $_ -like '[[]lab]*' }|Set-Content research\reset-exterior.txt
-Write-Output 'Verified definitions, integration, switches, charging, site surveys, reset and restart.'
+Write-Output 'Verified definitions, integration, switches, charging, site surveys, reset, restart, shared supply, notices, pooled plants, breakers, climate, models, screens and the show plant.'

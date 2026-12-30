@@ -1,0 +1,50 @@
+[Handyman] Meters ready
+[lab] ok each line shows its own load
+[lab] ok wall panel works on an ordinary generator
+[lab] ok customer pays for everything behind the panel 70100
+[lab] limit:1706,45,1784,500 > Only the owner can do that.
+[lab] flip:1708,45,1792 > Only the owner can do that.
+[lab] flip:1700,45,1800 > That line is no longer wired here.
+[lab] limit:1706,45,1784,499 > Pick one of the listed limits.
+[lab] limit:1706,45,1784,500 > Line 1 trips above 500 W.
+[lab] name:1706,45,1784,Kitchen > Line renamed.
+[lab] ok stays on below the limit
+[lab] ok rides out a short surge
+[lab] ok overload lasts a few seconds first
+[lab] ok only the overloaded line trips
+[lab] ok a tripped line draws nothing 502
+[lab] ok the panel owner is told: Kitchen at the breaker panel at 1708,45,1788 tripped at 600 W. Its limit is 500 W. Turn something off, then reset the breaker.
+[lab] ok never resets by itself
+[lab] ok tripped line is not billed
+[lab] flip:1706,45,1784 > Kitchen reset. It trips again if the load is still too high.
+[lab] ok reset restores power
+[lab] ok trips again while overloaded
+[lab] flip:1706,45,1784 > Kitchen reset. It trips again if the load is still too high.
+[lab] ok holds once the load is fixed
+[lab] limit:1708,45,1792,500 > Line 1 trips above 500 W.
+[lab] ok switchboard line trips with everything behind it
+[lab] ok supplier and customer are told
+[lab] ok no billing while the supply breaker is open
+[lab] limit:1708,45,1792,1000 > Line 1 trips above 1,000 W.
+[lab] flip:1708,45,1792 > Line 1 reset. It trips again if the load is still too high.
+[lab] ok whole house returns
+[lab] flip:1700,45,1800 > Line 2 is off.
+[lab] ok line switched off by hand
+[lab] limit:1720,45,1790,50 > Line 1 trips above 50 W.
+[lab] ok trips on an ordinary generator too
+[lab] ok shortage is not a trip
+[lab] ok screen explains the shortage
+[lab] ok handles and lamps match 67074
+[lab] PASS
+[Handyman] Meters ready
+[lab] ok breakers survive a restart
+[lab] ok nothing billed for the restart
+[lab] ok open lines stay open after a restart
+[lab] limit:1720,45,1790,250 > Line 1 trips above 250 W.
+[lab] flip:1720,45,1790 > Line 1 reset. It trips again if the load is still too high.
+[lab] flip:1700,45,1800 > Line 2 is on.
+[lab] ok lines close again after a restart
+[lab] ok trips after a restart
+[lab] ok unwired line is forgotten
+[lab] ok a tripped line stays off if accounting is suspended
+[lab] PASS

@@ -1,10 +1,8 @@
 # Handyman Mod agent handoff
 
-## Paused at owner request
+## Current state
 
-Development stopped on 23 December 2026 to conserve quota. The last code commit was `bb50aa5`. Do not resume automatically. No player session is scheduled.
-
-The package passed 408 dispatch cases and 53 other checks. The verified lab set was `alpha5` including restart, `dynamic16`, `survey3` and `reset3` including restart. The latest DLL passed the first `alpha6` boot with 700 W-updates. The agent stopped the disposable server during the second boot at the owner's request, before a verdict. Do not reuse alpha6 or count it as a restart pass. When asked to resume, run a fresh base and restart pair first. Expect 700 then 1,400 W-updates and both ledger checks. Then proceed to the two-customer persistence experiment below.
+The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
 Updated 23 December 2026. This is a private PC prototype. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the private [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
@@ -41,7 +39,20 @@ $tag = Get-Date -Format yyyyMMddHHmmss
 .\test-mod.ps1 -Trial "site$tag" -Suite Survey
 .\test-mod.ps1 -Trial "reset$tag" -Suite Reset
 .\test-mod.ps1 -Trial "reset$tag" -Restart
-.\verify-mod.ps1 -Integration "base$tag" -Dynamic "load$tag" -Survey "site$tag" -Reset "reset$tag"
+.\test-mod.ps1 -Trial "shared$tag" -Suite Shared
+.\test-mod.ps1 -Trial "shared$tag" -Restart
+.\test-mod.ps1 -Trial "shared$tag" -Restart
+.\test-mod.ps1 -Trial "pool$tag" -Suite Pool
+.\test-mod.ps1 -Trial "pool$tag" -Restart
+.\test-mod.ps1 -Trial "breakers$tag" -Suite Breakers
+.\test-mod.ps1 -Trial "breakers$tag" -Suite Breakers -Restart
+.\test-mod.ps1 -Trial "climate$tag" -Suite Climate
+.\test-mod.ps1 -Trial "climate$tag" -Suite Climate -Restart
+.\test-mod.ps1 -Trial "models$tag" -Suite Models -Graphics
+.\test-mod.ps1 -Trial "screens$tag" -Suite Screens -Graphics
+.\test-mod.ps1 -Trial "show$tag" -Suite Plant
+.\test-mod.ps1 -Trial "show$tag" -Restart
+.\verify-mod.ps1 -Integration "base$tag" -Dynamic "load$tag" -Survey "site$tag" -Reset "reset$tag" -Shared "shared$tag" -Pool "pool$tag" -Models "models$tag" -Screens "screens$tag" -Show "show$tag" -Breakers "breakers$tag" -Climate "climate$tag"
 ```
 
 The verifier refreshes selected text under research. Review the diff before pushing. Its defaults refer to ignored local runs. Other machines need fresh trials. Keep run, dist, personal saves, credentials, raw logs, game binaries and extracted game assets out of Git. Verify the destination remains private before publishing any authorized update.
@@ -50,12 +61,66 @@ The verifier refreshes selected text under research. Review the diff before push
 
 The original [relay trial](relay-results.csv) used a real player, unloaded chunks and a restart. Later alpha labs call native power methods directly with no players. [Electricity tests](research/electricity.md) cover generator limits, long spans, fuel cutoff, battery charging and trigger pairs. The price preview was tested with simulated player identities. [Dynamic results](research/dynamic.txt) and [restart results](research/integration.txt) are selected evidence. Synthetic traversal sizes are lower bounds. Two 100 m links created by the lab do not establish that a player can place or see them at all view distances.
 
-## Next automated experiment
+## Pooled plants and models
 
-The Dynamic suite now covers two simultaneous paying branches on one generator, overload in both wiring orders, disconnect and reconnect. Both customers and supplier balanced over 30 updates. Battery depletion with and without a demand refresh also passed. See the last sections of research/electricity.md. Keep the bill tied to the powered state. A nearly empty vanilla battery can supply one extra cached update.
+The owner asked for combined sources, original models and new lights, and wants stock equipment left exactly as it is. Only blocks accepted by `HandymanMod.PlantBlock` can join a plant.
 
-Extend the shared-supply test to a saved physical circuit. Place two real service meters and lamps on independent branches. Record both meter keys and contract numbers, stop cleanly, restart with the same save and compare account balances before advancing power. Interrupt one branch and verify only its customer stops paying. Confirm that the other account keeps its rate and that reconnecting does not duplicate a charge. The existing cold fixture covers a single paying line. Keep the active pilot currency and avoid making any decisions about shared generation.
+- `src/PlantPool.cs` runs switchboards. `Prepare` must run before the meter prefix in `SourceTick`, because it decides whether demand is measured again. `src/PoolMath.cs` holds the unit tested arithmetic.
+- `src/GridModels.cs` loads GLB files from Handyman/Models. Read [the model notes](art/README.md) before adding one. Item and block `Extends` does not copy `effect_group`. A cell without it silently has no quality and half the output.
+- The Models suite with `-Graphics` renders in the real engine without a client. Use it before asking the owner to look.
+- Machines span several blocks. Commissioning rejects one whose neighbouring blocks touch a reset chunk.
+- A lab server uses 2 GB or more. Run one at a time unless there is clearly room for two. `-Port` allows a second.
+
+## Notices
+
+`src/Notices.cs` stores up to ten messages per account in companies.xml. `HandymanMod.Update` polls registered banks and spawned players every two seconds. Agreement endings notify everyone except the player who caused them. Low fuel warns once per tank, and only a refill rearms it, so a fluctuating load does not repeat it. The fields are optional, so older books still load. Real chat delivery after a rejoin has not been seen in a client.
+
+## Screens and moving instruments
+
+`src/Panel.cs` builds pages and handles buttons on the server, `src/Network.cs` carries them, and `src/Console.cs` is the client window. Permission checks stay in Panel. `art/screens.py` writes the window XML. `src/GridMotion.cs` moves needles, lamps and engines.
+
+## Lessons from the first real client
+
+- The game never saves who placed a power source. `GetOwner` is empty after a chunk reloads. Use `PlantOperations.OwnerOf`, which falls back to the owner recorded in companies.xml. Server suites missed this because they set the owner themselves. The Plant restart covers it.
+- Lights that look right in the Models photos can be several times too bright in the world.
+- Cacti and boulders live in DecoManager. Clearing blocks leaves them standing.
+- `play.ps1 -Photo` is the quickest way to see a change in the actual game. Ask before running it while the owner is at the PC, and never while their own game is open.
+
+## Breakers
+
+The owner asked for breaker panels and chose manual reset after a trip. src/BreakerBook.cs holds the saved records and the trip timing. src/Breakers.cs enforces them. PlantPool.Send feeds switchboard lines through `Breakers.Feed`, and a prefix on `PowerItem.HandlePowerReceived` does the same for the HP-9 wall panel. The BranchDraw prefix must run before that one or meters misread the panel. Trips are checked before each source update is measured, because a trip has to force a fresh traversal. A record belongs to one feeder and one line and is dropped when the wire goes.
+
+If accounting is suspended, breakers keep their last known state. Breakers never act on unpaid bills. Automatic disconnection is still the owner's decision.
+
+## Climate control
+
+`src/ClimateBook.cs` holds the rules without any game code: heat loss, unit output, sharing and saved records. `src/Climate.cs` reads the world: it floods a room from its vent, checks doors and gaps, reads the biome weather and sets each unit's `RequiredPower`. Equipment joins the nearest thermostat of the same owner within 30 m.
+
+- The stock game computes body temperature on each player's client. `NetPackageHmAir` sends the room temperature and `Air.Weather` adjusts `PlayerEntityStats.GetOutsideTemperature`. That patch must stay in the client patch list in `InitMod`.
+- The owner asked to rework the temperature system so equipment is worth using. `Air.Weather` also transpiles that method: the stock 30 degrees of shelter (two constants) become `Air.Roof()`, 10 by default. If the game changes the method it logs a warning and leaves stock protection in place.
+- `HmShelter` and `HmComfort` are properties of `hmThermostat`, because servers send blocks.xml to clients. The server uses the same number for rooms without power.
+- The player feels whichever is closer to 70, shelter alone or the room. Climate control can only help.
+- `hmComfort` (buffs.xml) needs 30 s in a room `Climate.Restful` accepts. The player's own client adds it.
+- A frozen cabin takes about three minutes to warm with a furnace and five with a heat pump. `PerVent`, `Mass` and the 90 in `Need` set that. Change them together and check starts per ten minutes.
+- When supply is short only the hungriest unit gives way. With a furnace burning it rests. Without one it runs gently (`State.Cap`) and tries for more at growing intervals.
+- Joined rooms are mixed once, by volume, for every vent in the new space. Players are told when they leave a conditioned room, and `Air.Reset` clears client state between worlds.
+- Refuelling trusts the client's gasoline count, because the game keeps backpacks on the client. Only the owner and allies can fill a furnace.
+- Units on standby are silent and still. `GridMotion.Poll` decides that from the load.
+- Nothing joins a thermostat by itself. `ClimatePart.Link` holds a unit's thermostat or the unit or vent feeding a vent, and `UtilityBook.Match` decides what two picks mean. `DuctRoute` is a price-based path search with no game code. `Climate.Price` prices each block. `DuctView` draws ducts on clients from `NetPackageHmDucts`, sent only when they change.
+- `ItemActionHmDuct` is the tool. It asks through `NetPackageHmAsk` with page `duct` and shows the answer as a tooltip.
+- Rooms drift toward `ClimateMath.Rest`: walls feel `Natural` (a slow biome average, then the ground at 58 with depth) and gaps feel the true weather.
+- `Seasons.cs` holds the calendar without game code. `Outdoors.cs` replaces the result of `BiomeWeather.CalcGlobalTemperature` on the server. The game itself turns rain to snow at 32 and sends the result to clients. Viewer event weather keeps stock numbers.
+- `Ground.cs` whitens the forest on clients. It adds one snow layer to `VoxelMeshTerrain.msProcData` before materials are made, and moves its noise range so patches grow with the cover the server sends. Mask columns are snow, forest, burnt forest, wasteland, then desert in the second set. The table is a shared asset, so `Ground.Reset` must restore it when a world closes.
+- `Frost.cs` frosts plants. It paints copies of their textures with `Hidden/Internal-Colored`, whose blend modes leave alpha alone. Forest-only models change their shared material. Oaks also grow in the desert, so each oak in the forest gets a twin material that is never destroyed. Grass is one mesh per map section and shares one atlas, so forest sections get a copied material.
+- Owner's decisions: snow in the forest and snow biomes only, never in desert, wasteland or burnt forest. Snow must build up in patches, not switch on.
+- A door counts as a wall while it is closed. Closed doors look open to `WaterFlowMask`, so `Climate` asks the door itself.
+- `Climate.Reset` throws unless exactly five blocks carry `HmClimate`.
+- `src/Sounds.cs` follows a machine's `Activated` child. Flames in the furnace need the game's additive particle shader. The Models suite logs which one it found.
+
+## Next
+
+A session with a second player. The project will be open source under Apache 2.0, but the repository stays private until the owner says otherwise. Item icons come from the Icons suite and art/icons.py. src/Lines.cs keeps lines on HT-8 poles in view on clients. The owner rejected the first draft sounds and approved the current ones, take B for the diesel and furnace. `play.ps1 -Photo -Only '^w_'` runs a live hot and cold test on a real player. Electric cars and bikes with home charging are wanted much later.
 
 ## Next decisions
 
-Keep the currency, billing clock, automated disconnection, pooled generation and restoration rights open. Ask the owner before introducing irreversible economy or world changes. Leave HVAC room and temperature rules undecided. The next live test should use a separate playable disposable world with only the packaged mod and stock dependencies. Follow the checklist in DEVELOPMENT.md for a clean client, then two distinct users. Verify actual placement ownership, private messages, a capped agreement, leaving the area, disconnect, cold restart and a real Restore Power quest.
+Keep the currency, billing clock, automated disconnection, pooled generation and restoration rights open. Ask the owner before introducing irreversible economy or world changes. The owner approved starting HVAC on the rules described above. The next live test should use a separate playable disposable world with only the packaged mod and stock dependencies. Follow the checklist in DEVELOPMENT.md for a clean client, then two distinct users. Verify actual placement ownership, private messages, a capped agreement, leaving the area, disconnect, cold restart and a real Restore Power quest.

@@ -11,6 +11,11 @@ namespace Handyman {
         public bool InResetChunk(int x,int z){
             return (x>>4)>=(West>>4) && (x>>4)<=(East>>4) && (z>>4)>=(South>>4) && (z>>4)<=(North>>4);
         }
+        // Banks and switchboards are three blocks long in either direction.
+        public bool ClearOfReset(int x,int z){
+            for(int i=-1;i<=1;i++)for(int k=-1;k<=1;k++)if(InResetChunk(x+i,z+k))return false;
+            return true;
+        }
         public bool IsExterior(int x,int z){
             long dx=Math.Max(0L,Math.Max((long)West-x,(long)x-East));
             long dz=Math.Max(0L,Math.Max((long)South-z,(long)z-North));

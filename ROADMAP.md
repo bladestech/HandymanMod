@@ -16,15 +16,27 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 
 - [x] Verify two simulated paying customers share one bank without cross-billing during overload or reconnection.
 
+- [x] Verify two saved physical customer branches across two cold restarts, including a branch cut before a restart and reconnected after it.
+- [x] Tell both parties when billing ends and warn bank owners about low fuel, with delivery held for offline players.
+
+- [x] Pool Handyman solar, battery and generator equipment behind a plant switchboard, with honest battery losses.
+- [x] Load eight original models at runtime without Unity, including three working lights, and render them in the game engine.
+
 ## Development priorities
 
 1. Verify timed activation and actual sensor detection with a player. Compare battery discharge and upstream charging with the normal scheduler.
 2. Validate dedicated-server chat, account ownership, crafting, long-wire placement and visibility with a stock client. Test two distinct connected players before treating the economy as multiplayer-ready.
 3. Confirm inspection during an actual player quest. The simulator used the running state on the original generator. Extend commissioning to other verified sites.
-4. Named plants group independent generator banks for operations reporting. Determine how independent generators should share a load, then test isolation and failures. Avoid direct multi-parent wiring in vanilla.
+4. Tune pooled plants in play. Decide whether generators should be able to charge batteries and whether 40 m suits real plant layouts.
 5. Connect payments to a player economy once currency, pricing and disconnection behavior are decided. Test credits are disposable. No Dukes move in the prototype.
-6. Build original models and their matching client asset pack. First targets are the service meter, transmission support and generation equipment. Keep save IDs stable, test collisions, attachment points, wire offsets and distant visibility, then test joining with an absent or outdated pack.
-7. HVAC design follows the electricity milestones. Agree on the room and temperature model before implementing it.
+6. Check the original models in a client: placement rotation, collisions, wire attachment, lights switching and distant visibility. Then test joining without the mod. Original icons and the HT-8 transmission pole are built.
+7. Breakers are built for switchboard lines and the HP-9 wall panel. The owner chose manual reset. Check hand wiring and ally access to a wall panel with a second player.
+8. Central HVAC works on a test server: air conditioner, heat pump, gasoline furnace, vents and a thermostat, with sealed rooms, leaks, weather-based power use and drift. Each machine has its own start, loop and stop sounds, all original. The owner chose take B for the diesel and furnace. The owner asked to rework the temperature system so this equipment is worth using. A roof now takes 10 degrees off the weather instead of 30, and a powered, comfortable room gives a small lasting bonus. Both are server settings. Machines are now linked by hand with the Duct Tool, ducts are visible and lose air, and buildings and basements hold steadier temperatures. Four seasons set every biome's weather, with patchy snow in the forest in winter. Still open: ducts cannot be damaged, and nothing here has been tried with a second player.
+9. The owner wants a dedicated graphical mod loader and configurator: install the mod, switch it on or off and change settings such as shelter strength, the comfort bonus, seasons and season length without editing XML. Comes after the temperature work.
+
+## Much later
+
+- Craftable electric cars and bikes with a home charger. The charger is an ordinary load, so charging shows on the owner's meter and bill.
 
 ## Open choices
 

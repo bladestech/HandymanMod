@@ -1,0 +1,333 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+// Walks a player straight from the main menu into the show plant. Not part of the released mod.
+public class Tour:IModApi {
+    string dir;
+    Vector3i o;
+    bool entered,arrived;
+    public void InitMod(Mod m){
+        dir=m.Path;
+        if(!File.Exists(Path.Combine(dir,"site.txt")) || GameManager.IsDedicatedServer)return;
+        var p=File.ReadAllLines(Path.Combine(dir,"site.txt"))[0].Split(',').Select(Int32.Parse).ToArray();
+        o=new Vector3i(p[0],p[1],p[2]);
+        ModEvents.MainMenuOpened.RegisterHandler(Menu);
+        ModEvents.PlayerSpawnedInWorld.RegisterHandler(Spawned);
+    }
+    void Menu(ref ModEvents.SMainMenuOpenedData d){
+        if(entered)return; // Leaving the plant returns to the normal menu.
+        entered=true;
+        ThreadManager.StartCoroutine(Enter());
+    }
+    IEnumerator Enter(){
+        yield return new WaitForSecondsRealtime(3);
+        Debug.Log("[tour] discord prompt open "+LocalPlayerUI.PlayerUIs.Any(u=>u!=null && u.windowManager!=null && (u.windowManager.IsWindowOpen(XUiC_DiscordInfo.ID) || u.windowManager.IsWindowOpen(XUiC_DiscordLogin.ID)))+", off "+GamePrefs.GetBool(EnumGamePrefs.DiscordDisabled));
+        GamePrefs.Set(EnumGamePrefs.GameWorld,"Navezgane");
+        GamePrefs.Set(EnumGamePrefs.GameName,"HandymanPowerPlant");
+        GamePrefs.Set(EnumGamePrefs.GameMode,"GameModeSurvival");
+        GamePrefs.Set(EnumGamePrefs.BuildCreate,true);
+        GamePrefs.Set(EnumGamePrefs.ServerEnabled,false);
+        Debug.Log("[tour] entering "+SingletonMonoBehaviour<ConnectionManager>.Instance.StartServers("",true));
+        // The game waits on its Spawn button here. You are moved to the plant right after, so press it.
+        for(int i=0;i<600 && !arrived;i++){
+            yield return new WaitForSecondsRealtime(.5f);
+            // There is no player yet, so look for the window in every open interface.
+            var ui=LocalPlayerUI.PlayerUIs.FirstOrDefault(u=>u!=null && u.xui!=null && u.windowManager!=null && XUiC_SpawnSelectionWindow.IsOpenInUI(u));
+            if(ui==null)continue;
+            var window=XUiC_SpawnSelectionWindow.GetWindow(ui);
+            if(window==null)continue;
+            window.SpawnButtonPressed(SpawnMethod.NewRandomSpawn,-1);
+            Debug.Log("[tour] spawn pressed");
+        }
+    }
+    void Spawned(ref ModEvents.SPlayerSpawnedInWorldData d){
+        if(arrived || GamePrefs.GetString(EnumGamePrefs.GameName)!="HandymanPowerPlant")return;
+        arrived=true;
+        ThreadManager.StartCoroutine(Arrive());
+    }
+    Vector3 At(float x,float y,float z){return new Vector3(o.x+x+.5f,o.y+1+y,o.z+z+.5f);}
+    IEnumerator Arrive(){
+        var me=GameManager.Instance.World.GetPrimaryPlayer();
+        // A quiet site to look around in. This applies to the show plant only.
+        GamePrefs.Set(EnumGamePrefs.MaxSpawnedZombies,0);
+        GameStats.Set(EnumGameStats.IsSpawnEnemies,false);
+        string seen=Path.Combine(dir,"seen");
+        if(!File.Exists(seen)){
+            // Start on the road, looking up at the gate. Wait for the first spawn to finish, then drop in from just above the road.
+            // Arriving before the road has loaded sinks the player into it, so check the height and try again.
+            yield return new WaitForSecondsRealtime(6);
+            var gate=At(14,1.5f,-14);float road=o.y+1;int held=0;
+            for(int i=0;i<40 && held<4;i++){
+                var p=me.GetPosition();
+                bool there=Mathf.Abs(p.x-gate.x)<4 && Mathf.Abs(p.z-gate.z)<4 && p.y>road-.1f && p.y<road+.5f && !me.IsStuck;
+                if(there)held++;
+                else{held=0;me.TeleportToPosition(gate,false,Vector3.zero);yield return new WaitForSecondsRealtime(2);}
+                yield return new WaitForSecondsRealtime(1);
+            }
+            Debug.Log("[tour] at the gate "+(held>=4));
+            if(held>=4)File.WriteAllText(seen,"");
+        }
+        Debug.Log("[tour] creative "+GameStats.GetBool(EnumGameStats.IsCreativeMenuEnabled)+" flying "+GameStats.GetBool(EnumGameStats.IsFlyingEnabled)+" enemies "+GameStats.GetBool(EnumGameStats.IsSpawnEnemies)+" up to "+GamePrefs.GetInt(EnumGamePrefs.MaxSpawnedZombies));
+        Debug.Log("[tour] arrived, player owns the plant "+(Platform.PlatformManager.InternalLocalUserIdentifier.CombinedString==File.ReadAllText(Path.Combine(dir,"owner.txt")).Trim()));
+        yield return new WaitForSecondsRealtime(2);
+        // The site was built on a server with nobody watching, and the game can leave parts of it undrawn. Draw it all once.
+        int drawn=0;
+        for(int x=-8;x<=56;x+=16)for(int z=-56;z<=72;z+=16){
+            var c=GameManager.Instance.World.GetChunkFromWorldPos(o+new Vector3i(x,0,z)) as Chunk;
+            if(c!=null){c.NeedsRegeneration=true;drawn++;}
+        }
+        Debug.Log("[tour] redrew "+drawn+" sections");
+        GameManager.ShowTooltip(me,"Welcome to NorthGrid. Follow the road in and press E on the switchboard.",false,false,0);
+        if(!File.Exists(Path.Combine(dir,"photo")))yield break;
+        yield return new WaitForSecondsRealtime(1);
+        yield return Shoot("0_arrival");
+        yield return Photos(me);
+    }
+    IEnumerator Photos(EntityPlayerLocal me){
+        me.IsGodMode.Value=true;me.IsFlyMode.Value=true;me.IsNoCollisionMode.Value=true;
+        yield return new WaitForSecondsRealtime(20);
+        var w=GameManager.Instance.World;
+        var shots=new[]{
+            new{n="1_overview",a=At(52,24,-22),b=At(16,0,22),t=0},
+            new{n="2_road",a=At(14,1.6f,-26),b=At(15,3,6),t=0},
+            new{n="3_hall",a=At(12,1.7f,8),b=At(17,1.2f,20),t=0},
+            new{n="4_switchboard",a=At(14,1.6f,17),b=At(14,1,20),t=0},
+            new{n="5_generators",a=At(18,1.8f,17),b=At(24,.6f,11),t=0},
+            new{n="6_solar",a=At(36,8,25),b=At(14,0,44),t=0},
+            new{n="7_battery",a=At(31,1.7f,8),b=At(36,1,13),t=0},
+            new{n="8_meter",a=At(18.6f,1.4f,-5.6f),b=At(19,1.1f,-4),t=0},
+            new{n="4b_dials",a=At(14,1.75f,18.6f),b=At(14,1.65f,20),t=0},
+            new{n="5b_panel",a=At(21.6f,1.7f,13),b=At(24,1.4f,13),t=0},
+            new{n="8b_dial",a=At(19,1.2f,-5.1f),b=At(19,1.2f,-4),t=0},
+            new{n="8c_breakers",a=At(6.1f,2.3f,17.4f),b=At(5,2,18),t=0},
+            new{n="8d_pole",a=At(28,1.7f,-29),b=At(20.5f,5.6f,-13),t=0},
+            new{n="8e_pole_top",a=At(17.5f,7,-13),b=At(21,6.6f,-18),t=0},
+            new{n="h1_units",a=At(24,2.2f,-29.5f),b=At(26,.7f,-34),t=-1},
+            new{n="h2_pump_close",a=At(26,1.5f,-32.2f),b=At(27,1,-34),t=-1},
+            new{n="h3_ac_close",a=At(23,1.6f,-32.4f),b=At(24,.5f,-34),t=-1},
+            new{n="h4_cabin",a=At(24,1.7f,-42),b=At(26.5f,1.6f,-37),t=-1},
+            new{n="d1_duct_out",a=At(24.5f,2.6f,-30.5f),b=At(27,3.4f,-35),t=-1},
+            new{n="d2_duct_in",a=At(28.6f,2.2f,-38),b=At(26,3.6f,-43),t=-1},
+            new{n="d3_duct_close",a=At(26.6f,3,-40.6f),b=At(27,4,-42.4f),t=-1},
+            new{n="h5_thermostat",a=At(25.2f,1.6f,-38.3f),b=At(25,1.5f,-36.6f),t=-1},
+            new{n="h6_furnace",a=At(26.6f,1.7f,-39.6f),b=At(28,.9f,-42),t=-1},
+            new{n="9_night",a=At(44,14,-18),b=At(18,0,14),t=22500},
+            new{n="10_night_hall",a=At(12,1.7f,4),b=At(17,1.5f,20),t=22500}};
+        string only=File.ReadAllText(Path.Combine(dir,"photo")).Trim();
+        w.SetTime(9000);
+        foreach(var s in shots){
+            if(only!="" && !System.Text.RegularExpressions.Regex.IsMatch(s.n,only))continue;
+            if(s.t<0 && WeatherManager.forceTemperature<0){WeatherManager.forceTemperature=12;foreach(var c in Handyman.HandymanMod.Book.Climate)if(c.Kind=="thermostat")c.Target=88;yield return new WaitForSecondsRealtime(25);} // Hard frost starts the heating.
+            if(s.t>0){WeatherManager.forceTemperature=-100;foreach(var c in Handyman.HandymanMod.Book.Climate)if(c.Kind=="thermostat")c.Target=70;}
+            if(s.t>0 && w.IsDaytime())w.SetTime((ulong)s.t);
+            var way=Quaternion.LookRotation(s.b-s.a).eulerAngles;
+            float pitch=way.x>180?way.x-360:way.x;
+            for(int i=0;i<30;i++){me.SetPosition(s.a-Vector3.up*1.62f,true);me.SetRotation(new Vector3(-pitch,way.y,0));yield return null;}
+            yield return new WaitForSecondsRealtime(3.5f);
+            yield return Shoot(s.n);
+            foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && System.Text.RegularExpressions.Regex.IsMatch(q.clip.name,"diesel|aircon|heatpump|furnace"))
+                Debug.Log("[tour] heard at "+s.n+": "+q.clip.name+" volume "+q.volume.ToString("0.00")+" distance "+Vector3.Distance(q.transform.position,me.cameraTransform.position).ToString("0.0"));
+        }
+        if(only=="" || System.Text.RegularExpressions.Regex.IsMatch("d9_tool",only))yield return Tool(me);
+        foreach(var u in new[]{new{n="11_ui_plant",page="plant",at=new Vector3i(14,1,20)},new{n="12_ui_meter",page="meter",at=new Vector3i(19,2,-4)},new{n="16_ui_climate",page="climate",at=new Vector3i(25,2,-37)},new{n="14_ui_breakers",page="lines",at=new Vector3i(14,1,20)},new{n="13_ui_company",page="company",at=Vector3i.zero}}){
+            if(only!="" && !System.Text.RegularExpressions.Regex.IsMatch(u.n,only))continue;
+            for(int i=0;i<10;i++){me.SetPosition(At(u.at.x,0,u.at.z-2),true);yield return null;}
+            Handyman.XUiC_Console.Open(me,u.page,u.page=="company"?Vector3i.zero:o+u.at);
+            yield return new WaitForSecondsRealtime(4);
+            yield return Shoot(u.n);
+            LocalPlayerUI.GetUIForPlayer(me).windowManager.Close("hmConsole");
+            yield return new WaitForSecondsRealtime(1);
+        }
+        if(only=="corner")yield return Corner(me);
+        if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="" || System.Text.RegularExpressions.Regex.IsMatch("w_weather",only))yield return Weather(me);
+        // One of everything on the belt and in the bag, to check the icons.
+        var all=new[]{"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmBreakerPanel","hmServiceMeter","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmGridCell","hmLineTool","hmDuctTool","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace"};
+        foreach(var n in all)me.bag.AddItem(new ItemStack(ItemClass.GetItem(n),1));
+        yield return new WaitForSecondsRealtime(1);
+        LocalPlayerUI.GetUIForPlayer(me).windowManager.Open("backpack",true);
+        yield return new WaitForSecondsRealtime(3);
+        yield return Shoot("15_icons");
+        int lines=0,stock=0;
+        foreach(var cable in WireManager.Instance.activeWires){if(!cable.GetGameObject().activeSelf)continue;if(cable.GetWireDip()!=.25f)lines++;else stock++;}
+        Debug.Log("[tour] lines in view "+lines+", stock wires in view "+stock);
+        Debug.Log("[tour] PASS");
+        Application.Quit();
+    }
+    // Stands an unprotected player in the cabin in hard frost and desert heat, with climate control off and then on.
+    IEnumerator Weather(EntityPlayerLocal me){
+        GameManager.Instance.World.SetTime(58000); // Day three. The stock game ignores temperature until 22:00 on day one.
+        me.IsGodMode.Value=false;me.IsFlyMode.Value=false;me.IsNoCollisionMode.Value=false;
+        foreach(var n in new[]{"god","buffNewbieCoat"})me.Buffs.RemoveBuff(n);
+        var book=Handyman.HandymanMod.Book;
+        var vent=book.Climate.First(c=>c.Kind=="vent");
+        var dials=book.Climate.Where(c=>c.Kind=="thermostat").ToArray();
+        var inside=At(25.5f,0,-39.5f);
+        foreach(float sky in new[]{12f,105f}){
+            string part=sky<70?"cold":"hot";
+            WeatherManager.forceTemperature=sky;
+            foreach(var t in dials){t.Mode=3;t.Target=70;}
+            me.Buffs.RemoveBuff("hmComfort");
+            me.SetPosition(inside,true);me.SetRotation(new Vector3(0,180,0));
+            yield return new WaitForSecondsRealtime(4);
+            vent.Heat=Handyman.ClimateMath.Sheltered(sky);
+            for(int i=0;i<60;i++){
+                yield return new WaitForSecondsRealtime(1);
+                vent.Heat=Handyman.ClimateMath.Sheltered(sky);
+                if(i>4 && Mathf.Abs(me.Buffs.GetCustomVar("_coretemp")-(float)vent.Heat)<3)break;
+            }
+            yield return new WaitForSecondsRealtime(2);
+            Feels(me,part+" off",vent.Heat);
+            yield return Shoot("w_"+part+"_off");
+            foreach(var t in dials)t.Mode=0;
+            float began=Time.realtimeSinceStartup;
+            while(!Handyman.ClimateMath.Pleasant(vent.Heat) && Time.realtimeSinceStartup-began<240)yield return new WaitForSecondsRealtime(1);
+            Debug.Log("[tour] room pleasant after "+(Time.realtimeSinceStartup-began).ToString("0")+" s");
+            while(!me.Buffs.HasBuff("hmComfort") && Time.realtimeSinceStartup-began<330)yield return new WaitForSecondsRealtime(1);
+            yield return new WaitForSecondsRealtime(3);
+            Feels(me,part+" on",vent.Heat);
+            foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && System.Text.RegularExpressions.Regex.IsMatch(q.clip.name,"aircon|heatpump|furnace"))Debug.Log("[tour] heard: "+q.clip.name);
+            yield return Shoot("w_"+part+"_on");
+        }
+        WeatherManager.forceTemperature=-100;
+    }
+    static string V(Vector4 v){return v.x.ToString("0.##")+"/"+v.y.ToString("0.##")+"/"+v.z.ToString("0.##")+"/"+v.w.ToString("0.##");}
+    // Forest snow: does winter rain fall as snow by itself, and can the ground turn white?
+    IEnumerator Winter(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;
+        w.SetTime(57000);WeatherManager.forceTemperature=-100;
+        var c=VoxelMeshTerrain.msProcData;
+        for(int i=0;i<c.layers.Count;i++){var l=c.layers[i];Debug.Log("[tour] layer "+i+" tex "+l.textureIndex+" weight "+l.weight.ToString("0.##")+" biomes "+V(l.biomeWeights)+" | "+V(l.biomeWeights2)+" noise "+l.noiseActive+" "+l.noiseFrequency+" offset "+l.noiseOffset+" range "+l.noiseRange+" height "+l.heightActive+" slope "+l.slopeActive);}
+        // The show plant stands in the desert. Find the nearest forest.
+        var from=me.GetBlockPosition();var at=from;
+        for(int r=100;r<4000 && at==from;r+=50)for(int i=0;i<16 && at==from;i++){
+            int x=from.x+(int)(Mathf.Cos(i*Mathf.PI/8)*r),z=from.z+(int)(Mathf.Sin(i*Mathf.PI/8)*r);
+            Func<int,int,bool> green=(a,b)=>{var q=w.ChunkCache.ChunkProvider.GetBiomeProvider().GetBiomeAt(a,b);return q!=null && q.m_sBiomeName=="pine_forest";};
+            if(green(x,z) && green(x+90,z) && green(x-90,z) && green(x,z+90) && green(x,z-90))at=new Vector3i(x,200,z);
+        }
+        Vector3i lo,hi;
+        if(w.GetWorldExtent(out lo,out hi) && lo.x<-1100 && lo.z<-600){at=new Vector3i(-909,200,-465);for(int i=0;i<25;i++){me.SetPosition(at.ToVector3(),true);yield return new WaitForSecondsRealtime(1);}} // A dry spot with every kind of plant.
+        int land=w.GetTerrainHeight(at.x,at.z);
+        var eye=new Vector3(at.x,land+9,at.z);
+        Debug.Log("[tour] forest at "+at+" ground "+land);
+        if(File.ReadAllText(Path.Combine(dir,"photo")).Contains("plants")){Plants(eye);yield break;}
+        Debug.Log("[tour] biome here "+w.GetBiome(at.x,at.z).m_sBiomeName);
+        yield return Stand(me,eye,eye+new Vector3(30,-8,30));
+        yield return Shoot("s1_before");
+        SingletonMonoBehaviour<SdtdConsole>.Instance.ExecuteSync("hmseason winter",null).ForEach(l=>Debug.Log("[tour] "+l));
+        WeatherManager.Instance.ForceWeather("rainheavy",600);
+        yield return new WaitForSecondsRealtime(35);
+        foreach(var b in WeatherManager.Instance.biomeWeather)Debug.Log("[tour] "+b.biomeDefinition.m_sBiomeName+" "+b.parameterFinals[0].ToString("0.0")+"F rain "+b.rainParam.value.ToString("0.00")+" snow "+b.snowFallParam.value.ToString("0.00"));
+        yield return Shoot("s2_winter");
+        WeatherManager.Instance.ForceWeather("default",600);yield return new WaitForSecondsRealtime(22);
+        for(int k=0;k<5;k++){
+            Handyman.HandymanMod.Book.Norms.First(n=>n.Biome=="pine_forest").Snow=new[]{.2,.45,.65,.85,1}[k];
+            yield return new WaitForSecondsRealtime(3);
+            Debug.Log("[tour] ground white "+Handyman.Ground.Shown.ToString("0.00")+" frost "+Handyman.Frost.Shown.ToString("0.00")+" on "+Handyman.Frost.Plants+" materials");
+            yield return Shoot("s3_cover"+k);
+        }
+        eye.y=land+1.7f;
+        yield return Stand(me,eye,eye+new Vector3(10,-1.5f,10));
+        yield return Shoot("s4_floor");
+        SingletonMonoBehaviour<SdtdConsole>.Instance.ExecuteSync("hmseason summer",null).ForEach(l=>Debug.Log("[tour] "+l));
+        Handyman.HandymanMod.Book.Norms.First(n=>n.Biome=="pine_forest").Snow=.3;w.SetTime(w.worldTime+1000);
+        yield return new WaitForSecondsRealtime(20);w.SetTime(w.worldTime+5000);yield return new WaitForSecondsRealtime(5);
+        Debug.Log("[tour] summer white "+Handyman.Ground.Shown.ToString("0.00")+" frost "+Handyman.Frost.Shown.ToString("0.00")+" temperature "+WeatherManager.Instance.GetCurrentTemperatureValue().ToString("0.0"));
+        yield return Shoot("s5_summer");
+    }
+    // Uses the duct tool the way a player does: hold it, aim, click.
+    IEnumerator Tool(EntityPlayerLocal me){
+        me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("hmDuctTool"),1));
+        me.inventory.SetHoldingItemIdx(1);
+        yield return new WaitForSecondsRealtime(3);
+        var b=Handyman.HandymanMod.Book;
+        var vent=b.ClimateAt(o.x+24,o.y+4,o.z-43);
+        Debug.Log("[tour] holding "+me.inventory.holdingItem.GetItemName()+", vent link "+vent.Link);
+        var eye=At(26,1.7f,-39.5f);
+        yield return Stand(me,eye,At(24,3.5f,-43.3f));
+        me.inventory.Execute(0,false);yield return null;me.inventory.Execute(0,true);
+        yield return new WaitForSecondsRealtime(1.5f);
+        Debug.Log("[tour] after cutting, vent link "+(vent.Link??"none")+", ducts drawn "+Handyman.DuctView.Shown);
+        yield return Stand(me,eye,At(28,.6f,-42));
+        me.inventory.Execute(1,false);yield return null;me.inventory.Execute(1,true);
+        yield return new WaitForSecondsRealtime(1);
+        yield return Stand(me,eye,At(24,3.5f,-43.3f));
+        yield return Shoot("d8_tool_aim");
+        me.inventory.Execute(1,false);yield return null;me.inventory.Execute(1,true);
+        yield return new WaitForSecondsRealtime(2);
+        Debug.Log("[tour] after linking, vent link "+(vent.Link??"none")+", ducts drawn "+Handyman.DuctView.Shown);
+        yield return Shoot("d9_tool_done");
+        me.inventory.SetHoldingItemIdx(0);
+        yield return new WaitForSecondsRealtime(1);
+    }
+    static string Look(Material m){
+        if(m==null)return "none";
+        var t=new System.Text.StringBuilder(m.name+" ["+m.shader.name+"] ");
+        for(int i=0;i<m.shader.GetPropertyCount();i++){
+            string n=m.shader.GetPropertyName(i);var k=m.shader.GetPropertyType(i);
+            if(k==UnityEngine.Rendering.ShaderPropertyType.Texture){var x=m.GetTexture(n);if(x!=null)t.Append(n+"="+x.name+":"+x.GetType().Name+":"+x.width+"x"+x.height+":"+x.graphicsFormat+" ");}
+            else if(k==UnityEngine.Rendering.ShaderPropertyType.Color)t.Append(n+"="+m.GetColor(n)+" ");
+            else if(k!=UnityEngine.Rendering.ShaderPropertyType.Vector)t.Append(n+"="+m.GetFloat(n).ToString("0.##")+" ");
+        }
+        return t.ToString();
+    }
+    void Plants(Vector3 eye){
+        for(int i=0;i<MeshDescription.meshes.Length;i++){var d=MeshDescription.meshes[i];Debug.Log("[tour] mesh "+i+" "+d.Name+" array "+d.bTextureArray+" | "+Look(d.material));}
+        var grass=MeshDescription.meshes[3].material.mainTexture;
+        var rt=RenderTexture.GetTemporary(1024,1024,0,RenderTextureFormat.ARGB32);
+        Graphics.Blit(grass,rt);RenderTexture.active=rt;
+        var copy=new Texture2D(1024,1024,TextureFormat.RGBA32,false);copy.ReadPixels(new Rect(0,0,1024,1024),0,0);copy.Apply();RenderTexture.active=null;
+        File.WriteAllBytes(Path.Combine(dir,"grass_atlas.png"),copy.EncodeToPNG());
+        var seen=new System.Collections.Generic.Dictionary<string,int>();
+        var where=new System.Collections.Generic.Dictionary<string,string>();
+        foreach(var r in UnityEngine.Object.FindObjectsOfType<Renderer>()){
+            if(!r.enabled || (r.bounds.center+Origin.position-eye).sqrMagnitude>60*60)continue;
+            foreach(var m in r.sharedMaterials){
+                if(m==null)continue;
+                string k=Look(m);int n;seen.TryGetValue(k,out n);seen[k]=n+1;
+                if(n==0){string path=r.name;for(var t=r.transform.parent;t!=null && path.Length<120;t=t.parent)path=t.name+"/"+path;where[k]=path;}
+            }
+        }
+        foreach(var k in seen.OrderByDescending(x=>x.Value))Debug.Log("[tour] x"+k.Value+" at "+where[k.Key]+" | "+k.Key);
+    }
+    IEnumerator Stand(EntityPlayerLocal me,Vector3 a,Vector3 b){
+        var way=Quaternion.LookRotation(b-a).eulerAngles;
+        float pitch=way.x>180?way.x-360:way.x;
+        for(int i=0;i<30;i++){me.SetPosition(a-Vector3.up*1.62f,true);me.SetRotation(new Vector3(-pitch,way.y,0));yield return null;}
+        yield return new WaitForSecondsRealtime(4);
+    }
+    static void Feels(EntityPlayerLocal me,string when,double room){
+        Func<string,string> v=n=>n+" "+me.Buffs.GetCustomVar(n).ToString("0.0");
+        Debug.Log("[tour] rules: survival "+World.TemperatureSurvival+" "+EntityStats.WeatherSurvivalEnabled+", grace "+WeatherManager.inWeatherGracePeriod);
+        Debug.Log("[tour] feels "+when+": room "+room.ToString("0.0")+", "+v("_outsidetemp")+", "+v("_coretemp")+", "+v("_sheltered")+", "+v("_degreesabsorbed")+", buffs "+String.Join(" ",new[]{"buffElementCold","buffElementFreezing","buffElementHot","buffElementSweltering","hmComfort"}.Where(b=>me.Buffs.HasBuff(b)).ToArray()));
+    }
+    // Looks at a cabin corner that was once left undrawn, from inside and outside, before and after a redraw.
+    IEnumerator Corner(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;
+        for(int y=1;y<=5;y++)Debug.Log("[tour] corner y"+y+": "+String.Join(" ",Enumerable.Range(21,5).Select(x=>w.GetBlock(o+new Vector3i(x,y,-44)).Block.GetBlockName()).ToArray()));
+        foreach(string when in new[]{"before","after"}){
+            if(when=="after"){
+                foreach(var at in new[]{new Vector3i(22,4,-44),new Vector3i(24,4,-44),new Vector3i(22,4,-38),new Vector3i(24,4,-38)}){
+                    var c=(Chunk)w.GetChunkFromWorldPos(o+at);
+                    Debug.Log("[tour] section "+(o+at)+" waiting "+c.NeedsRegeneration);
+                    c.NeedsRegeneration=true;
+                }
+                yield return new WaitForSecondsRealtime(6);
+            }
+            foreach(var v in new[]{new{n="in",a=At(26.5f,1.6f,-38.5f),b=At(22,3.2f,-44)},new{n="out",a=At(17,4,-49),b=At(23,3,-43)}}){
+                var way=Quaternion.LookRotation(v.b-v.a).eulerAngles;float pitch=way.x>180?way.x-360:way.x;
+                for(int i=0;i<30;i++){me.SetPosition(v.a-Vector3.up*1.62f,true);me.SetRotation(new Vector3(-pitch,way.y,0));yield return null;}
+                yield return new WaitForSecondsRealtime(3);
+                yield return Shoot("corner_"+when+"_"+v.n);
+            }
+        }
+    }
+    IEnumerator Shoot(string name){
+        ScreenCapture.CaptureScreenshot(Path.Combine(dir,name+".png"));
+        yield return new WaitForSecondsRealtime(1);
+        Debug.Log("[tour] photo "+name);
+    }
+}

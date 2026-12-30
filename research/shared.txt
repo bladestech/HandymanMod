@@ -1,0 +1,49 @@
+[Handyman] Meters ready
+[lab] ok two live branches
+[lab] first boot #1 1712,45,1808 total 700 paid 2100 Accepted
+[lab] first boot #2 1712,45,1792 total 700 paid 7700 Accepted
+[lab] ok ledger first boot
+[lab] PASS
+[Handyman] Meters ready
+[lab] ok cold two-customer circuit
+[lab] before power after restart #1 1712,45,1808 total 700 paid 2100 Accepted
+[lab] before power after restart #2 1712,45,1792 total 700 paid 7700 Accepted
+[lab] ok ledger before power after restart
+[lab] ok saved wiring
+[lab] after restart #1 1712,45,1808 total 1050 paid 3150 Accepted
+[lab] after restart #2 1712,45,1792 total 1050 paid 11550 Accepted
+[lab] ok ledger after restart
+[lab] ok south branch cut
+[lab] during outage #1 1712,45,1808 total 1330 paid 3990 Accepted
+[lab] during outage #2 1712,45,1792 total 1050 paid 11550 Accepted
+[lab] ok ledger during outage
+[lab] PASS
+[Handyman] Meters ready
+[lab] ok cold interrupted circuit
+[lab] ok outage persisted
+[lab] ok interrupted agreement stays open
+[lab] interrupted restart #1 1712,45,1808 total 1330 paid 3990 Accepted
+[lab] interrupted restart #2 1712,45,1792 total 1050 paid 11550 Accepted
+[lab] ok ledger interrupted restart
+[lab] outage after restart #1 1712,45,1808 total 1540 paid 4620 Accepted
+[lab] outage after restart #2 1712,45,1792 total 1050 paid 11550 Accepted
+[lab] ok ledger outage after restart
+[lab] reconnect alone #1 1712,45,1808 total 1540 paid 4620 Accepted
+[lab] reconnect alone #2 1712,45,1792 total 1050 paid 11550 Accepted
+[lab] ok ledger reconnect alone
+[lab] ok south branch restored
+[lab] after reconnect #1 1712,45,1808 total 1960 paid 5880 Accepted
+[lab] after reconnect #2 1712,45,1792 total 1470 paid 16170 Accepted
+[lab] ok ledger after reconnect
+[lab] ok limit not reached early
+[lab] ok limit ends billing, power stays on
+[lab] ok other customer unaffected
+[lab] ok both parties told, third party not
+[lab] ok full tank quiet
+[lab] ok notice waits for spawn
+[lab] notice Main bank at 1708,45,1800 is low on fuel, about 20 updates left at this load.
+[lab] ok low fuel delivered once
+[lab] ok forecast updates delivered
+[lab] notice Main bank at 1708,45,1800 is out of fuel. Its line is down.
+[lab] ok dry bank delivered
+[lab] PASS

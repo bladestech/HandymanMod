@@ -1,0 +1,11 @@
+# HL-1 bulkhead. Wall at Y=0, centred on Z=0.
+units("mm")
+Plate = box(330,24,210) | bevel(all,9) | move(0,-12,0) | iron()
+Body = box(290,70,170) | bevel(all,22,3) | move(0,-55,0) | enamel()
+Gasket = box(262,14,142) | bevel(all,18,2) | move(0,-94,0) | rubber()
+Lamp = box(236,86,116) | bevel(all,34,4) | move(0,-130,0) | mat("Lamp",color=(0.92,0.87,0.72),roughness=0.35,emissive=(1.0,0.78,0.46))
+CageV = [tube([(x,-88,-82),(x,-170,-74),(x,-196,-30),(x,-196,30),(x,-170,74),(x,-88,82)],r=6) for x in [-84,-28,28,84]] | iron()
+CageH = [tube([(-140,-88,z),(-128,-170,z),(-90,-196,z),(90,-196,z),(128,-170,z),(140,-88,z)],r=6) for z in [-30,30]] | iron()
+Bolts = [cyl(12,14,6,axis="y",at=(x,-28,z)) for (x,z) in [(-148,-88),(-148,88),(148,-88),(148,88)]] | steel()
+Gland = cyl(24,60,8,at=(0,-55,112)) | steel()
+Hood = box(310,150,16) | bevel(all,6) | rot(-14,0,0) | move(0,-90,112) | enamel()

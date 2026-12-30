@@ -1,0 +1,16 @@
+<configs>
+  <append xpath="/buffs">
+    <!-- Earned after 30 seconds in a room held near 70 by powered equipment. Renewed while there, then lasts ten minutes. -->
+    <buff name="hmComfort" name_key="hmComfortName" description_key="hmComfortDesc" tooltip_key="hmComfortTooltip" icon="hm_comfort" icon_color="121,206,110">
+      <stack_type value="replace"/>
+      <duration value="600"/>
+      <display_value value="duration"/>
+      <display_value_format value="time"/>
+      <effect_group>
+        <passive_effect name="StaminaChangeOT" operation="perc_add" value=".1"/>
+        <passive_effect name="FoodLossPerStaminaPointGained" operation="perc_add" value="-.2"/>
+        <passive_effect name="WaterLossPerStaminaPointGained" operation="perc_add" value="-.2"/>
+      </effect_group>
+    </buff>
+  </append>
+</configs>

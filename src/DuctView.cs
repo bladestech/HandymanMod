@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Scripting;
+
+namespace Handyman {
+    // Draws ductwork on clients: galvanized sections with collars at every joint, and the thin control wires
+    // while a duct tool is in hand. Nothing here has a collider or touches the world.
+    public sealed class DuctView:MonoBehaviour {
+        internal const float Wide=.21f,High=.15f,Section=1.2f,Lift=.28f; // Half sizes. Lift hangs ducts under the ceiling.
+        static DuctView live;
+        static string wanted="";
+        static float tool; // Time until which a duct tool counts as held.
+        static Vector3i? picked;
+        internal static int Shown {get{return live==null?0:live.made.Count;}}
+        readonly Dictionary<string,GameObject> made=new Dictionary<string,GameObject>();
+        readonly List<GameObject> wires=new List<GameObject>();
+        LineRenderer aim;
+        bool shown;
+
+        internal static void Clear(){wanted="";picked=null;tool=0;if(live!=null){Destroy(live.gameObject);live=null;}}
+        internal static void Set(string text){
+            wanted=text??"";
+            if(GameManager.IsDedicatedServer && !GridModels.ForceVisuals)return;
+            if(live==null){
+                var go=new GameObject("HandymanDucts");
+                live=go.AddComponent<DuctView>();
+            }
+            try{live.Build();}catch(Exception e){Debug.LogWarning("[Handyman] Ducts could not be drawn. "+e);}
+        }
+        // The tool reports in while it is held.
+        internal static void Holding(Vector3i? from){tool=Time.time+.3f;picked=from;if(live==null)Set(wanted);}
+        static Vector3 Mid(Cell c){return new Vector3(c.X+.5f,c.Y+.5f+Lift,c.Z+.5f);}
+        static Vector3 Mid(Vector3i c){return new Vector3(c.x+.5f,c.y+.5f,c.z+.5f);}
+        static Vector3i At(string key){var c=DuctRoute.Read(key);return c.Count==0?Vector3i.zero:new Vector3i(c[0].X,c[0].Y,c[0].Z);}
+
+        void Build(){
+            var lines=wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries);
+            var keep=new HashSet<string>(lines.Where(l=>l[0]=='D'));
+            foreach(var k in made.Keys.Where(k=>!keep.Contains(k)).ToArray()){Drop(made[k]);made.Remove(k);}
+            foreach(var k in keep){
+                if(made.ContainsKey(k))continue;
+                int cut=k.IndexOf('|');
+                var corners=DuctRoute.Read(k.Substring(1,cut-1));
+                if(corners.Count==0)continue;
+                var mesh=DuctMesh.Make(corners.Select(Mid).ToList(),Mid(At(k.Substring(cut+1))));
+                var go=new GameObject("Duct");
+                go.transform.SetParent(transform,false);
+                go.transform.localPosition=mesh.At;
+                go.AddComponent<MeshFilter>().sharedMesh=mesh.Mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial=GridModels.Duct();
+                made.Add(k,go);
+            }
+            foreach(var w in wires)Drop(w);
+            wires.Clear();
+            foreach(var l in lines.Where(l=>l[0]=='W')){
+                int cut=l.IndexOf('|');
+                var line=Thread(new Color(.95f,.62f,.12f));
+                var a=Mid(At(l.Substring(1,cut-1)));var b=Mid(At(l.Substring(cut+1)));
+                line.positionCount=9;
+                for(int i=0;i<9;i++){float t=i/8f;line.SetPosition(i,Vector3.Lerp(a,b,t)-Vector3.up*(.35f*4*t*(1-t)));}
+                line.gameObject.SetActive(shown);
+                wires.Add(line.gameObject);
+            }
+        }
+        static void Drop(GameObject g){
+            if(g==null)return;
+            var f=g.GetComponent<MeshFilter>();
+            if(f!=null && f.sharedMesh!=null)Destroy(f.sharedMesh);
+            Destroy(g);
+        }
+        LineRenderer Thread(Color c){
+            var go=new GameObject("Control");
+            go.transform.SetParent(transform,false);
+            var l=go.AddComponent<LineRenderer>();
+            l.useWorldSpace=false;l.startWidth=l.endWidth=.025f;l.sharedMaterial=GridModels.Thread();
+            l.startColor=l.endColor=c;l.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            return l;
+        }
+        void LateUpdate(){
+            // The game moves its origin on long trips. Everything here is placed in world coordinates.
+            if(transform.position!=-Origin.position)transform.position=-Origin.position;
+            bool held=Time.time<tool;
+            if(held!=shown){shown=held;foreach(var w in wires)if(w!=null)w.SetActive(held);}
+            bool pulling=held && picked!=null;
+            if(aim==null){if(!pulling)return;aim=Thread(Color.white);aim.positionCount=2;}
+            if(aim.gameObject.activeSelf!=pulling)aim.gameObject.SetActive(pulling);
+            if(!pulling)return;
+            var me=GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
+            if(me==null)return;
+            var from=Mid(picked.Value);
+            var hit=me.HitInfo;
+            var to=hit!=null && hit.bHitValid && hit.hit.distanceSq<36?hit.hit.pos:me.position+Vector3.up*1.3f+me.GetForwardVector()*.8f;
+            bool near=(to-from).sqrMagnitude<=ClimateMath.Reach*ClimateMath.Reach;
+            aim.startColor=aim.endColor=near?new Color(.45f,.85f,.42f):new Color(.9f,.25f,.2f);
+            aim.SetPosition(0,from);aim.SetPosition(1,to);
+        }
+    }
+
+    // One duct as a single mesh. Straight runs are cut into sections, bends are square boxes.
+    sealed class DuctMesh {
+        internal Mesh Mesh;
+        internal Vector3 At;
+        readonly List<Vector3> pos=new List<Vector3>(),nor=new List<Vector3>();
+        readonly List<Vector2> uv=new List<Vector2>();
+        readonly List<int> tri=new List<int>();
+        // The texture holds one panel, and a strip for collars along the bottom.
+        const float Strip=.14f;
+
+        internal static DuctMesh Make(List<Vector3> way,Vector3 vent){
+            var m=new DuctMesh{At=way[0]};
+            var p=way.Select(v=>v-way[0]).ToList();
+            // The last stretch comes down behind the vent and out through the wall to it.
+            var end=p[p.Count-1];var grille=vent-way[0];
+            if(Mathf.Abs(end.y-grille.y)>.05f)p.Add(end=new Vector3(end.x,grille.y,end.z));
+            p.Add(grille);
+            for(int i=p.Count-1;i>0;i--)if((p[i]-p[i-1]).sqrMagnitude<.0004f)p.RemoveAt(i);
+            for(int i=0;i+1<p.Count;i++){
+                var d=(p[i+1]-p[i]).normalized;
+                float a=i==0?0:Reach(d,p[i]-p[i-1]),b=i+2==p.Count?.42f:Reach(d,p[i+2]-p[i+1]);
+                m.Run(p[i]+d*a,p[i+1]-d*b,d);
+                if(i+2<p.Count)m.Bend(p[i+1],d,(p[i+2]-p[i+1]).normalized);
+            }
+            m.Mesh=new Mesh{name="hmDuct"};
+            if(m.pos.Count>65535)m.Mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+            m.Mesh.SetVertices(m.pos);m.Mesh.SetNormals(m.nor);m.Mesh.SetUVs(0,m.uv);m.Mesh.SetTriangles(m.tri,0);
+            m.Mesh.RecalculateTangents();m.Mesh.RecalculateBounds();
+            return m;
+        }
+        // How far a bend reaches along this run: half the size of the duct that crosses it.
+        static float Reach(Vector3 along,Vector3 other){
+            Vector3 r,u;Frame(along,out r,out u);
+            return Mathf.Abs(Vector3.Dot(other.normalized,r))>.5f?DuctView.Wide:Mathf.Abs(along.y)>.5f?DuctView.High:DuctView.Wide;
+        }
+        // Width lies flat on level runs. Upright runs keep their wide side facing north and south.
+        static void Frame(Vector3 d,out Vector3 right,out Vector3 up){
+            if(Mathf.Abs(d.y)>.5f){right=Vector3.right;up=Vector3.forward;return;}
+            up=Vector3.up;right=Vector3.Cross(up,d);
+        }
+        void Run(Vector3 a,Vector3 b,Vector3 d){
+            float length=Vector3.Dot(b-a,d);
+            if(length<.02f)return;
+            Vector3 r,u;Frame(d,out r,out u);
+            int n=Mathf.Max(1,Mathf.RoundToInt(length/DuctView.Section));
+            for(int i=0;i<n;i++){
+                Tube(a+d*(length*i/n),a+d*(length*(i+1)/n),r*DuctView.Wide,u*DuctView.High,false);
+                if(i>0)Collar(a+d*(length*i/n),d,r,u);
+            }
+            Collar(a+d*.02f,d,r,u);Collar(b-d*.02f,d,r,u);
+        }
+        void Collar(Vector3 c,Vector3 d,Vector3 r,Vector3 u){
+            const float o=.022f,half=.018f;
+            Vector3 a=c-d*half,b=c+d*half,w=r*(DuctView.Wide+o),h=u*(DuctView.High+o);
+            Tube(a,b,w,h,true);
+            Cap(a,-d,w,h);Cap(b,d,w,h);
+        }
+        void Tube(Vector3 a,Vector3 b,Vector3 w,Vector3 h,bool strip){
+            Side(a+w,b+w,h,w);Last(strip);Side(a-w,b-w,-h,-w);Last(strip);
+            Side(a+h,b+h,-w,h);Last(strip);Side(a-h,b-h,w,-h);Last(strip);
+        }
+        // A flat side from a to b, reaching "half" either way across, facing "face".
+        void Side(Vector3 a,Vector3 b,Vector3 half,Vector3 face){Quad(a-half,a+half,b+half,b-half,face.normalized);}
+        void Cap(Vector3 c,Vector3 face,Vector3 w,Vector3 h){Quad(c-w-h,c+w-h,c+w+h,c-w+h,face);Last(true);}
+        void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n){
+            int i=pos.Count;
+            pos.Add(a);pos.Add(b);pos.Add(c);pos.Add(d);
+            for(int k=0;k<4;k++)nor.Add(n);
+            uv.Add(new Vector2(0,Strip));uv.Add(new Vector2(0,1));uv.Add(new Vector2(1,1));uv.Add(new Vector2(1,Strip));
+            // Unity shows the side its corners run clockwise around.
+            bool turn=Vector3.Dot(Vector3.Cross(b-a,c-a),n)<0;
+            tri.Add(i);tri.Add(turn?i+2:i+1);tri.Add(turn?i+1:i+2);tri.Add(i);tri.Add(turn?i+3:i+2);tri.Add(turn?i+2:i+3);
+        }
+        void Last(bool strip){if(strip)for(int k=uv.Count-4;k<uv.Count;k++)uv[k]=new Vector2(uv[k].x,(uv[k].y-Strip)/(1-Strip)*Strip*.9f+.005f);}
+        // A box with its two open sides left out.
+        void Bend(Vector3 c,Vector3 into,Vector3 away){
+            Vector3 r,u;Frame(into,out r,out u);
+            float along=Reach(into,away);
+            Vector3 x=into*along,w=r*DuctView.Wide,h=u*DuctView.High;
+            foreach(var f in new[]{new[]{x,w,h},new[]{w,h,x},new[]{h,x,w}})foreach(int s in new[]{1,-1}){
+                var n=f[0].normalized*s;
+                if(Vector3.Dot(n,-into)>.9f || Vector3.Dot(n,away)>.9f)continue;
+                var m=c+f[0]*s;
+                Quad(m-f[1]-f[2],m+f[1]-f[2],m+f[1]+f[2],m-f[1]+f[2],n);
+            }
+        }
+    }
+
+    // Action1 picks and links, Action0 cuts, like the game's own wire tool.
+    [Preserve]
+    public class ItemActionHmDuct:ItemAction {
+        bool cut;
+        static Vector3i? picked;
+        static bool finished; // The last pick already made a link, so a new unit starts afresh.
+        static Vector3i asked;
+        static float waiting; // One question at a time, so a late answer never moves the wrong pick.
+        public override void ReadFrom(DynamicProperties p){base.ReadFrom(p);string t;cut=p.Values.TryGetValue("Cut",out t) && t=="true";}
+        static string Kind(World w,ref Vector3i at){
+            var v=w.GetBlock(at);
+            if(v.isair || v.Block==null)return null;
+            at=Prompt.Parent(at,v);
+            string kind;
+            return w.GetBlock(at).Block.Properties.Values.TryGetValue("HmClimate",out kind)?kind:null;
+        }
+        static void Say(EntityPlayerLocal me,string text){GameManager.ShowTooltip(me,text,false,false,0);}
+        public override void ExecuteAction(ItemActionData data,bool released){
+            var me=data.invData.holdingEntity as EntityPlayerLocal;
+            if(!released || me==null || Time.time-data.lastUseTime<.3f)return;
+            data.lastUseTime=Time.time;
+            var hit=me.HitInfo;
+            var at=hit==null?Vector3i.zero:hit.hit.blockPos;
+            string kind=hit!=null && hit.bHitValid && hit.hit.distanceSq<36?Kind(GameManager.Instance.World,ref at):null;
+            if(kind==null){
+                if(picked!=null){picked=null;Say(me,"Let go.");}
+                else Say(me,cut?"Aim at climate equipment to remove its links.":"Pick a unit, then the thermostat, then each vent.");
+                return;
+            }
+            if(cut){picked=null;XUiC_Console.Send("duct",at,"cut");return;}
+            bool vent=kind==ClimateMath.Vent;
+            if(picked==null || picked.Value==at || finished && !vent){
+                picked=at;finished=false;
+                Say(me,kind==ClimateMath.Thermostat?"Thermostat picked. Now pick a unit or a vent.":vent?"Vent picked. Now pick the next vent, or a unit.":"Unit picked. Now pick the thermostat or a vent.");
+                return;
+            }
+            if(Time.time<waiting)return;
+            waiting=Time.time+2;
+            asked=at;
+            XUiC_Console.Send("duct",at,"link:"+HandymanMod.Key(picked.Value));
+        }
+        // The server's answer.
+        internal static void Answer(Dictionary<string,string> d){
+            var me=GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
+            string said,ok;
+            waiting=0;
+            if(me==null || !d.TryGetValue("said",out said))return;
+            if(d.TryGetValue("ok",out ok) && ok=="true" && picked!=null){picked=asked;finished=true;}
+            Say(me,said);
+        }
+        public override void OnHoldingUpdate(ItemActionData data){if(!cut && data.invData.holdingEntity is EntityPlayerLocal)DuctView.Holding(picked);}
+        public override void StopHolding(ItemActionData data){base.StopHolding(data);if(data.invData.holdingEntity is EntityPlayerLocal){picked=null;finished=false;}}
+        public override bool IsActionRunning(ItemActionData data){return false;}
+        public override ItemActionData CreateModifierData(ItemInventoryData inv,int index){return new ItemActionData(inv,index);}
+    }
+}

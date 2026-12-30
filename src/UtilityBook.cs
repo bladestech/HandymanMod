@@ -11,6 +11,7 @@ namespace Handyman {
         public string Player;
         public string Company;
         public long Balance=1000L*UtilityBook.Unit;
+        public List<string> Notices=new List<string>();
     }
     public class Site {
         public string Meter, Owner;
@@ -46,7 +47,7 @@ namespace Handyman {
         }
         public void Removed(string meter){
             ServiceAgreement c;
-            if(open.TryGetValue(meter,out c))End(c,"meter removed");
+            if(open.TryGetValue(meter,out c))End(c,"meter removed",null);
             Site old;
             if(sites.TryGetValue(meter,out old)){sites.Remove(meter);Sites.Remove(old);}
         }
@@ -67,6 +68,8 @@ namespace Handyman {
             Contracts.Add(c);open.Add(meter,c);
             return c;
         }
+        internal ServiceAgreement OpenAt(string meter){ServiceAgreement c;return open.TryGetValue(meter,out c)?c:null;}
+        internal string Installer(string meter){Site s;return sites.TryGetValue(meter,out s)?s.Owner:null;}
         public ServiceAgreement Get(string actor,int number){
             Require(number>0 && number<=Contracts.Count,"Unknown agreement.");
             var c=Contracts[number-1];
@@ -79,13 +82,16 @@ namespace Handyman {
             Require(!spendingLimit.HasValue || spendingLimit.Value>0,"Use a positive whole credit limit.");
             c.Accept();
             c.LimitMicroCredits=(long)spendingLimit.GetValueOrDefault()*Unit;
+            Notify(c.OwnerId,"Agreement #"+c.Number+" at "+c.MeterId+" accepted. Billing has started.");
         }
         public void Cancel(string actor,int number){
             var c=Get(actor,number);
-            End(c,actor==c.OwnerId?"ended by supplier":"ended by customer");
+            End(c,actor==c.OwnerId?"ended by supplier":"ended by customer",actor);
         }
-        void End(ServiceAgreement c,string reason){
+        void End(ServiceAgreement c,string reason,string actor){
+            bool active=c.Status==ServiceAgreementStatus.Accepted;
             c.Cancel();c.EndReason=reason;open.Remove(c.MeterId);
+            NotifyEnd(c,active,actor);
         }
         public void Deliver(string meter,int watts){
             ServiceAgreement c;
@@ -93,8 +99,8 @@ namespace Handyman {
             var buyer=people[c.CustomerId];var seller=people[c.OwnerId];
             long charge=checked(c.MicroCreditsPerWattTick*watts);
             // Never interrupt a vanilla line. End the pilot contract if the next update is unaffordable.
-            if(c.LimitMicroCredits>0 && charge>c.LimitMicroCredits-c.TotalMicroCredits){End(c,"spending limit");return;}
-            if(buyer.Balance<charge){End(c,"insufficient credits");return;}
+            if(c.LimitMicroCredits>0 && charge>c.LimitMicroCredits-c.TotalMicroCredits){End(c,"spending limit",null);return;}
+            if(buyer.Balance<charge){End(c,"insufficient credits",null);return;}
             long balance=checked(seller.Balance+charge);
             c.RecordDelivery(watts);
             buyer.Balance-=charge;
@@ -119,6 +125,7 @@ namespace Handyman {
             foreach(var a in b.Accounts){
                 if(a.Company!=null)Require(Regex.IsMatch(a.Company,@"\A[A-Za-z0-9_-]{2,24}\z") && names.Add(a.Company),"Invalid company.");
                 Require(a.Balance>=0 && !String.IsNullOrWhiteSpace(a.Player),"Invalid account.");
+                Require(a.Notices!=null && a.Notices.Count<=NoticeLimit,"Invalid notices.");
                 b.people.Add(a.Player,a);
             }
             foreach(var s in b.Sites)b.sites.Add(s.Meter,s);
@@ -132,6 +139,12 @@ namespace Handyman {
                 Require(b.sites[c.MeterId].Owner==c.OwnerId,"Installer mismatch.");
                 b.open.Add(c.MeterId,c);
             }
+            foreach(var m in b.Machines){
+                Require(!String.IsNullOrWhiteSpace(m.Owner) && !b.machines.ContainsKey(Spot(m.X,m.Y,m.Z)),"Invalid machine owner.");
+                b.machines.Add(Spot(m.X,m.Y,m.Z),m);
+            }
+            b.IndexBreakers();
+            b.IndexClimate();
             var positions=new HashSet<string>();
             foreach(var u in b.Units){
                 Require(b.people.ContainsKey(u.Owner) && b.people[u.Owner].Company!=null && u.Name!=null && Regex.IsMatch(u.Name,@"\A[A-Za-z0-9_-]{2,24}\z"),"Invalid plant registration.");

@@ -1,14 +1,41 @@
 <configs>
   <append xpath="/items">
+    <!-- A separate item, so cells cannot be topped up in a stock bank, which returns more than it takes. -->
+    <item name="hmGridCell">
+      <property name="Extends" value="carBattery"/>
+      <property name="CustomIcon" value="hmGridCell"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="DescriptionKey" value="hmGridCellDesc"/>
+      <!-- Extends does not copy effects. Without these the cell has no quality or capacity. -->
+      <effect_group>
+        <passive_effect name="ModSlots" operation="base_set" value="0"/>
+        <passive_effect name="DegradationMax" operation="base_set" value="5000,10000" tier="1,6"/>
+      </effect_group>
+    </item>
     <item name="hmLineTool">
       <property name="Extends" value="meleeToolWireTool"/>
-      <property name="CustomIcon" value="meleeToolWireTool"/>
-      <property name="CustomIconTint" value="F8B949"/>
+      <property name="CustomIcon" value="hmLineTool"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
       <property name="DescriptionKey" value="hmLineToolDesc"/>
       <property class="Action1">
         <property name="Class" value="ConnectPower"/>
         <property name="WireOffset" value="-.2,-.1,-.1"/>
         <property name="MaxWireLength" value="106"/>
+      </property>
+    </item>
+    <item name="hmDuctTool">
+      <property name="Extends" value="meleeToolWireTool"/>
+      <property name="CustomIcon" value="hmDuctTool"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="DescriptionKey" value="hmDuctToolDesc"/>
+      <property class="Action0">
+        <property name="Class" value="Handyman.HmDuct, Handyman"/>
+        <property name="Cut" value="true"/>
+        <property name="Delay" value=".3"/>
+      </property>
+      <property class="Action1">
+        <property name="Class" value="Handyman.HmDuct, Handyman"/>
+        <property name="Delay" value=".3"/>
       </property>
     </item>
   </append>

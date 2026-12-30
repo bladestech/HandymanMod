@@ -7,10 +7,42 @@ namespace Handyman {
     public class PlantUnit {
         public int X,Y,Z;
         public string Owner,Name;
+        public FuelWatch Fuel;
+        public int WarnedFuel;
+        // Input already paid toward the next battery charge step.
+        public int Charge;
         public bool At(int x,int y,int z){return X==x && Y==y && Z==z;}
     }
 
+    // The game forgets who placed a power source once its chunk unloads.
+    public class PlacedMachine {
+        public int X,Y,Z;
+        public string Owner;
+    }
+
     public sealed partial class UtilityBook {
+        public List<PlacedMachine> Machines=new List<PlacedMachine>();
+        readonly Dictionary<string,PlacedMachine> machines=new Dictionary<string,PlacedMachine>();
+        static string Spot(int x,int y,int z){return x+","+y+","+z;}
+        public void RecordOwner(int x,int y,int z,string owner){
+            ForgetOwner(x,y,z);
+            if(String.IsNullOrWhiteSpace(owner))return;
+            var m=new PlacedMachine{X=x,Y=y,Z=z,Owner=owner};
+            Machines.Add(m);machines.Add(Spot(x,y,z),m);
+        }
+        public bool ForgetOwner(int x,int y,int z){
+            PlacedMachine m;
+            if(!machines.TryGetValue(Spot(x,y,z),out m))return false;
+            machines.Remove(Spot(x,y,z));
+            return Machines.Remove(m);
+        }
+        public string MachineOwner(int x,int y,int z){
+            PlacedMachine m;
+            if(machines.TryGetValue(Spot(x,y,z),out m))return m.Owner;
+            // Books written before owners were recorded.
+            var u=Units.FirstOrDefault(n=>n.At(x,y,z));
+            return u==null?null:u.Owner;
+        }
         public List<PlantUnit> Units=new List<PlantUnit>();
         public IEnumerable<PlantUnit> Plant(string owner,string name){
             return Units.Where(u=>u.Owner==owner && String.Equals(u.Name,name,StringComparison.OrdinalIgnoreCase));

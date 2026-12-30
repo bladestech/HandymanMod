@@ -15,14 +15,23 @@ namespace Handyman {
             Store=null;
             Debug.LogError("[Handyman] Accounting suspended. Check the save before restart. "+error);
         }
-        internal static int MeterBlock,GeneratorBlock;
+        internal static int MeterBlock,GeneratorBlock,SwitchBlock,SolarBlock,BatteryBlock,PanelBlock;
+        // Stock sources keep their stock behavior. Only Handyman equipment can join a plant.
+        internal static bool PlantBlock(int type){return type>0 && (type==GeneratorBlock || type==SwitchBlock || type==SolarBlock || type==BatteryBlock);}
         static string save,ledger;
-        static float due;
+        static float due,watch;
         static bool patched;
         public void InitMod(Mod mod) {
+            // Block models load before the world starts, on clients as well as servers.
+            GridModels.Folder=Path.Combine(mod.Path,"Models");
+            Sounds.Folder=Path.Combine(mod.Path,"Sounds");
+            var client=new Harmony("handyman.models");
+            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table)})
+                client.CreateClassProcessor(t).Patch();
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.ChatMessage.RegisterHandler(Commands.Chat);
             ModEvents.WorldShuttingDown.RegisterHandler(Stop);
+            ModEvents.GameShutdown.RegisterHandler(Forget);
             ModEvents.GameUpdate.RegisterHandler(Update);
         }
         static void Start(ref ModEvents.SGameStartDoneData data) {
@@ -30,11 +39,19 @@ namespace Handyman {
             try {
                 MeterBlock=Block.GetBlockValue("hmServiceMeter").type;
                 GeneratorBlock=Block.GetBlockValue("hmIndustrialGenerator").type;
-                if(MeterBlock<=0 || GeneratorBlock<=0)throw new Exception("Missing service meter block");
+                SwitchBlock=Block.GetBlockValue("hmSwitchboard").type;
+                SolarBlock=Block.GetBlockValue("hmGridSolar").type;
+                BatteryBlock=Block.GetBlockValue("hmGridBattery").type;
+                PanelBlock=Block.GetBlockValue("hmBreakerPanel").type;
+                if(PanelBlock<=0 || MeterBlock<=0 || GeneratorBlock<=0 || SwitchBlock<=0 || SolarBlock<=0 || BatteryBlock<=0)throw new Exception("Missing Handyman blocks");
+                PlantPool.Reset();
                 save=Path.Combine(GameIO.GetSaveGameDir(),"Handyman","meters.bin");
                 Store=MeterStore.Load(save);
                 ledger=Path.Combine(Path.GetDirectoryName(save),"companies.xml");
                 Book=UtilityBook.Load(ledger);
+                Breakers.Reset();
+                Climate.Reset();
+                Outdoors.Reset();
                 if(!patched) {
                     new Harmony("handyman.electricity").PatchAll(typeof(HandymanMod).Assembly);
                     patched=true;
@@ -59,10 +76,15 @@ namespace Handyman {
             }
             foreach(var u in Book.Units.ToArray()){
                 var node=pm.GetPowerItemByWorldPos(new Vector3i(u.X,u.Y,u.Z));
-                if(node!=null && node.BlockID==GeneratorBlock)continue;
+                if(node!=null && PlantBlock(node.BlockID))continue;
                 Book.DestroyUnit(u.X,u.Y,u.Z);
                 missing++;
             }
+            foreach(var m in Book.Machines.ToArray()){
+                var node=pm.GetPowerItemByWorldPos(new Vector3i(m.X,m.Y,m.Z));
+                if((node==null || !(PlantBlock(node.BlockID) || node.BlockID==PanelBlock)) && Book.ForgetOwner(m.X,m.Y,m.Z))Changed=true;
+            }
+            if(Breakers.Prune(Book))Changed=true;
             if(missing>0){
                 Changed=true;
                 Debug.LogWarning("[Handyman] Cleared "+missing+" registrations missing from saved circuits.");
@@ -83,9 +105,28 @@ namespace Handyman {
             }
             catch(Exception e){Pause(e);}
         }
-        static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null; }
+        static void Forget(ref ModEvents.SGameShutdownData data){Fresh();}
+        // Nothing about one world may follow a player into the next.
+        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();}
+        static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;Fresh(); }
         static void Update(ref ModEvents.SGameUpdateData data){
-            if(Store==null || Time.realtimeSinceStartup<due)return;
+            if(Store==null)return;
+            Gauges.Tick();
+            Climate.Tick();
+            Outdoors.Tick();
+            if(Book!=null && Time.realtimeSinceStartup>=watch){
+                watch=Time.realtimeSinceStartup+2;
+                try{
+                    if(Breakers.Prune(Book))Changed=true;
+                    if(PlantOperations.WatchFuel(Book))Changed=true;
+                    if(Commands.DeliverNotices(Book,Commands.Online()))Changed=true;
+                }catch(Exception e){
+                    // Notices are a convenience. A fault here must not stop metering.
+                    watch=Time.realtimeSinceStartup+60;
+                    Debug.LogWarning("[Handyman] Notices delayed. "+e);
+                }
+            }
+            if(Time.realtimeSinceStartup<due)return;
             due=Time.realtimeSinceStartup+30;
             if(Changed)Flush();
         }
@@ -108,6 +149,16 @@ namespace Handyman {
         [ThreadStatic] internal static int Lost;
         // Read the same cached branch used by accounting, without advancing power.
         internal static string Reading(PowerItem meter,long rate=0){
+            int watts,net;
+            string why=Measure(meter,out watts,out net);
+            if(why!=null)return why;
+            string text=watts+" W drawn, "+net+" W delivered";
+            if(rate>0)text+=" | "+UtilityBook.Credits(net*rate*1000)+" credits per 1000 updates at this load";
+            return text;
+        }
+        // Null means the numbers are live. Otherwise the reason there are none.
+        internal static string Measure(PowerItem meter,out int watts,out int net){
+            watts=net=0;
             if(meter==null || meter.BlockID!=HandymanMod.MeterBlock)return "Meter unavailable";
             PowerItem root=meter;
             int depth=0;
@@ -122,10 +173,9 @@ namespace Handyman {
             if(!Supplying(source) || !cache.TryGetValue(source,out branches))return "No metered draw";
             foreach(var b in branches){
                 if(b.meter!=meter || b.watts>source.LastPowerUsed)continue;
-                int net=b.watts-b.loss;
-                string text=b.watts+" W drawn, "+net+" W delivered";
-                if(rate>0)text+=" | "+UtilityBook.Credits(net*rate*1000)+" credits per 1000 updates at this load";
-                return text;
+                watts=b.watts;
+                net=b.watts-b.loss;
+                return null;
             }
             return "No metered draw";
         }
@@ -138,6 +188,8 @@ namespace Handyman {
         static void Prefix(PowerSource __instance) {
             Lost=0;
             Measuring=null;
+            if(PlantPool.IsBoard(__instance))PlantPool.Prepare((PowerGenerator)__instance);
+            Breakers.Tick(__instance);
             if(HandymanMod.Store==null || !__instance.hasChangesLocal)return;
             List<Branch> branches;
             if(cache.TryGetValue(__instance,out branches))branches.Clear();
@@ -175,6 +227,8 @@ namespace Handyman {
             foreach(var t in new[]{typeof(PowerItem),typeof(PowerConsumerToggle),typeof(PowerTrigger),typeof(PowerTimerRelay)})
                 yield return AccessTools.DeclaredMethod(t,"HandlePowerReceived");
         }
+        // First, because the wall panel's own prefix replaces the stock method and spends power.
+        [HarmonyPriority(Priority.First)]
         static void Prefix(ushort __0,out Before __state){
             __state=new Before{power=__0,loss=SourceTick.Lost};
         }

@@ -79,3 +79,41 @@ Two branches each drew 1 W for a meter and 7 W for a lamp. Each buyer had a sepa
 | Both reconnected at 16 W | 7 | 7 |
 
 North drew 192 W-updates and South drew 150. Each had 24 unbilled W-updates. The buyers paid 504 and 1,386 microcredits respectively. Each update checked the two balances, seller revenue, individual draw and losses. The circuit uses actual vanilla power classes with simulated accounts. It also shows why the dispatch preview cannot guarantee fairness when overloaded. Vanilla allocation depended on branch order.
+
+## Two customers across cold restarts
+
+The Shared suite places one industrial bank, two service meters and two lamps in a Navezgane save, then boots the server three times. North pays 3 credits per million W-updates and South pays 11. Restarted boots leave every chunk unloaded.
+
+| Point | North W-updates | South W-updates | North paid | South paid |
+| --- | ---: | ---: | ---: | ---: |
+| End of boot 1 | 700 | 700 | 2,100 | 7,700 |
+| Boot 2 before any power update | 700 | 700 | 2,100 | 7,700 |
+| Boot 2 after 50 updates | 1,050 | 1,050 | 3,150 | 11,550 |
+| South wire cut, 40 updates | 1,330 | 1,050 | 3,990 | 11,550 |
+| Boot 3 before any power update | 1,330 | 1,050 | 3,990 | 11,550 |
+| Still cut, 30 updates | 1,540 | 1,050 | 4,620 | 11,550 |
+| Reconnected, 60 updates | 1,960 | 1,470 | 5,880 | 16,170 |
+
+Payments are in microcredits. Meter keys, agreement numbers and rates matched throughout. The cut survived the restart, South's agreement stayed open, and reconnecting added no catch-up charge. Supplier revenue equalled both purchases at every row.
+
+The third boot then ran South to its one-credit limit. Billing ended on the first update that would have exceeded it. The lamp stayed on, North kept its agreement, and the supplier and South each received one notice. A low fuel forecast of 20 updates matched delivery, and the next update failed. Power updates were called directly and the notice recipient was simulated. See shared.txt.
+
+## Pooled plants and battery energy
+
+A stock battery bank takes 5 W-updates to add one charge step and returns 90 when it is spent. That is 18 times the input. Harmless for a private base, it would make a pooled plant a source of free power. Handyman equipment therefore uses its own bank and cell. A step costs 450 and returns 360, whether the bank is pooled or wired downstream like a stock one. Stock equipment is unchanged and cannot be registered.
+
+The switchboard replaces the vanilla send step for itself and its sources. Each update it adds up what every source can give, forces a fresh demand traversal only when supply changes matter, then draws solar, battery and fuel in that order. Customer meters keep working because the switchboard is still an ordinary vanilla generator to them.
+
+The Pool suite checked on every update that the switchboard load equalled the energy leaving the sources, with the update order rotated. Ratings were 600 W solar, 1,200 W battery and 3,000 W generation.
+
+| Condition | Load | Solar | Battery | Generator |
+| --- | ---: | ---: | ---: | ---: |
+| Light load | 41 | 41 | 0 | 0 |
+| Above solar | 651 | 600 | 51 | 0 |
+| All sources | 2,301 | 600 | 1,200 | 501 |
+| After sunset | 2,301 | 0 | 1,200 | 1,101 |
+| Battery off | 2,301 | 0 | 0 | 2,301 |
+
+At light load the remaining solar output charged the battery. Over 400 updates, 223,600 W-updates restored 497 steps worth 178,920, which is 80%. Loss of all supply, recovery, overload, a separately wired source and a cold restart also passed. Sunlight was set directly for the dispatch checks. See plant.txt.
+
+One loophole remains by design. A newly crafted Grid Cell starts full, as stock batteries do, so its materials carry a little energy.

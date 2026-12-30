@@ -1,0 +1,76 @@
+<configs>
+  <append xpath="/Sounds">
+    <SoundDataNode name="hm_diesel_start">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:diesel_start"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_diesel_loop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:diesel_loop" Loop="true"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="18"/><MaxRepeatRate value="0.001"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_diesel_stop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:diesel_stop"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_aircon_start">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:aircon_start"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_aircon_loop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:aircon_loop" Loop="true"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="18"/><MaxRepeatRate value="0.001"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_aircon_stop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:aircon_stop"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_heatpump_start">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:heatpump_start"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_heatpump_loop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:heatpump_loop" Loop="true"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="18"/><MaxRepeatRate value="0.001"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_heatpump_stop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:heatpump_stop"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_furnace_start">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:furnace_start"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_furnace_loop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:furnace_loop" Loop="true"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="18"/><MaxRepeatRate value="0.001"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_furnace_stop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:furnace_stop"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+  </append>
+</configs>

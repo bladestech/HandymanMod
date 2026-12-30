@@ -6,13 +6,90 @@
       <ingredient name="resourceMechanicalParts" count="25"/>
       <ingredient name="resourceElectricParts" count="25"/>
     </recipe>
+    <recipe name="hmGridSolar" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedSteel" count="20"/>
+      <ingredient name="resourceElectricParts" count="30"/>
+      <ingredient name="resourceScrapPolymers" count="20"/>
+    </recipe>
+    <recipe name="hmGridBattery" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="batterybank" count="1"/>
+      <ingredient name="resourceForgedSteel" count="20"/>
+      <ingredient name="resourceElectricParts" count="25"/>
+    </recipe>
+    <recipe name="hmGridCell" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="carBattery" count="2"/>
+      <ingredient name="resourceElectricParts" count="5"/>
+    </recipe>
+    <recipe name="hmSwitchboard" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="20"/>
+      <ingredient name="resourceElectricParts" count="30"/>
+      <ingredient name="resourceScrapPolymers" count="20"/>
+    </recipe>
+    <recipe name="hmBulkheadLight" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="2"/>
+      <ingredient name="resourceElectricParts" count="2"/>
+      <ingredient name="resourceScrapPolymers" count="2"/>
+    </recipe>
+    <recipe name="hmHighBayLight" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="4"/>
+      <ingredient name="resourceElectricParts" count="3"/>
+      <ingredient name="resourceScrapPolymers" count="3"/>
+    </recipe>
+    <recipe name="hmYardLight" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="12"/>
+      <ingredient name="resourceElectricParts" count="5"/>
+      <ingredient name="resourceScrapPolymers" count="4"/>
+    </recipe>
     <recipe name="hmLineTool" count="1" craft_area="workbench" tags="workbenchCrafting">
       <ingredient name="meleeToolWireTool" count="1"/>
       <ingredient name="resourceElectricParts" count="10"/>
     </recipe>
+    <recipe name="hmDuctTool" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="meleeToolWireTool" count="1"/>
+      <ingredient name="resourceForgedIron" count="5"/>
+      <ingredient name="resourceScrapPolymers" count="10"/>
+    </recipe>
+    <recipe name="hmTransmissionPole" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedSteel" count="8"/>
+      <ingredient name="resourceForgedIron" count="10"/>
+      <ingredient name="resourceElectricParts" count="5"/>
+      <ingredient name="resourceConcreteMix" count="10"/>
+    </recipe>
+    <recipe name="hmBreakerPanel" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="6"/>
+      <ingredient name="resourceElectricParts" count="10"/>
+      <ingredient name="resourceScrapPolymers" count="6"/>
+    </recipe>
     <recipe name="hmServiceMeter" count="1" craft_area="workbench" tags="workbenchCrafting">
       <ingredient name="electricwirerelay" count="1"/>
       <ingredient name="resourceElectricParts" count="5"/>
+    </recipe>
+    <recipe name="hmThermostat" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="2"/>
+      <ingredient name="resourceElectricParts" count="8"/>
+      <ingredient name="resourceScrapPolymers" count="4"/>
+    </recipe>
+    <recipe name="hmVent" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="5"/>
+      <ingredient name="resourceDuctTape" count="1"/>
+    </recipe>
+    <recipe name="hmAirConditioner" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="20"/>
+      <ingredient name="resourceMechanicalParts" count="10"/>
+      <ingredient name="resourceElectricParts" count="20"/>
+      <ingredient name="resourceRadiator" count="1"/>
+    </recipe>
+    <recipe name="hmHeatPump" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedSteel" count="15"/>
+      <ingredient name="resourceMechanicalParts" count="15"/>
+      <ingredient name="resourceElectricParts" count="30"/>
+      <ingredient name="resourceRadiator" count="2"/>
+    </recipe>
+    <recipe name="hmFurnace" count="1" craft_area="workbench" tags="workbenchCrafting">
+      <ingredient name="resourceForgedIron" count="25"/>
+      <ingredient name="resourceMechanicalParts" count="10"/>
+      <ingredient name="resourceElectricParts" count="10"/>
+      <ingredient name="resourceMetalPipe" count="6"/>
     </recipe>
   </append>
 </configs>

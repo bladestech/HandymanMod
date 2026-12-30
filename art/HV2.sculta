@@ -1,0 +1,10 @@
+# HV-2 supply vent. Mounts on a wall.
+units("mm")
+Duct = box(560,60,300,at=(0,-34,0)) | rubber()
+FrameH = [box(680,50,46) | bevel(all,9,2) | move(0,-50,z) for z in [-176,176]] | almond()
+FrameV = [box(46,50,306) | bevel(all,9,2) | move(x,-50,0) for x in [-317,317]] | almond()
+Blades = [box(586,44,3.5) | rot(38,0,0) | move(0,-54,-140+i*25) for i in range(12)] | almond()
+Struts = [box(9,30,304,at=(x,-34,0)) for x in [-98,98]] | steel()
+Damper = box(16,40,70) | bevel(all,5) | move(317,-88,0) | red()
+Screws = [cyl(11,8,14,axis="y",at=(x,-78,z)) for (x,z) in [(-317,-176),(317,-176),(-317,176),(317,176)]] | steel()
+Slots = [box(16,3,3,at=(x,-83,z)) for (x,z) in [(-317,-176),(317,-176),(-317,176),(317,176)]] | rubber()

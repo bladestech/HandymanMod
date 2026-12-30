@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Handyman;
+using UnityEngine;
+
+// A two room house with a real door, three climate units and an ordinary generator.
+public class Lab:IModApi {
+    sealed class Fake:Commands.Participant {
+        internal Vector3 at;internal PlatformUserIdentifierAbs id;
+        public override int Number {get{return 7;}}
+        public override PlatformUserIdentifierAbs Id {get{return id;}}
+        public override Vector3 Position(){return at;}
+        public override Commands.Participant Find(int n){return null;}
+        public override void Send(string text){}
+    }
+    const int X=1711,Z=1801;
+    readonly Fake owner=new Fake{id=new Platform.Local.UserIdentifierLocal("HomeOwner")},guest=new Fake{id=new Platform.Local.UserIdentifierLocal("Guest")};
+    World w;string marker;float next;int Y;
+    Vector3i door,dial,ventA,ventB,ac,pump,gas,gen;
+    static void Check(bool ok,string msg){if(!ok)throw new Exception(msg);Debug.Log("[lab] ok "+msg);}
+    static UtilityBook Book {get{return HandymanMod.Book;}}
+    static PowerItem Node(Vector3i p){return PowerManager.Instance.GetPowerItemByWorldPos(p);}
+    static ClimatePart Part(Vector3i p){return Book.ClimateAt(p.x,p.y,p.z);}
+    public void InitMod(Mod m){
+        if(GamePrefs.GetString(EnumGamePrefs.GameName)!="HandymanAlphaLab")return;
+        marker=Path.Combine(m.Path,"built");
+        ModEvents.GameStartDone.RegisterHandler(Start);
+        ModEvents.GameUpdate.RegisterHandler(Update);
+    }
+    void Start(ref ModEvents.SGameStartDoneData d){
+        w=GameManager.Instance.World;
+        w.m_ChunkManager.AddChunkObserver(new Vector3(X,45,Z),false,6,-1);
+        next=Time.realtimeSinceStartup+4;
+    }
+    void Update(ref ModEvents.SGameUpdateData d){
+        if(w==null || Time.realtimeSinceStartup<next)return;
+        next=Time.realtimeSinceStartup+1;
+        try{
+            for(int x=X-20;x<=X+30;x+=10)for(int z=Z-20;z<=Z+30;z+=10)if(w.GetChunkFromWorldPos(new Vector3i(x,45,z))==null)return;
+            Y=File.Exists(marker)?int.Parse(File.ReadAllText(marker)):Enumerable.Range(X-3,24).SelectMany(x=>Enumerable.Range(Z-4,20).Select(z=>(int)w.GetHeight(x,z))).Max()+2;
+            door=new Vector3i(X+2,Y,Z-1);dial=new Vector3i(X+4,Y+1,Z+2);ventA=new Vector3i(X,Y+2,Z+2);ventB=new Vector3i(X,Y+2,Z+8);
+            ac=new Vector3i(X+8,Y,Z);pump=new Vector3i(X+8,Y,Z+3);gas=new Vector3i(X+4,Y,Z+9);gen=new Vector3i(X+12,Y,Z+6);
+            if(!File.Exists(marker)){First();File.WriteAllText(marker,Y.ToString());}else Second();
+            Debug.Log("[lab] PASS");
+        }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
+        w=null;Application.Quit();
+    }
+    void Put(Vector3i p,string name){w.SetBlock(p,Block.GetBlockValue(name),true,true);}
+    void Machine(Vector3i p,string name){
+        Put(p,name);
+        var kind=w.GetBlock(p).Block;
+        if(kind is BlockPowered || kind is BlockPowerSource){
+            var te=w.GetTileEntity(p) as TileEntityPowered;
+            if(te==null){
+                var chunk=(Chunk)w.GetChunkFromWorldPos(p);
+                te=kind is BlockPowerSource?((BlockPowerSource)kind).CreateTileEntity(chunk):((BlockPowered)kind).CreateTileEntity(chunk);
+                te.localChunkPos=new Vector3i(p.x&15,p.y,p.z&15);te.IsPlayerPlaced=true;te.InitializePowerData();chunk.AddTileEntity(te);
+            }else te.InitializePowerData();
+            var src=te as TileEntityPowerSource;
+            if(src!=null)src.SetOwner(owner.id);
+        }
+        Climate.Placed(p,w.GetBlock(p),owner.id);
+    }
+    void Wire(Vector3i from,Vector3i to){((TileEntityPowered)w.GetTileEntity(to)).SetParentWithWireTool((TileEntityPowered)w.GetTileEntity(from),-1);}
+    void Look(){foreach(var v in new[]{ventA,ventB})if(Part(v)!=null)Climate.Survey(w,Book,Part(v));}
+    void Run(int seconds){
+        for(int i=0;i<seconds;i++){
+            if(i%5==0)Look();
+            Climate.Step(w,Book,1);
+            for(int n=0;n<3;n++)((PowerSource)Node(gen)).Update();
+        }
+    }
+    void Open(bool open){
+        TileEntityComposite te;
+        var v=w.GetBlock(door);
+        Check(((BlockCompositeTileEntity)v.Block).TryGetTileEntity(door,v,out te),"door is real");
+        te.GetFeature<TEFeatureDoor>().SetOpen(open,false);
+        Look();
+    }
+    Dictionary<string,string> Press(Fake who,Vector3i where,string act,bool ok=true){
+        var d=Panel.Handle(Book,who,"climate",where,0,act);
+        if((d["said_rgb"]=="121,206,110")!=ok)throw new Exception(act+" answered "+d["said"]);
+        Debug.Log("[lab] "+act+" > "+d["said"]);
+        return d;
+    }
+    string Tool(Vector3i from,Vector3i to,bool ok=true){
+        owner.at=to.ToVector3();
+        var d=Panel.Handle(Book,owner,"duct",to,0,from==to?"cut":"link:"+HandymanMod.Key(from));
+        Debug.Log("[lab] tool > "+d["said"]);
+        if((d["ok"]=="true")!=ok)throw new Exception("duct tool answered "+d["said"]);
+        return d["said"];
+    }
+    static double Heat(Vector3i vent){return Part(vent).Heat;}
+    string Note(string name){
+        var d=Panel.Page(Book,owner,"climate",dial,0,null,true);
+        for(int i=0;i<Panel.Rows;i++)if(d.ContainsKey("r"+i) && d["r"+i].StartsWith(name))return d["r"+i+"_note"];
+        return "";
+    }
+    void Build(){
+        for(int x=X-1;x<=X+5;x++)for(int y=Y-1;y<=Y+3;y++)for(int z=Z-1;z<=Z+11;z++){
+            bool shell=x==X-1 || x==X+5 || y==Y-1 || y==Y+3 || z==Z-1 || z==Z+11 || z==Z+5;
+            w.SetBlock(new Vector3i(x,y,z),shell?Block.GetBlockValue("concreteShapes:cube"):BlockValue.Air,true,true);
+        }
+        w.SetBlock(door+Vector3i.up,BlockValue.Air,true,true);w.SetBlock(door,BlockValue.Air,true,true);
+        Put(door,"commercialDoorV1White");
+        for(int x=X+7;x<=X+16;x++)for(int z=Z-1;z<=Z+11;z++)Put(new Vector3i(x,Y-1,z),"concreteShapes:cube");
+        Machine(dial,"hmThermostat");Machine(ventA,"hmVent");Machine(ventB,"hmVent");
+        Machine(gen,"hmIndustrialGenerator");Machine(ac,"hmAirConditioner");Machine(pump,"hmHeatPump");Machine(gas,"hmFurnace");
+        foreach(var u in new[]{ac,pump,gas})Wire(gen,u);
+        var g=(PowerGenerator)Node(gen);
+        g.SetSlots(Enumerable.Range(0,g.Stacks.Length).Select(n=>new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,6,6),1)).ToArray());
+        g.CurrentFuel=g.MaxFuel;g.IsOn=true;
+    }
+    void First(){
+        Debug.Log("[lab] stock weather here "+Climate.Weather(new ClimatePart{X=X,Y=60,Z=Z})+" biome "+w.GetBiome(X,Z).m_sBiomeName);
+        WeatherManager.forceTemperature=30;
+        Build();
+        Check(Book.Climate.Count==6,"all equipment is registered "+Book.Climate.Count);
+        Check(Climate.Snag(Part(ac))!="Needs a power wire","units are wired");
+        Look();
+        var tool=ItemClass.GetItemClass("hmDuctTool");
+        Check(tool!=null && tool.Actions[0] is ItemActionHmDuct && tool.Actions[1] is ItemActionHmDuct,"the duct tool is loaded");
+        // Nothing joins by itself. The duct tool makes every link.
+        Run(60);
+        Check(!Climate.Running(Part(pump)) && Climate.Snag(Part(pump)).StartsWith("Not linked"),"an unlinked unit rests: "+Climate.Snag(Part(pump)));
+        Check(Panel.Page(Book,owner,"climate",dial,0,null,true)["next"].Contains("Duct Tool"),"screen points to the tool");
+        Tool(dial,ventA,false);Tool(pump,ac,false);Tool(ventB,ventA,false);
+        foreach(var u in new[]{pump,ac,gas})Tool(u,dial);
+        Tool(pump,ventA);Tool(ventA,ventB);Tool(ventB,ventA,false);
+        var duct=DuctRoute.Read(Part(ventA).Path);var back=Climate.Behind(w,Part(ventA));
+        Check(duct[0].Equals(new Cell(pump.x,pump.y+1,pump.z)) && duct[duct.Count-1].Equals(new Cell(back.x,back.y,back.z)),"the duct runs from the unit to the wall behind the vent: "+Part(ventA).Path);
+        Check(Part(ventA).Outdoors>0 && Part(ventB).Outdoors<=Part(ventA).Outdoors && Book.LossTo(Part(ventB))>Book.LossTo(Part(ventA)) && Book.LossTo(Part(ventB))<.3,"longer ducts lose more, "+Book.LossTo(Part(ventA)).ToString("0.000")+" and "+Book.LossTo(Part(ventB)).ToString("0.000"));
+        owner.at=dial.ToVector3();guest.at=owner.at;
+        Check(Panel.Handle(Book,guest,"duct",dial,0,"cut")["ok"]!="true" && Book.ThermostatFor(Part(ventB))==Part(dial),"strangers cannot cut ducts");
+        Part(ventA).Heat=Part(ventB).Heat=40;
+        var a=Part(ventA);
+        Check(a.Room!=null && a.Gaps==0 && a.Cells==75,"closed door seals a 5 x 3 x 5 room, cells "+a.Cells+" gaps "+a.Gaps+" walls "+a.Walls+" fault "+Climate.RoomFault(a));
+        Check(Part(ventB).Room!=a.Room && Part(ventB).Gaps==0,"a wall separates two rooms");
+        Check(Air.Roof()==10 && Math.Abs(Heat(ventA)-40)<.1,"a roof takes ten degrees off the weather "+Heat(ventA));
+        Run(400);
+        Check(Math.Abs(Heat(ventA)-70)<2.7 && Math.Abs(Heat(ventB)-70)<2.7,"heat pump warms both rooms "+Heat(ventA).ToString("0.0")+" and "+Heat(ventB).ToString("0.0"));
+        Check(Climate.Snag(Part(gas))=="Out of gasoline" && Climate.Snag(Part(pump))==null && !Climate.Running(Part(ac)),"only the heat pump works in the cold");
+        int peak=0;double sealedWatts=0;
+        for(int i=0;i<200;i++){Run(1);sealedWatts+=Climate.Watts(Part(pump))/200.0;peak=Math.Max(peak,((PowerSource)Node(gen)).LastPowerUsed);}
+        Check(peak>100,"the generator carries it, peak "+peak+" W");
+
+        // Doors, walls and joined rooms.
+        Open(true);
+        Check(Part(ventA).Gaps>0 && Part(ventB).Gaps==0,"an open door leaks "+Part(ventA).Gaps);
+        double openWatts=0;for(int i=0;i<200;i++){Run(1);openWatts+=Climate.Watts(Part(pump))/200.0;}
+        Check(openWatts>sealedWatts*1.7,"an open door costs more, "+sealedWatts.ToString("0")+" W to "+openWatts.ToString("0")+" W, room at "+Heat(ventA).ToString("0.0"));
+        Check(Note("Room 1").Contains("gap"),"screen reports the gap: "+Note("Room 1"));
+        Part(gas).Fuel=500;string next=Panel.Page(Book,owner,"climate",dial,0,null,true)["next"];Check(next.Contains("Air escapes") && next.Contains(" m "),"and says where: "+next);Part(gas).Fuel=0;
+        Open(false);Run(300);
+        Check(Part(ventA).Gaps==0 && Heat(ventA)>67,"closing it recovers "+Heat(ventA).ToString("0.0"));
+        var hole=new Vector3i(X+2,Y+3,Z+2);
+        w.SetBlock(hole,BlockValue.Air,true,true);Look();
+        Check(Part(ventA).Gaps>0,"a hole in the roof leaks "+Part(ventA).Gaps);
+        Put(hole,"concreteShapes:cube");Look();Check(Part(ventA).Gaps==0,"mending it seals the room");
+        var gate=new Vector3i(X+2,Y,Z+5);
+        Part(ventA).Heat=50;Part(ventB).Heat=90;double before=70; // Two rooms of the same size.
+        w.SetBlock(gate,BlockValue.Air,true,true);Look();
+        Check(Part(ventA).Room==Part(ventB).Room && Part(ventA).Cells==151 && Math.Abs(Heat(ventA)-before)<.6,"joined rooms mix their air "+Heat(ventA).ToString("0.0"));
+        Put(gate,"concreteShapes:cube");Look();Check(Part(ventA).Room!=Part(ventB).Room,"and separate again");
+        foreach(var shape in new[]{"glassBulletproofMaster","woodShapes:cube","steelShapes:cube"}){
+            if(Block.GetBlockByName(shape,false)==null)continue;
+            Put(gate,shape);Look();Check(Part(ventA).Gaps==0 && Part(ventA).Room!=Part(ventB).Room,"airtight "+shape);
+        }
+
+        // Cold snaps, heat waves and the thermostat.
+        owner.at=dial.ToVector3();guest.at=owner.at;
+        Press(guest,dial,"mode",false);Press(guest,dial,"target:60",false);Press(owner,dial,"target:120",false);
+        Press(owner,ventA,"target:62");Run(300);
+        Check(Math.Abs(Heat(ventA)-62)<2.7,"any machine opens the same controls, now "+Heat(ventA).ToString("0.0"));
+        Press(owner,dial,"target:70");
+        WeatherManager.forceTemperature=105;Run(400);
+        Check(Math.Abs(Heat(ventA)-70)<2.7 && Climate.Way(Part(dial))<=0,"cools in a heat wave "+Heat(ventA).ToString("0.0"));
+        Press(owner,dial,"mode");Run(60);
+        Check(Climate.Way(Part(dial))==0 && !Climate.Running(Part(pump)) && !Climate.Running(Part(ac)),"heat mode never cools");
+        for(int i=0;i<3;i++)Press(owner,dial,"mode");
+        Check(Part(dial).Mode==0,"mode returns to automatic");
+
+        // The furnace takes over in hard frost and burns fuel.
+        WeatherManager.forceTemperature=5;
+        owner.at=gas.ToVector3();
+        Press(owner,gas,"fuel:"+HandymanMod.Key(gas)+",0",false);
+        var d=Press(owner,gas,"fuel:"+HandymanMod.Key(gas)+",300");
+        Check(d["take"]=="300" && Part(gas).Fuel==300,"the tank takes what the pack holds");
+        d=Press(owner,gas,"fuel:"+HandymanMod.Key(gas)+",5000");Check(d["take"]=="700","never more than fits");
+        Press(owner,gas,"fuel:"+HandymanMod.Key(gas)+",50",false);
+        owner.at=dial.ToVector3()+new Vector3(0,0,-9);Press(owner,dial,"fuel:"+HandymanMod.Key(gas)+",50",false);owner.at=dial.ToVector3();
+        Run(300);double tank=Part(gas).Fuel;
+        Check(tank<1000 && tank>700 && Math.Abs(Heat(ventA)-70)<3,"furnace holds hard frost, tank "+tank.ToString("0")+", room "+Heat(ventA).ToString("0.0"));
+
+        // A room with too few vents says so.
+        var roomy=Part(ventA);int walls=roomy.Walls;roomy.Walls=3000;
+        var page=Panel.Page(Book,owner,"climate",dial,0,null,true);
+        Check(page["next"].Contains("vents to hold"),"screen asks for more vents: "+page["next"]);
+        roomy.Walls=walls;Check(!Panel.Page(Book,owner,"climate",dial,0,null,true)["next"].Contains("vents to hold"),"and stops asking");
+
+        // Supply trouble.
+        var g=(PowerGenerator)Node(gen);
+        double warm=Heat(ventA);tank=Part(gas).Fuel;
+        g.IsOn=false;g.Update();Run(60);
+        Check(Heat(ventA)<warm && Heat(ventA)>warm-12 && Climate.Snag(Part(pump))!=null && Part(gas).Fuel==tank,"without power rooms cool slowly and no fuel burns "+Heat(ventA).ToString("0.0")+", "+Climate.Snag(Part(pump)));
+        Run(900);Check(Heat(ventA)<45,"a long outage turns the house cold "+Heat(ventA).ToString("0.0"));
+        g.IsOn=true;Run(40);
+        Check(Climate.Running(Part(gas)) || Climate.Running(Part(pump)),"units start again by themselves");
+        // A supply too small for the heat pump still runs the furnace.
+        for(int i=0;i<g.Stacks.Length;i++)g.Stacks[i]=ItemStack.Empty.Clone();
+        g.SetSlots(g.Stacks.Select((s,i)=>i==0?new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,1,1),1):ItemStack.Empty.Clone()).ToArray());
+        g.OutputPerStack=240;g.SetSlots(g.Stacks);
+        WeatherManager.forceTemperature=35;Part(ventA).Heat=Part(ventB).Heat=40;Run(45);
+        Check(g.MaxOutput<=150 && !Climate.Running(Part(pump)) && Climate.Running(Part(gas)),"the furnace covers a weak supply of "+g.MaxOutput+" W: "+Climate.Snag(Part(pump)));
+
+        // One ordinary 300 W bank keeps a home cool. The units run gently instead of giving up.
+        g.OutputPerStack=600;g.SetSlots(g.Stacks);
+        Climate.Ease(Part(pump));Climate.Ease(Part(ac));
+        WeatherManager.forceTemperature=100;Part(ventA).Heat=Part(ventB).Heat=90;Run(900);
+        Check(g.MaxOutput<=320 && Heat(ventA)<77 && Heat(ventB)<77,"a "+g.MaxOutput+" W supply cools the home to "+Heat(ventA).ToString("0.0"));
+
+        // Who feels it.
+        var inside=new Vector3(X+2.5f,Y,Z+2.5f);
+        Check(Climate.VentFor(Book,inside)!=null && Climate.VentFor(Book,new Vector3(X+9.5f,Y,Z+.5f))==null,"only people inside feel it");
+        Air.Set(true,69);Check(Air.Feel(40)==69 && Air.Feel(70)==70,"a player indoors feels the room");
+        Air.Set(true,35);Check(Air.Feel(58)==58,"never worse than shelter alone");
+        Air.Set(false,0);Check(Air.Feel(20)==20,"outside is the weather");
+        Air.Set(true,70,true);Check(Air.Resting,"rest starts in a pleasant room");
+        Air.Set(false,0);Check(!Air.Resting,"and stops at the door");
+        Air.Set(true,70,true);Air.Reset();Check(!Air.Resting && Air.Feel(20)==20,"nothing follows a player into another world");
+        var stock=typeof(PlayerEntityStats).GetMethod("GetOutsideTemperature");
+        Check(HarmonyLib.Harmony.GetPatchInfo(stock)!=null,"the game's own temperature call is connected");
+        Check(Air.Swapped==2,"the stock shelter rule is replaced");
+        Check(BuffManager.GetBuff("hmComfort")!=null,"comfort effect is loaded");
+        g.OutputPerStack=500;g.SetSlots(Enumerable.Range(0,g.Stacks.Length).Select(n=>new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,6,6),1)).ToArray());
+        Part(ventA).Heat=70;Run(45);Part(ventA).Heat=70;
+        Check(Climate.Restful(Book,Part(ventA)),"a powered room at 70 is restful");
+        var stray=new ClimatePart{X=ventA.x,Y=ventA.y+500,Z=ventA.z,Kind=ClimateMath.Vent,Owner="EOS_stranger",Room=Part(ventA).Room,Heat=70};
+        Check(Climate.Restful(Book,stray),"a neighbour's vent in the room does not spoil it");
+        Part(ventA).Heat=60;Check(!Climate.Restful(Book,Part(ventA)),"a chilly room is not");Part(ventA).Heat=70;
+        Part(dial).Mode=3;Check(!Climate.Restful(Book,Part(ventA)),"nor one that is switched off");Part(dial).Mode=0;
+        g.IsOn=false;g.Update();Run(3);Part(ventA).Heat=70;Check(!Climate.Restful(Book,Part(ventA)),"nor one without power");g.IsOn=true;
+
+        // Buildings and the ground hold a steadier temperature than the weather.
+        WeatherManager.forceTemperature=20;Climate.Norm=60;
+        double shell=Climate.Shell(Part(ventA));Check(Math.Abs(shell-54)<.1,"a cold snap reaches a building slowly "+shell.ToString("0.0"));
+        double deep=Climate.Shell(w,ventA,12,20);Check(deep>56.5 && deep<58,"a basement hardly notices "+deep.ToString("0.0"));
+        Climate.Norm=null;
+        int ground=w.GetTerrainHeight(X-10,Z-10);Check(Climate.DepthAt(w,new Vector3i(X-10,ground-9,Z-10))>4 && Climate.DepthAt(w,ventA)==0,"depth is measured from the ground around");
+        Winter();
+        // Cutting a duct stops the air.
+        Tool(ventB,ventB);Check(Book.ThermostatFor(Part(ventB))==null && Book.ThermostatFor(Part(ventA))!=null,"cutting one vent leaves the other");
+        Tool(ventA,ventB);
+        // Removing equipment.
+        w.SetBlockRPC(ac,BlockValue.Air);Climate.Gone(ac);
+        Check(Part(ac)==null && Book.Climate.Count==5,"removed equipment is forgotten");
+        var bad=Climate.Explore(w,new Vector3i(X+9,Y+1,Z+9));Check(bad.Fault!=null && bad.Fault.StartsWith("Outdoors"),"a vent outdoors says so");
+        Part(ventA).Heat=66.5;
+        HandymanMod.Flush();
+        WeatherManager.forceTemperature=-100;
+    }
+    // The season sets every biome's temperature, and the game decides between rain and snow from it.
+    void Winter(){
+        WeatherManager.forceTemperature=-100;
+        Check(Outdoors.On && Outdoors.Now!="","seasons are on: "+Outdoors.Now);
+        string first=Outdoors.Now;
+        for(int season=0;season<4;season++){
+            Outdoors.Pick(season);
+            Check(Outdoors.Now.StartsWith(Seasons.Names[season]),"calendar moves to "+Outdoors.Now);
+            foreach(var b in WeatherManager.Instance.biomeWeather){
+                string n=b.biomeDefinition.m_sBiomeName;
+                if(Seasons.For(n)==null)continue;
+                b.SetWeather("rainheavy");if(n=="snow")b.SetWeather("snowheavy");
+                b.parameters[1].value=b.parameters[1].target=80;b.parameters[2].value=b.parameters[2].target=90;
+                for(int i=0;i<3000;i++)b.FrameUpdate(true);
+                bool snows=b.snowFallParam.target>0,rains=b.rainParam.target>0;
+                Debug.Log("[lab] "+Seasons.Names[season]+" "+n+" "+b.parameterFinals[0].ToString("0.0")+"F "+(snows?"snow":rains?"rain":"dry"));
+                bool want=n=="snow" || n=="pine_forest" && season==2;
+                if(n!="pine_forest" || season==0 || season==2)Check(snows==want && rains!=want,n+" in "+Seasons.Names[season]+(want?" snows":" rains"));
+            }
+        }
+        Book.SeasonShift=0;
+    }
+    void Second(){
+        WeatherManager.forceTemperature=30;
+        Check(Book.Climate.Count==5 && Part(dial)!=null && Part(gas).Fuel>300,"equipment and fuel survive a restart");
+        Check(Book.ThermostatFor(Part(ventB))==Part(dial) && Part(ventA).Path!=null,"links and ducts survive a restart");
+        Check(Math.Abs(Heat(ventA)-66.5)<6,"rooms keep their warmth over a restart "+Heat(ventA).ToString("0.0"));
+        var g=(PowerGenerator)Node(gen);
+        Check(g!=null && Node(pump)!=null && Node(pump).Parent==g,"wiring survives");
+        g.SetSlots(Enumerable.Range(0,g.Stacks.Length).Select(n=>new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,6,6),1)).ToArray());
+        g.CurrentFuel=g.MaxFuel;g.IsOn=true;
+        Run(300);
+        Check(Part(ventA).Cells==75 && Part(ventA).Gaps==0 && Math.Abs(Heat(ventA)-70)<2.7,"climate control carries on after a restart "+Heat(ventA).ToString("0.0"));
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<100;i++)Climate.Explore(w,ventA);
+        Debug.Log("[lab] measuring a 75 cell room takes "+(clock.Elapsed.TotalMilliseconds/100).ToString("0.000")+" ms");
+        clock.Restart();for(int i=0;i<1000;i++)Climate.Step(w,Book,1);
+        Debug.Log("[lab] one climate step takes "+(clock.Elapsed.TotalMilliseconds/1000).ToString("0.000")+" ms");
+        WeatherManager.forceTemperature=-100;
+    }
+}

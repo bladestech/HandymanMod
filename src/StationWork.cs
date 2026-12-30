@@ -26,7 +26,7 @@ namespace Handyman {
             throw new InvalidOperationException("Stand within 5 m of a generator switched on during Restore Power. Idle scenery does not count.");
         }
         static bool Live(UtilityBook book,string actor,PowerGenerator g,Restoration site){
-            if(g==null || g.BlockID!=HandymanMod.GeneratorBlock || !g.IsOn || g.CurrentFuel==0 || g.LastPowerUsed==0)return false;
+            if(g==null || (g.BlockID!=HandymanMod.GeneratorBlock && !PlantPool.IsBoard(g)) || !g.IsOn || g.CurrentFuel==0 || g.LastPowerUsed==0)return false;
             foreach(var child in g.Children){
                 if(site.InResetChunk(child.Position.x,child.Position.z))continue;
                 if(child.BlockID!=HandymanMod.MeterBlock || !child.IsPowered || !child.Children.Any(c=>c.IsPowered && !site.InResetChunk(c.Position.x,c.Position.z)))continue;
@@ -38,8 +38,9 @@ namespace Handyman {
         public static string Commission(UtilityBook book,string actor,Vector3i pos){
             var g=PowerManager.Instance.GetPowerItemByWorldPos(pos) as PowerGenerator;
             var te=g==null?null:g.TileEntity as TileEntityPowerSource;
-            if(te==null || te.GetOwner()==null || te.GetOwner().CombinedString!=actor)throw new InvalidOperationException("Stand beside your industrial bank.");
+            if(te==null || PlantOperations.OwnerOf(te)!=actor)throw new InvalidOperationException("Stand beside your industrial bank or switchboard.");
             var site=book.Candidate(actor,pos.x,pos.y,pos.z);
+            if(!site.ClearOfReset(pos.x,pos.z))throw new InvalidOperationException("Part of this machine sits in a reset chunk. Move it at least one block farther out.");
             if(!Live(book,actor,g,site))throw new InvalidOperationException("Fuel and run the bank. Wire it directly to your meter with a powered load outside reset chunks.");
             var r=book.Connect(actor,pos.x,pos.y,pos.z);
             return r.Site+" | commissioned. Exterior service is live.";

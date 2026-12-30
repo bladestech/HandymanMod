@@ -26,6 +26,7 @@ class AccountsTest {
         var negative=new Restoration{West=-547,East=-506,South=-474,North=-433};
         Check(negative.InResetChunk(-548,-450) && negative.InResetChunk(-560,-450),"negative chunk edge");
         Check(negative.IsExterior(-561,-450) && !negative.IsExterior(-560,-450),"first safe block");
+        Check(!negative.ClearOfReset(-561,-450) && negative.ClearOfReset(-562,-450),"whole machine clears the edge");
         Check(negative.InResetChunk(-497,-450) && negative.IsExterior(-496,-450),"opposite edge");
         Check(project.Unit=="1,2,3","exterior station");
         Check(b.Inspect("A","station",16,3,42,42)==project,"repeat survey");
@@ -50,7 +51,11 @@ class AccountsTest {
         for(int i=0;i<100;i++)b.Deliver("17",7);
         Check(c.TotalMicroCredits==2100 && c.TotalDeliveredWattTicks==700,"usage");
         Check(b.For("A").Balance+b.For("C").Balance==2000*UtilityBook.Unit,"conservation");
+        b.RecordOwner(9,9,9,"B");b.RecordOwner(9,9,9,"C");b.RecordOwner(8,8,8,"B");
+        Check(b.ForgetOwner(8,8,8) && !b.ForgetOwner(8,8,8),"machine removed");
         b.Save(path);b=UtilityBook.Load(path);
+        Check(b.MachineOwner(9,9,9)=="C" && b.Machines.Count==1,"machine owner survives a restart");
+        Check(b.MachineOwner(1,2,3)=="A" && b.MachineOwner(8,8,8)==null,"older plant keeps its owner");
         b.Deliver("17",100);
         Check(b.Get("C",1).TotalMicroCredits==2400,"restart charge");
         Check(b.Units.Count==2 && b.Units[1].Name=="South","plant restart");
@@ -103,6 +108,12 @@ class AccountsTest {
         Check(PlanPreview.Describe(new[]{100,0},new[]{"77!","26?"}).Contains("26? -> no fit"),"priority preview");
         Deny(()=>PlanPreview.Describe(new[]{3000},new[]{"0"}));
         Deny(()=>PlanPreview.Describe(new[]{3000},new[]{"50!!"}));
+        checks+=NoticeCases.Run(path+".notices");
+        checks+=PoolCases.Run();
+        checks+=BreakerCases.Run(path+".breakers");
+        checks+=ClimateCases.Run(path+".climate");ClimateEdgeCases.Run();
+            checks+=DuctCases.Run();
+            checks+=SeasonCases.Run();
         Console.WriteLine("Passed "+checks+" checks.");
     }
 }
