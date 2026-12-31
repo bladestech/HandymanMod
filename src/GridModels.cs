@@ -27,6 +27,22 @@ namespace Handyman {
                 return false;
             }
         }
+        // The pool destroys every material made at runtime along with a discarded block. Ours are shared by all
+        // machines of a kind, so the next one placed would turn purple. Take them off before the game looks.
+        [HarmonyPatch(typeof(GameObjectPool),"DestroyObject")]
+        internal static class Keep {
+            static readonly Material[] none=new Material[0];
+            static void Prefix(GameObject __0){
+                if(__0==null)return;
+                foreach(var r in __0.GetComponentsInChildren<Renderer>(true)){
+                    foreach(var m in r.sharedMaterials){
+                        if(m==null || !m.name.StartsWith("hm",StringComparison.Ordinal) && !Frost.Made(m))continue;
+                        r.sharedMaterials=none;
+                        break;
+                    }
+                }
+            }
+        }
         static float[] Numbers(DynamicProperties p,string key,int count){
             string text;
             if(!p.Values.TryGetValue(key,out text))return null;

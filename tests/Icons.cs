@@ -36,7 +36,7 @@ public class IconsLab:IModApi {
             int shown=0;
             foreach(var i in ItemClass.list){
                 if(i==null || !i.GetItemName().StartsWith("hm",StringComparison.Ordinal))continue;
-                if((i.CreativeMode & EnumCreativeMode.Player)==0 || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu");
+                if((i.CreativeMode!=EnumCreativeMode.All && i.CreativeMode!=EnumCreativeMode.Player) || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu");
                 shown++;
             }
             if(shown!=19)throw new Exception("Expected 19 things in the creative menu, found "+shown);

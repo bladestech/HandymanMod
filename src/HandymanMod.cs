@@ -27,7 +27,7 @@ namespace Handyman {
             GridModels.Folder=Path.Combine(mod.Path,"Models");
             Sounds.Folder=Path.Combine(mod.Path,"Sounds");
             var client=new Harmony("handyman.models");
-            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches))
+            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches))
                 client.CreateClassProcessor(t).Patch();
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.ChatMessage.RegisterHandler(Commands.Chat);

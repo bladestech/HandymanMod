@@ -97,6 +97,7 @@ foreach($test in 'ok a first wire starts the company and the plant','ok machines
     if($pages -notcontains "[lab] $test"){throw "Missing $test"}
 }
 foreach($test in '^\[lab\] ok joined rooms mix their air ','^\[lab\] ok a \d+ W supply cools the home','^\[lab\] ok the furnace covers a weak supply','^\[lab\] ok a storm catches the long line'){if(!($rooms -match $test)){throw "Missing $test"}}
+if($looks -notcontains '[lab] ok a discarded machine leaves the shared materials alone' -or $looks -notcontains '[lab] ok the next machine placed keeps its look'){throw 'Discarded machines take shared materials with them'}
 $rooms|Set-Content research\climate.txt
 $trips|Set-Content research\breakers.txt
 $plant|Set-Content research\plant.txt

@@ -22,7 +22,7 @@ public class ModelsLab : IModApi {
         if(!ready || Time.realtimeSinceStartup<next)return;
         ready=false;
         try{
-            foreach(var n in names){
+            if(!thrown)foreach(var n in names){
                 var p=Prefab(n);
                 Check(p.name.StartsWith("hm:") && p.GetComponent<BoxCollider>()!=null && p.CompareTag("T_Block"),n+" collider "+p.GetComponent<BoxCollider>().center+" size "+p.GetComponent<BoxCollider>().size);
                 Check(p.GetComponentsInChildren<MeshRenderer>(true).Length==0,n+" stays light on a server");
@@ -30,12 +30,33 @@ public class ModelsLab : IModApi {
             if(SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null){
                 var flags=BindingFlags.NonPublic|BindingFlags.Static;
                 typeof(GridModels).GetField("ForceVisuals",flags).SetValue(null,true);
-                ((System.Collections.IDictionary)typeof(GridModels).GetField("cache",flags).GetValue(null)).Clear();
+                QualitySettings.globalTextureMipmapLimit=0;
+                if(!thrown){((System.Collections.IDictionary)typeof(GridModels).GetField("cache",flags).GetValue(null)).Clear();Throw();thrown=true;ready=true;next=Time.realtimeSinceStartup+1;return;}
+                Kept();
                 Photos();
             }
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         Application.Quit();
+    }
+    // The game's pool destroys discarded models, and used to take the materials every other machine shares.
+    static bool thrown;
+    static Material[] shared;
+    static void Throw(){
+        shared=names.SelectMany(n=>Prefab(n).GetComponentsInChildren<Renderer>(true)).SelectMany(r=>r.sharedMaterials).Where(m=>m!=null).Distinct().ToArray();
+        Check(shared.Length>30,"machines share "+shared.Length+" materials");
+        var end=typeof(GameObjectPool).GetMethod("DestroyObject",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
+        foreach(var n in names)end.Invoke(GameObjectPool.Instance,new object[]{UnityEngine.Object.Instantiate(Prefab(n)).gameObject});
+        // Proof that the pool really does this: a material of nobody's in particular must go.
+        var box=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        lost=new Material(box.GetComponent<Renderer>().sharedMaterial){name="lost"};box.GetComponent<Renderer>().sharedMaterial=lost;
+        end.Invoke(GameObjectPool.Instance,new object[]{box});
+    }
+    static Material lost;
+    static void Kept(){
+        Check(lost==null,"the game destroys materials with a discarded model");
+        Check(shared.All(m=>m!=null),"a discarded machine leaves the shared materials alone");
+        Check(names.All(n=>Prefab(n).GetComponentsInChildren<Renderer>(true).All(r=>r.sharedMaterials.Length>0 && r.sharedMaterials.All(m=>m!=null))),"the next machine placed keeps its look");
     }
     void Photos(){
         // A dedicated server runs at the lowest quality level, which discards the top texture mips.

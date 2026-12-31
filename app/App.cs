@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Handyman Manager")]
 [assembly:AssemblyProduct("Handyman Manager")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.3.1.0")]
 
 namespace HandymanManager {
     // The window. Everything that touches game files is in Core.cs.

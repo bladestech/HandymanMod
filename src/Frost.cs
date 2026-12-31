@@ -19,6 +19,7 @@ namespace Handyman {
         // Twins are never destroyed, because the game reuses tree objects anywhere. Without frost they look like the original.
         static readonly Dictionary<Material,Material> twins=new Dictionary<Material,Material>();
         static readonly Dictionary<Material,Material> parents=new Dictionary<Material,Material>();
+        internal static bool Made(Material m){return parents.ContainsKey(m);} // Frosted copies are shared by every such tree.
         static readonly HashSet<int> mixed=new HashSet<int>();
         static readonly Dictionary<int,Vector3i> dressed=new Dictionary<int,Vector3i>();
         internal static int Plants {get{return coats==null?0:coats.Count;}}

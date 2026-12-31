@@ -130,6 +130,7 @@ namespace Handyman {
             shown=r.Lamps;
             for(int i=0;i<lenses.Length;i++){
                 var m=lenses[i].sharedMaterial;
+                if(m==null)continue;
                 string key=m.name.Substring(2);
                 bool lit=key.EndsWith("On",StringComparison.Ordinal),want=(shown>>i&1)!=0;
                 if(lit!=want)lenses[i].sharedMaterial=GridModels.materials[want?key+"On":key.Substring(0,key.Length-2)];
