@@ -144,6 +144,7 @@ public class Tour:IModApi {
         }
         if(only=="skills"){yield return Skills(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="switch"){yield return Switch(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="kitchen"){yield return Kitchen(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="again"){yield return Again(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
@@ -324,6 +325,43 @@ public class Tour:IModApi {
         }
         Application.logMessageReceived-=count;
         Debug.Log("[tour] again finished, errors "+errors);
+    }
+    // The cabin's kitchen the way its owner meets it: look, read the prompt, open the fridge, pick some food.
+    IEnumerator Kitchen(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;w.SetTime(10000);var ui=LocalPlayerUI.GetUIForPlayer(me);
+        Block.GetBlockByName("hmThermostat",false).Properties.Values["HmSpoil"]="true";Handyman.Food.Reset();
+        Vector3i fridge=o+new Vector3i(23,1,-41),freezer=o+new Vector3i(23,1,-42),socket=o+new Vector3i(23,2,-40);
+        foreach(var c in Handyman.HandymanMod.Book.Cold)if(c.Kind!="outlet"){c.Heat=c.Kind=="fridge"?39:3;c.On=true;}
+        yield return Stand(me,At(27.6f,1.7f,-39.4f),At(23,.8f,-41));
+        yield return Shoot("k1_kitchen");
+        foreach(var p in new[]{fridge,freezer,socket}){var v=w.GetBlock(p);Debug.Log("[tour] prompt: "+v.Block.GetActivationText(w,v,p,me).Replace("\n"," | "));}
+        Debug.Log("[tour] cords drawn "+Handyman.DuctView.Cables);
+        yield return Stand(me,At(24.9f,1.65f,-40.8f),At(23,1.5f,-41));
+        yield return Shoot("k2_fridge");
+        yield return Stand(me,At(25.1f,1.5f,-39.4f),At(23,.8f,-40.3f));
+        yield return Shoot("k3_outlet");
+        yield return Stand(me,At(25,1.6f,-41.6f),At(23,.6f,-42));
+        yield return Shoot("k4_freezer");
+        foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && q.clip.name.Contains("fridge"))Debug.Log("[tour] heard "+q.clip.name+" volume "+q.volume.ToString("0.00"));
+        yield return Stand(me,At(24.9f,1.65f,-40.8f),At(23,1.5f,-41));
+        var block=w.GetBlock(fridge);var names=block.Block.GetBlockActivationCommands(w,block,fridge,me).Where(c=>c.enabled).Select(c=>c.text).ToArray();
+        Debug.Log("[tour] fridge offers "+String.Join(", ",names));
+        Debug.Log("[tour] opened "+block.Block.OnBlockActivated(names.First(n=>n.EndsWith("Search")),w,fridge,block,me));
+        yield return new WaitForSecondsRealtime(3);
+        var stack=ui.xui.GetChildByType<XUiC_LootContainer>().GetChildrenByType<XUiC_ItemStack>().First(c=>!c.ItemStack.IsEmpty());
+        ui.xui.GetChildByType<XUiC_ItemInfoWindow>().SetItemStack(stack,true);
+        yield return new WaitForSecondsRealtime(2);
+        yield return Shoot("k5_open");
+        string text="";ui.xui.GetChildByType<XUiC_ItemInfoWindow>().GetBindingValueInternal(ref text,"itemdescription");
+        Debug.Log("[tour] card: "+text.Replace("\n"," | "));
+        ui.windowManager.Close(XUiC_LootWindowGroup.ID);
+        yield return new WaitForSecondsRealtime(1);
+        // Food in the pack ages too.
+        me.bag.AddItem(new ItemStack(ItemClass.GetItem("foodRawMeat"),100));me.bag.AddItem(new ItemStack(ItemClass.GetItem("foodRawMeat"),100));
+        for(int i=0;i<4;i++){Handyman.Food.Hurry();w.SetTime(w.worldTime+900);yield return new WaitForSecondsRealtime(1.5f);}
+        int left=me.bag.GetItemCount(ItemClass.GetItem("foodRawMeat"),-1,-1,true);
+        Debug.Log("[tour] raw meat in the pack after four hours: "+left+" of 200");
+        yield return Shoot("k6_pack");
     }
     IEnumerator Switch(EntityPlayerLocal me){
         var b=Handyman.HandymanMod.Book;var at=o+new Vector3i(21,2,-43);string key=at.x+","+at.y+","+at.z;

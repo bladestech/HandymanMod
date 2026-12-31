@@ -121,6 +121,7 @@ class AccountsTest {
         checks+=ClimateCases.Run(path+".climate");ClimateEdgeCases.Run();
             checks+=DuctCases.Run();
             checks+=SeasonCases.Run();
+            checks+=ColdCases.Run(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)));
         Console.WriteLine("Passed "+checks+" checks.");
     }
 }

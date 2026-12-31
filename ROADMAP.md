@@ -45,13 +45,13 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 - Player companies are in scope. Wholesale markets and competing interconnected grids have no agreed rules yet.
 - A quest reset can erase an installation. Decide whether sites become protected concessions or rely on service equipment outside the reset area.
 - Provisional rates use server power updates. Choose an in-world billing unit after measuring time scaling.
-- Company crews and admin control are built but not yet tested on a server or with a second player. Decide how rental should work. Customer disconnection is settled: no Dukes, no power.
+- Company crews and admin control are built and pass server tests, but have not been tried with a second player. Decide how rental should work. Customer disconnection is settled: no Dukes, no power.
 
 ## Ideas from EZvac and EZclimates
 
-The owner's own Minecraft plugins (MIT). Best fits first, none started. Agree on each before building it.
+The owner's own Minecraft plugins (MIT). Best fits first. Agree on each before building it.
 
-1. Refrigeration. A powered fridge and chest freezer that keep food, warm their room a little, and matter only while the power is on. It needs food spoilage, off by default for servers that do not want it. Gives every home a load that must not fail.
+1. Refrigeration. Built: wall outlets, a fridge, a freezer and food spoilage that is off by default. Not built: the little heat they give off, and spoiling in vehicles, dropped bags and workstations.
 2. Weather station. A mast with a screen that forecasts the coming days, with planned heat waves, cold snaps and snowstorms, so grids can prepare for high demand.
 3. Bad air. Generators and furnaces running in a closed room fill it with fumes. An exhaust fan or an open wall clears it, and an air purifier filters smoke and wasteland dust.
 4. Greenhouses. Crops wait for spring outside but keep growing in a room that is heated and lit all winter.

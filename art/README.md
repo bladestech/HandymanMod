@@ -61,3 +61,5 @@ Inventory icons are photographs of the models. Run `.\test-mod.ps1 -Trial icons1
 This was the first model and set the style. `art/build.ps1` with `HM07.glb`, `HM07.png` and `camera.json` belong to that first standalone version. The shipped meter is built by `models.ps1` with the others.
 
 The climate machines (`HC5`, `HH7`, `HF4`, `HV2`, `TH1`) are household units, so `bake.py` wears them less than plant machinery: small chips with bare steel around the rust, slightly uneven sheet metal and zinc crystals. Faces nobody sees get a coarser share of the texture. Fan blades, rating plates and flames come from `instruments.py` and `dials.py`.
+
+The kitchen set (`HR6` refrigerator, `HR4` chest freezer, `HW1` wall outlet) is worn the same way. `dials.py` prints its thermometer and lamp labels into `cold.jpg` and `cold_new.jpg`, and `sounds.py` builds its compressor hum.

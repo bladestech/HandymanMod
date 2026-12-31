@@ -1,0 +1,7 @@
+<configs>
+  <!-- Empty containers for placed fridges and freezers. -->
+  <append xpath="/lootcontainers">
+    <lootcontainer name="hmFridge" count="0" size="8,5" sound_open="UseActions/fridgesteel_open" sound_close="UseActions/fridgesteel_close" loot_quality_template="qualBaseTemplate"><item name="cobweb"/></lootcontainer>
+    <lootcontainer name="hmFreezer" count="0" size="8,6" sound_open="UseActions/fridgesteel_open" sound_close="UseActions/fridgesteel_close" loot_quality_template="qualBaseTemplate"><item name="cobweb"/></lootcontainer>
+  </append>
+</configs>

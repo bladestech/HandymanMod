@@ -112,7 +112,8 @@ namespace Handyman {
                 if(light!=null){light.type=LightType.Point;light.range=glow[3];light.intensity=glow[4];light.color=new Color(glow[5],glow[6],glow[7]);}
             }
             // Climate units run on demand, not whenever they have power, so their gauge reading switches this child.
-            if(props.Values.ContainsKey("HmClimate") && root.Find("Activated")==null){
+            bool demand=props.Values.ContainsKey("HmClimate") || props.Values.ContainsKey("HmCold");
+            if(demand && root.Find("Activated")==null){
                 var on=new GameObject("Activated");
                 on.transform.SetParent(root,false);on.SetActive(false);
             }
@@ -136,7 +137,7 @@ namespace Handyman {
                 if(heavy)renderers.Add(r);
                 else r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            if(fine.childCount>0 || body.Find("Move_Fan")!=null || props.Values.ContainsKey("HmClimate"))root.gameObject.AddComponent<GridMotion>().OnDemand=props.Values.ContainsKey("HmClimate");
+            if(fine.childCount>0 || body.Find("Move_Fan")!=null || demand)root.gameObject.AddComponent<GridMotion>().OnDemand=demand;
             // One mesh per material keeps a detailed machine to a handful of draw calls.
             foreach(var g in parts.Where(p=>!Loose(p.node)).GroupBy(p=>(p.node.StartsWith("On_",StringComparison.Ordinal)?"On_":"")+p.material.name)){
                 bool running=g.Key.StartsWith("On_",StringComparison.Ordinal);
@@ -205,7 +206,7 @@ namespace Handyman {
         }
         static Material Surface(string model,bool fresh,GlbMaterial m,Material stock){
             Material made;
-            bool dial=m.name=="Dial" || m.name=="DialT";
+            bool dial=m.name=="Dial" || m.name=="DialT" || m.name=="DialC";
             string age=fresh && (dial || m.name=="Baked")?Fresh:"",key=(m.name=="Baked"?model:m.name)+age;
             if(materials.TryGetValue(key,out made) && made!=null)return made;
             if(key=="Glass"){
@@ -231,7 +232,7 @@ namespace Handyman {
             made.SetColor("_Color",Color.white);made.SetColor("_EmissionColor",Color.black);
             if(m.name=="Baked")Finish.Apply(made,Path.Combine(Folder,model+age));
             else if(dial){
-                made.SetTexture("_MainTex",Finish.Print(Path.Combine(Folder,(m.name=="Dial"?"dials":"climate")+age+".jpg")));
+                made.SetTexture("_MainTex",Finish.Print(Path.Combine(Folder,(m.name=="Dial"?"dials":m.name=="DialC"?"cold":"climate")+age+".jpg")));
                 made.SetTexture("_Normal",Finish.Flat(new Color(1,.5f,.5f,.5f),true));
                 made.SetTexture("_RMOM",Finish.Flat(new Color(m.roughness,0,1,0),true));
             }else{

@@ -23,7 +23,7 @@
 [Handyman] A storm brought down the line from 1721,112,1811 to 1726,112,1811
 [lab] ok a fallen line is reported
 [lab] ok and reconnected
-[lab] ok a storm catches the long line after 10 tries
+[lab] ok a storm catches the long line after 15 tries
 [lab] ok it falls during the storm, not at once
 [lab] ok a replaced line stays up
 [Handyman] A storm brought down the line from 1726,112,1811 to 1693,112,1811
@@ -179,6 +179,6 @@
 [lab] ok rooms keep their warmth over a restart 66.2
 [lab] ok wiring survives
 [lab] ok climate control carries on after a restart 70.8
-[lab] measuring a 75 cell room takes 0.068 ms
+[lab] measuring a 75 cell room takes 0.079 ms
 [lab] one climate step takes 0.014 ms
 [lab] PASS

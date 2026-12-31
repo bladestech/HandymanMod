@@ -120,6 +120,8 @@
           <TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="A customer's line switches off when their balance runs out or their agreement ends."/>
           <CheckBox x:Name="Hazards" Content="Storm and blast damage"/>
           <TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="Storms can bring down long pole lines. Explosions and smashed ceilings break ducts."/>
+          <CheckBox x:Name="Spoil" Content="Food goes bad"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="Fresh and cooked food spoils over days. A powered fridge slows it and a freezer stops it. Cans and most drinks keep."/>
           <TextBlock Style="{StaticResource Note}" Text="Changes apply the next time the game starts. In multiplayer, the server's settings count for everyone."/>
         </StackPanel></ScrollViewer></DockPanel></Border>
     </Grid>

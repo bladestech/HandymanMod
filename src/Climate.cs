@@ -179,7 +179,7 @@ namespace Handyman {
             if(w.GetBiome(p.X,p.Z)==null)return weather.TryGetValue(p,out t)?t:70;
             return weather[p]=Sky(w,At(p));
         }
-        static double Sky(World w,Vector3i p){
+        internal static double Sky(World w,Vector3i p){
             var biome=w.GetBiome(p.x,p.z);
             return biome==null?70:Lowland(biome)-Altitude(p);
         }
@@ -516,6 +516,7 @@ namespace Handyman {
             }
             // The resting input of a transfer switch keeps its wire in view.
             foreach(var t in b.Transfers.Where(t=>t.Parked!=null && Math.Abs(t.X-at.x)<110 && Math.Abs(t.Z-at.z)<110).Take(100))list.Add("P"+t.Parked+"|"+t.X+","+t.Y+","+t.Z);
+            foreach(var c in b.Cold.Where(c=>c.Plug!=null && Math.Abs(c.X-at.x)<60 && Math.Abs(c.Z-at.z)<60).Take(100))list.Add("P"+c.Plug+"|"+c.X+","+c.Y+","+c.Z);
             string text=String.Join("\n",list.ToArray()),last;
             if(Drawn.TryGetValue(player,out last)?last==text:text=="")return;
             Drawn[player]=text;

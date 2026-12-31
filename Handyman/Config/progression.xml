@@ -2,10 +2,10 @@
   <!-- Handyman recipes unlock through the stock electrician skill, which rises with magazines. Stock: generator bank 25, battery bank 55. -->
   <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingElectrician']">
     <display_entry icon="hmThermostat" name_key="hmTier1" has_quality="false" unlock_level="10">
-      <unlock_entry item="hmBulkheadLight,hmVent,hmThermostat,hmDuctTool" unlock_tier="1"/>
+      <unlock_entry item="hmBulkheadLight,hmOutlet,hmVent,hmThermostat,hmDuctTool" unlock_tier="1"/>
     </display_entry>
     <display_entry icon="hmFurnace" name_key="hmTier2" has_quality="false" unlock_level="20">
-      <unlock_entry item="hmFurnace,hmBreakerPanel,hmHighBayLight,hmYardLight" unlock_tier="1"/>
+      <unlock_entry item="hmFurnace,hmFridge,hmFreezer,hmBreakerPanel,hmHighBayLight,hmYardLight" unlock_tier="1"/>
     </display_entry>
     <display_entry icon="hmSwitchboard" name_key="hmTier3" has_quality="false" unlock_level="30">
       <unlock_entry item="hmSwitchboard,hmIndustrialGenerator,hmServiceMeter,hmTransferSwitch,hmTransmissionPole,hmLineTool" unlock_tier="1"/>
@@ -18,8 +18,8 @@
     </display_entry>
   </append>
   <append xpath="/progression/crafting_skills/crafting_skill[@name='craftingElectrician']/effect_group">
-    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="10,100" value="1" tags="hmBulkheadLight,hmVent,hmThermostat,hmDuctTool"/>
-    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="20,100" value="1" tags="hmFurnace,hmBreakerPanel,hmHighBayLight,hmYardLight"/>
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="10,100" value="1" tags="hmBulkheadLight,hmOutlet,hmVent,hmThermostat,hmDuctTool"/>
+    <passive_effect name="RecipeTagUnlocked" operation="base_set" level="20,100" value="1" tags="hmFurnace,hmFridge,hmFreezer,hmBreakerPanel,hmHighBayLight,hmYardLight"/>
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="30,100" value="1" tags="hmSwitchboard,hmIndustrialGenerator,hmServiceMeter,hmTransferSwitch,hmTransmissionPole,hmLineTool"/>
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="40,100" value="1" tags="hmGridSolar,hmAirConditioner,hmHeatPump"/>
     <passive_effect name="RecipeTagUnlocked" operation="base_set" level="55,100" value="1" tags="hmGridBattery,hmGridCell"/>

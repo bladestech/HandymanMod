@@ -137,6 +137,8 @@
       <property name="HmAdminLevel" value="1"/>
       <!-- HmHazards: true lets storms bring down long pole lines, and blasts or smashed ceilings break ducts. -->
       <property name="HmHazards" value="true"/>
+      <!-- HmSpoil: true makes food go bad over time. A powered fridge slows it and a freezer stops it. -->
+      <property name="HmSpoil" value="false"/>
       <property name="HandleFace" value="South"/>
       <property name="HmOffset" value="0,0,-.5"/>
       <property name="DescriptionKey" value="hmThermostatDesc"/>
@@ -196,6 +198,136 @@
       <property name="HmSound" value="furnace,1"/>
       <property name="RequiredPower" value="5"/>
       <property name="DescriptionKey" value="hmFurnaceDesc"/>
+    </block>
+    <block name="hmFridge">
+      <property name="CreativeMode" value="Player"/>
+      <property name="Class" value="Handyman.ColdStore, Handyman"/>
+      <property class="CompositeFeatures">
+        <property class="TEFeatureStorage">
+          <property name="LootList" value="hmFridge"/>
+        </property>
+        <property class="TEFeatureLockable"/>
+      </property>
+      <!-- Days until about two thirds of a food has gone bad at 70 degrees. Food that is not listed never spoils. -->
+      <property class="HmShelfLife">
+        <property name="foodRawMeat" value="3"/>
+        <property name="foodCharredMeat" value="4"/>
+        <property name="foodGrilledMeat" value="4"/>
+        <property name="foodBoiledMeat" value="4"/>
+        <property name="foodChickenWings" value="4"/>
+        <property name="foodChickenNuggets" value="4"/>
+        <property name="foodFishTacos" value="4"/>
+        <property name="foodChiliDog" value="4"/>
+        <property name="foodShamSandwich" value="4"/>
+        <property name="foodBaconAndEggs" value="4"/>
+        <property name="foodTunaFishGravyToast" value="4"/>
+        <property name="foodBurntSmoothie" value="4"/>
+        <property name="foodOasisSmoothie" value="4"/>
+        <property name="foodFrostbiteSmoothie" value="4"/>
+        <property name="foodAtomicSmoothie" value="4"/>
+        <property name="drinkYuccaJuiceSmoothie" value="4"/>
+        <property name="foodAshChickenStew" value="5"/>
+        <property name="foodMeatStew" value="5"/>
+        <property name="foodSteakAndPotato" value="5"/>
+        <property name="foodHoneyGlazedSham" value="5"/>
+        <property name="foodHoneyBrisket" value="5"/>
+        <property name="foodShamChowder" value="5"/>
+        <property name="foodHoboStew" value="5"/>
+        <property name="foodGumboStew" value="5"/>
+        <property name="foodShepardsPie" value="5"/>
+        <property name="foodSpaghetti" value="5"/>
+        <property name="foodVegetableStew" value="5"/>
+        <property name="foodBakedPotato" value="5"/>
+        <property name="foodEggBoiled" value="5"/>
+        <property name="foodCornOnTheCob" value="5"/>
+        <property name="foodBlueberryPie" value="5"/>
+        <property name="foodPumpkinPie" value="5"/>
+        <property name="foodPumpkinCheesecake" value="5"/>
+        <property name="drinkJarYuccaJuice" value="5"/>
+        <property name="foodCornBread" value="7"/>
+        <property name="foodPumpkinBread" value="7"/>
+        <property name="foodCropBlueberries" value="7"/>
+        <property name="foodCropMushrooms" value="7"/>
+        <property name="foodCropMushroomsRadiated" value="7"/>
+        <property name="foodEgg" value="14"/>
+        <property name="foodCropCorn" value="14"/>
+        <property name="foodCropGraceCorn" value="14"/>
+        <property name="foodCropYuccaFruit" value="14"/>
+        <property name="foodCropPotato" value="28"/>
+        <property name="foodCropPumpkin" value="28"/>
+      </property>
+      <property name="CustomIcon" value="hmFridge"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="DisplayType" value="blockMulti"/>
+      <property name="Material" value="Mmetal"/>
+      <property name="Shape" value="ModelEntity"/>
+      <property name="Model" value="hm:HR6"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmCold" value="fridge"/>
+      <property name="HmWire" value="-.3,-.25,-.4"/>
+      <property name="HmSound" value="fridge,.5"/>
+      <property name="MultiBlockDim" value="1,2,1"/>
+      <property name="Collide" value="melee,bullet,arrow,rocket,movement"/>
+      <property name="Path" value="solid"/>
+      <property name="EconomicValue" value="600"/>
+      <property class="RepairItems">
+        <property name="resourceForgedIron" value="10"/>
+        <property name="resourceElectricParts" value="5"/>
+      </property>
+      <drop event="Harvest" name="terrStone" count="0" tool_category="Disassemble"/>
+      <drop event="Harvest" name="resourceScrapIron" count="6,12" tag="salvageHarvest"/>
+      <drop event="Harvest" name="resourceElectricParts" count="2,6" tag="salvageHarvest"/>
+      <drop event="Destroy" name="resourceScrapIron" count="5,15"/>
+      <property name="DescriptionKey" value="hmFridgeDesc"/>
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical"/>
+    </block>
+    <block name="hmFreezer">
+      <property name="CreativeMode" value="Player"/>
+      <property name="Class" value="Handyman.ColdStore, Handyman"/>
+      <property class="CompositeFeatures">
+        <property class="TEFeatureStorage">
+          <property name="LootList" value="hmFreezer"/>
+        </property>
+        <property class="TEFeatureLockable"/>
+      </property>
+      <property name="CustomIcon" value="hmFreezer"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="DisplayType" value="blockMulti"/>
+      <property name="Material" value="Mmetal"/>
+      <property name="Shape" value="ModelEntity"/>
+      <property name="Model" value="hm:HR4"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmCold" value="freezer"/>
+      <property name="HmWire" value="-.41,-.25,-.375"/>
+      <property name="HmSound" value="fridge,.5"/>
+      <property name="MultiBlockDim" value="1,1,1"/>
+      <property name="Collide" value="melee,bullet,arrow,rocket,movement"/>
+      <property name="Path" value="solid"/>
+      <property name="EconomicValue" value="600"/>
+      <property class="RepairItems">
+        <property name="resourceForgedIron" value="10"/>
+        <property name="resourceElectricParts" value="5"/>
+      </property>
+      <drop event="Harvest" name="terrStone" count="0" tool_category="Disassemble"/>
+      <drop event="Harvest" name="resourceScrapIron" count="6,12" tag="salvageHarvest"/>
+      <drop event="Harvest" name="resourceElectricParts" count="2,6" tag="salvageHarvest"/>
+      <drop event="Destroy" name="resourceScrapIron" count="5,15"/>
+      <property name="DescriptionKey" value="hmFreezerDesc"/>
+      <property name="FilterTags" value="MC_playerBlocks,SC_electrical"/>
+    </block>
+    <block name="hmOutlet">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmOutlet"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.Outlet, Handyman"/>
+      <property name="Model" value="hm:HW1"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HmCold" value="outlet"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="HmWire" value="0,.27,-.46"/>
+      <property name="RequiredPower" value="1"/>
+      <property name="DescriptionKey" value="hmOutletDesc"/>
     </block>
     <block name="hmBulkheadLight">
       <property name="Extends" value="industrialLight01_player"/>
@@ -287,6 +419,21 @@
     <block name="hmThermostatNew">
       <property name="Extends" value="hmThermostat"/>
       <property name="CustomIcon" value="hmThermostatNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmFridgeNew">
+      <property name="Extends" value="hmFridge"/>
+      <property name="CustomIcon" value="hmFridgeNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmFreezerNew">
+      <property name="Extends" value="hmFreezer"/>
+      <property name="CustomIcon" value="hmFreezerNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmOutletNew">
+      <property name="Extends" value="hmOutlet"/>
+      <property name="CustomIcon" value="hmOutletNew"/>
       <property name="HmFinish" value="new"/>
     </block>
     <block name="hmVentNew">

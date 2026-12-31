@@ -222,6 +222,14 @@ public class Lab:IModApi {
         Line(home,Light("hmBulkheadLight",21,3,-39,3));Line(home,Light("hmHighBayLight",26,4,-40));
         Breaker(home,At(21,3,-39),"Porch",100);Breaker(home,At(26,4,-40),"Living room",250);
         Comfort(home);
+        // A kitchen along the wall by the door, on a breaker of its own.
+        var socket=Power("hmOutlet",23,2,-40,1);Line(home,socket);Breaker(home,At(23,2,-40),"Kitchen",100);
+        foreach(var k in new[]{At(23,2,-40),At(23,1,-41),At(23,1,-42)}){
+            if(k!=At(23,2,-40)){Put(k==At(23,1,-41)?"hmFridge":"hmFreezer",k.x-o.x,1,k.z-o.z,1);var box=(TileEntityComposite)w.GetTileEntity(k);box.SetOwner(owner);
+                var food=box.GetFeature<TEFeatureStorage>().ItemGrid;food.Touch();food.PlayerOwned=true;int slot=0;
+                foreach(var f in new[]{"foodRawMeat","foodEgg","foodCropCorn","foodMeatStew","foodBlueberryPie","foodCropPotato"})food.SetItem(slot++,new ItemStack(ItemClass.GetItem(f),12));}
+            Cold.Placed(k,w.GetBlock(k),owner);
+        }
         Breaker(board,At(5,2,18),"Hall",500);Breaker(board,At(9,4,22),"West field",500);Breaker(board,At(28,3,14),"East field",500);Breaker(board,At(9,4,5),"Gate",500);Breaker(board,At(18,8,18),"Town line",5000);
         foreach(var deal in new[]{new{id="CountyRoads",at=At(19,2,-4)},new{id="AshCreek",at=At(21,2,-41)}}){
             string them=new Platform.Local.UserIdentifierLocal("Resident"+deal.id).CombinedString;
@@ -255,12 +263,14 @@ public class Lab:IModApi {
         Check(f.SunCount==70 && f.CellCount==4 && f.FuelCount==3,when+": every machine is in the plant");
         var dark=lights.Where(p=>!PowerManager.Instance.GetPowerItemByWorldPos(p).IsPowered).ToArray();
         Check(dark.Length==0,when+": all "+lights.Count+" lights powered"+(dark.Length>0?", dark "+String.Join(" ",dark.Select(p=>(p-o).ToString()).ToArray()):""));
-        Check(HandymanMod.Book.Breakers.Count==10 && HandymanMod.Book.Breakers.All(b=>!b.Tripped && b.Name!=null),when+": ten named breakers, none tripped");
+        Check(HandymanMod.Book.Breakers.Count==11 && HandymanMod.Book.Breakers.All(b=>!b.Tripped && b.Name!=null),when+": eleven named breakers, none tripped");
         var t=HandymanMod.Book.TransferAt((o.x+21)+","+(o.y+2)+","+(o.z-43));var v=Transfer.Look(HandymanMod.Book,t,Transfer.Node(t));
         Check(t.Home!=null && t.Grid!=null && v.GridUp && v.Some && v.Charge>.5 && Transfer.Node(t).IsPowered,when+": the cabin has both supplies, sun "+v.Sun+" W, batteries "+v.Cell+" W, load "+v.Load+" W");
         foreach(var c in HandymanMod.Book.Contracts)Check(c.Status==ServiceAgreementStatus.Accepted && c.TotalMicroCredits>0,when+": customer "+c.Number+" is billed");
         var air=o+vent;var room=HandymanMod.Book.ClimateAt(air.x,air.y,air.z);
         Check(HandymanMod.Book.Climate.Count==6 && room!=null && HandymanMod.Book.LossTo(room)>0,when+": cabin climate equipment is registered");
+        var outlet=HandymanMod.Book.ColdAt(o.x+23,o.y+2,o.z-40);
+        Check(outlet!=null && HandymanMod.Book.PluggedInto(outlet).Count()==2 && Cold.Live(HandymanMod.Book,outlet),when+": the kitchen is plugged in and has power");
         Climate.Survey(w,HandymanMod.Book,room);
         Check(Climate.RoomFault(room)==null && room.Gaps==0,when+": the cabin is sealed, "+room.Cells+" cells");
         foreach(var u in new[]{pump,cooler,burner}){var q=o+u;var part=HandymanMod.Book.ClimateAt(q.x,q.y,q.z);Check(Climate.Snag(part)==null,when+": "+part.Kind+" is ready"+(Climate.Snag(part)==null?"":" but "+Climate.Snag(part)));}

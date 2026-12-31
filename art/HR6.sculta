@@ -1,0 +1,56 @@
+# HR-6 refrigerator. 1 x 2 x 1 blocks. Two rounded doors, a wire condenser and a compressor on the back.
+# The thermometer and lamps come from instruments.py.
+units("mm")
+def screw(p,a="y") = cyl(7,7,6,axis=a,at=p)
+
+# ---- base: feet, kick grille, rear rollers
+Feet = [cyl(26,10,24,at=(x,y,5)) for (x,y) in [(-330,-270),(330,-270),(-330,310),(330,310)]] + [cyl(9,60,12,at=(x,y,36)) for (x,y) in [(-330,-270),(330,-270),(-330,310),(330,310)]] | steel()
+BaseFrame = box(764,640,66) | bevel(all,6,2) | move(0,30,90) | black()
+Kick = box(700,10,78) | bevel(all,8,2) | move(0,-300,86) | plastic()
+KickSlots = [box(620,14,6) | rot(24,0,0) | move(0,-304,60+i*13) for i in range(5)] | black()
+
+# ---- cabinet
+Shell = box(776,650,1680) | bevel(all,34,5) | move(0,30,962) | almond()
+SideRib = [box(6,520,10) | bevel(all,2,2) | move(389*s,30,z) for (s,z) in [(-1,360),(1,360),(-1,1560),(1,1560)]] | almond()
+Collar = box(748,20,1650) | bevel(all,22,3) | move(0,-302,966) | plastic()
+Top = box(744,600,10) | bevel(vertical,30,3) | move(0,30,1804) | almond()
+
+# ---- doors with rubber gaskets
+GasketLow = box(742,14,1140) | bevel(all,6,2) | move(0,-314,744) | rubber()
+GasketTop = box(742,14,440) | bevel(all,6,2) | move(0,-314,1562) | rubber()
+DoorLow = box(772,66,1166) | bevel(all,30,5) | move(0,-354,744) | almond()
+DoorTop = box(772,66,464) | bevel(all,30,5) | move(0,-354,1566) | almond()
+PressLow = [box(5,5,980) | bevel(all,2,2) | move(x,-387,744) for x in [150,170,190]] | almond()
+PressTop = [box(5,5,300) | bevel(all,2,2) | move(x,-387,1566) for x in [150,170,190]] | almond()
+
+# ---- chrome: handles, hinges, trim, badge
+HandlePosts = [cyl(13,44,16,axis="y",at=(-322,-404,z)) for z in [900,1220,1430,1680]] | steel()
+HandleSeats = [box(52,8,74) | bevel(all,12,3) | move(-322,-388,z) for z in [900,1220,1430,1680]] | steel()
+HandleLow = tube(bezier([(-322,-414,850),(-322,-450,960),(-322,-450,1160),(-322,-414,1270)],segs=18),r=15) | steel()
+HandleTop = tube(bezier([(-322,-414,1390),(-322,-444,1470),(-322,-444,1640),(-322,-414,1720)],segs=18),r=15) | steel()
+HandleCaps = [sphere(18,at=(-322,-414,z)) for z in [850,1270,1390,1720]] | steel()
+Hinges = [box(70,54,16) | bevel(all,6,2) | move(344,-346,z) for z in [154,1331,1806]] + [cyl(14,26,16,at=(356,-352,z)) for z in [154,1331,1812]] | steel()
+HingeScrews = [cyl(6,5,6,at=(x,-336,1817)) for x in [324,340]] | steel()
+BadgePlate = box(190,6,40) | bevel(all,8,2) | move(-20,-388,1700) | black()
+BadgeRivets = [cyl(4,4,10,axis="y",at=(x,-392,1700)) for x in [-106,66]] | steel()
+Band = box(772,8,10) | bevel(all,3,2) | move(0,-389,1352) | steel()
+
+# ---- instrument plate on the top door
+Plate = box(200,8,206) | bevel(all,16,3) | move(238,-390,1564) | black()
+PlateScrews = [screw((x,-395,z)) for (x,z) in [(150,1474),(326,1474),(150,1654),(326,1654)]] | steel()
+
+# ---- back: condenser, compressor, drip pan, cord
+BackPlate = box(700,6,1250,at=(0,358,1100)) | galv()
+Coil = tube([(-300,378,1690),(300,378,1690),(300,378,1600),(-300,378,1600),(-300,378,1510),(300,378,1510),(300,378,1420),(-300,378,1420),(-300,378,1330),(300,378,1330),(300,378,1240),(-300,378,1240),(-300,378,1150),(300,378,1150),(300,378,1060),(-300,378,1060),(-300,378,970),(300,378,970),(300,378,880),(-300,378,880),(-300,378,790),(300,378,790),(300,378,700),(-300,378,700),(-300,372,560),(-190,330,430),(-150,300,340)],r=6) | black()
+CoilWires = [cyl(2,1040,6,at=(-290+i*29,386,1195)) for i in range(21)] | black()
+CoilFeet = [box(20,24,30) | bevel(all,4,2) | move(x,368,z) for (x,z) in [(-312,1640),(312,1640),(-312,760),(312,760)]] | plastic()
+Bay = box(690,40,330,at=(0,344,290)) | foam()
+Can = revolve([(0,0),(84,0),(98,16),(100,60),(104,64),(104,74),(100,78),(98,140),(80,172),(40,186),(0,190)],36) | move(-90,300,140) | black()
+CanFeet = [cyl(16,16,16,at=(-90+100*cx,300+60*cy,132)) for (cx,cy) in [(-1,-1),(1,-1),(-1,1),(1,1)]] | rubber()
+CanBox = box(70,50,80) | bevel(all,8,2) | move(20,350,230) | plastic()
+Suction = tube(bezier([(-60,330,320),(-20,372,420),(120,372,420),(200,360,500)],segs=16),r=8) | copper()
+Discharge = tube(bezier([(-150,320,300),(-200,378,380),(-300,378,460),(-300,374,560)],segs=16),r=6) | copper()
+DripPan = box(300,120,34) | bevel(all,8,2) | move(180,310,140) | plastic()
+CordGrip = cyl(14,20,12,axis="y",at=(300,364,250)) | rubber()
+Cord = tube(bezier([(300,370,250),(300,396,240),(304,398,160),(304,394,30)],segs=14),r=7) | rubber()
+Schematic = box(120,3,90,at=(230,362,600)) | ivory()

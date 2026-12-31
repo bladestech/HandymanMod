@@ -4,7 +4,7 @@
 
 The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
-Updated 23 December 2026. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
+Updated 1 January 2027 with 0.5.0, which adds outlets, fridges, a freezer and optional food spoilage. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
 
@@ -135,6 +135,15 @@ The owner asked for homes that run on their own power and use the grid only when
 - `CrewBook.cs` holds who works for whom (`Account.Boss`, `Account.Asked`) and `Crew.cs` adds admins and the screen. Check rights with `Crew.Runs(book,owner,actor)`, then act under the owner with `Crew.Seat`. Prices use `Crew.Seller`, which leaves the crew out. `OwnerSet` gives what a crew member places to the company. Joining needs the player's own yes, since it decides who owns what they build.
 - `Climate.Reset` throws unless all five kinds of `HmClimate` block exist.
 - `src/Sounds.cs` follows a machine's `Activated` child. Flames in the furnace need the game's additive particle shader. The Models suite logs which one it found.
+
+## Fridges and spoiling
+
+- A fridge is an ordinary stock storage block (`TEFeatureStorage`), because the loot window accepts nothing else. It cannot hold a wire, so an outlet (`BlockOutlet`, a powered block) carries the load for whatever is plugged into it. Later appliances can use the same outlets through `HmCold` and `UtilityBook.PlugIn`.
+- `ColdBook.cs` has the rules without game code: temperatures, shelf life, plugs and the time since each container was last seen. `Cold.cs` runs them on the server and `Food` settles each player's own pack on their client.
+- Items carry no date. Stock stacking ignores item data, so a date could be washed off by merging stacks. Each stack loses a share of its count instead, with chance for the remainder.
+- `ColdPart.Aged` adds up hours at 70 degrees while a fridge is out of sight, since circuits keep running there. Ordinary containers use `Pantry.Seen` and the air around them when somebody returns.
+- A clock jump over one hour in a second is taken for an admin command and ages nothing.
+- Containers that are open are skipped and settled after they close.
 
 ## Rules from the 0.4.0 review
 

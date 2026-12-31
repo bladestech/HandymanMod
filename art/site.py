@@ -39,7 +39,7 @@ if window:
 # Machines photographed on black and on white give a clean cut-out.
 for f in sorted(icons.glob('*_b.png')):
     name = f.name[:-6]
-    if name.endswith('New') and name != 'hmIndustrialGeneratorNew' or name in ('hmSmartThermostat', 'hmDuctTool', 'hmGridCell', 'hmHighBayLight', 'hmYardLight'): continue
+    if name.endswith('New') and name != 'hmIndustrialGeneratorNew' or name in ('hmSmartThermostat', 'hmDuctTool', 'hmGridCell', 'hmHighBayLight', 'hmYardLight', 'hmOutlet'): continue
     b, w = [np.asarray(Image.open(p).convert('RGB')).astype(float)/255 for p in (f, icons/(name+'_w.png'))]
     a = np.clip(1-(w-b).max(2), 0, 1); a[a < .02] = 0
     rgb = np.clip(b/np.maximum(a, .05)[..., None], 0, 1)
@@ -51,7 +51,7 @@ night.save(out/'share.jpg', quality=86)
 icon = Image.open('Handyman/UIAtlases/ItemIconAtlas/hmServiceMeter.png'); icon.save(out/'icon.png')
 
 # One take per machine: it starts, runs for a while and stops.
-for n in ('diesel', 'furnace', 'heatpump', 'aircon') if window else ():
+for n in ('diesel', 'furnace', 'heatpump', 'aircon', 'fridge') if window else ():
     parts = [f'Handyman/Sounds/{n}_{p}.wav' for p in ('start', 'loop', 'stop')]
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *sum((['-i', p] for p in parts), []), '-filter_complex',
                     '[0:a][1:a][2:a]concat=n=3:v=0:a=1,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', '44100', '-b:a', '96k', str(out/f'{n}.mp3')], check=True)

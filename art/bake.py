@@ -44,9 +44,10 @@ FRESH = {'Enamel': ((.655,.680,.675), .40, 0.0), 'Iron': ((.165,.170,.178), .46,
          'Rubber': ((.060,.060,.062), .62, 0.0), 'Copper': ((.900,.560,.400), .24, 1.0), 'Concrete': ((.600,.595,.575), .88, 0.0), 'Plastic': ((.115,.118,.122), .44, 0.0),
          'CastYellow': ((.880,.600,.045), .36, 0.0), 'Black': ((.055,.056,.060), .34, 0.0), 'Porcelain': ((.330,.140,.085), .08, 0.0), 'Alloy': ((.740,.740,.735), .36, 1.0)}
 ROUGHCAST = ('CastYellow', 'Alloy')
-REWORKED = ('HG30', 'HS6', 'HT8', 'HL1', 'HL2', 'HL3', 'HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'HX9', 'HB6', 'HP9', 'HP2', 'HM07')      # Built to the second standard: causes for every stain, painted marks and finer texels.
+REWORKED = ('HG30', 'HS6', 'HT8', 'HL1', 'HL2', 'HL3', 'HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'HX9', 'HB6', 'HP9', 'HP2', 'HM07', 'HR6', 'HR4', 'HW1')      # Built to the second standard: causes for every stain, painted marks and finer texels.
 # Stories the geometry cannot tell: (what, centre in Sculta mm, reach in mm, strength).
-SPOTS = {'HX9': [('hand', (0, -440, 700), 230, .8), ('hand', (-567, -380, 1060), 130, .8), ('hand', (388, -380, 700), 130, .8), ('hand', (1343, -380, 640), 130, .8), ('soot', (800, -400, 855), 190, .75), ('oil', (0, -300, 200), 200, .6)],
+SPOTS = {'HR6': [('hand', (-322, -400, 1060), 190, .7), ('hand', (-322, -400, 1560), 150, .6), ('oil', (-90, 300, 150), 160, .6)], 'HR4': [('hand', (0, -330, 830), 220, .6), ('oil', (-390, -310, 100), 90, .4)], 'HW1': [('soot', (46, -74, 40), 34, .7)],
+         'HX9': [('hand', (0, -440, 700), 230, .8), ('hand', (-567, -380, 1060), 130, .8), ('hand', (388, -380, 700), 130, .8), ('hand', (1343, -380, 640), 130, .8), ('soot', (800, -400, 855), 190, .75), ('oil', (0, -300, 200), 200, .6)],
          'HB6': [('hand', (318, -420, 1690), 110, .7), ('hand', (-203, -350, 354), 120, .7), ('hand', (203, -350, 774), 120, .7), ('soot', (-203, -300, 1320), 200, .5)],
          'HP2': [('hand', (-60, -330, 60), 170, .8), ('hand', (280, -140, 120), 100, .8), ('soot', (-60, -170, -200), 130, .6)], 'HP9': [('hand', (-105, -150, 0), 170, .5), ('soot', (105, -140, 45), 110, .8)], 'HM07': [('hand', (-144, -120, -88), 70, .8)],
          'HF4': [('soot', (0, -390, 800), 330, .5), ('soot', (268, 220, 1940), 150, .6), ('hand', (334, -370, 540), 90, .6), ('hand', (334, -370, 1180), 90, .6), ('oil', (-418, -30, 800), 120, .5)],
@@ -56,7 +57,7 @@ GLOW = ('Signal', 'Lamp')
 PLAIN = {  # Unweathered instrument materials: linear colour, metal, roughness, glow
     'Dial': ((1, 1, 1), 0, .62, (0, 0, 0)), 'Glass': ((1, 1, 1), 0, .05, (0, 0, 0)), 'Needle': ((.012, .011, .010), 0, .45, (0, 0, 0)),
     'NeedleLight': ((.78, .16, .03), 0, .5, (0, 0, 0)), 'Disc': ((.72, .73, .75), 1, .28, (0, 0, 0)),
-    'DialT': ((1, 1, 1), 0, .62, (0, 0, 0)), 'NeedleRed': ((.42, .02, .012), 0, .45, (0, 0, 0)), 'LitBlue': ((.02, .10, .24), 0, .25, (.12, .55, 1.)),
+    'DialC': ((1, 1, 1), 0, .62, (0, 0, 0)), 'DialT': ((1, 1, 1), 0, .62, (0, 0, 0)), 'NeedleRed': ((.42, .02, .012), 0, .45, (0, 0, 0)), 'LitBlue': ((.02, .10, .24), 0, .25, (.12, .55, 1.)),
     'Screen': ((.004, .005, .006), 0, .10, (0, 0, 0)), 'Flame': ((.30, .09, .01), 0, .6, (1., .36, .04)), 'FlameCore': ((.10, .16, .35), 0, .6, (.45, .70, 1.)),
     'LitGreen': ((.02, .17, .04), 0, .25, (.10, 1., .22)), 'LitAmber': ((.30, .13, .01), 0, .25, (1., .42, .03)),
     'LitRed': ((.24, .015, .01), 0, .25, (1., .05, .025)), 'LitWhite': ((.36, .35, .30), 0, .25, (1., .88, .66)),
@@ -214,7 +215,7 @@ def bake(src, out, size=2048, kind='floor', fresh=False):
             swap = d[1] > d[0]
             charts.append((pi, f, u, v, mn, swap, sharp)); dims.append(d[::-1] if swap else d)
     pad = 2; dims = np.array(dims); share = np.ones(len(charts))
-    if name in ('HC5', 'HH7', 'HF4') or name in REWORKED:      # Hidden and inward faces get coarse texels so that the visible skin gets fine ones.
+    if name in ('HC5', 'HH7', 'HF4', 'HR6', 'HR4') or name in REWORKED:      # Hidden and inward faces get coarse texels so that the visible skin gets fine ones.
         mid0 = (alltris.reshape(-1, 3).min(0)+alltris.reshape(-1, 3).max(0))/2; q = []; n0 = []; own = []; area = []
         for i, c in enumerate(charts):
             t = solid[c[0]][2][c[1]]; g = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); L = np.linalg.norm(g, axis=1)
@@ -267,7 +268,7 @@ def bake(src, out, size=2048, kind='floor', fresh=False):
     ao = occlusion(P, N, alltris, kind)
     # ---- weathering, all in model space so it crosses seams without a break
     # Household units saw a gentler life than plant machinery, and no two wear in the same places.
-    home = name in ('HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'TH3'); calm = .125 if home else 0
+    home = name in ('HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'TH3', 'HR6', 'HR4', 'HW1'); calm = .125 if home else 0
     nz = Noise(5 if not home else 20+sum(map(ord, name))); up = N[:, 1]; flat = np.abs(up); span = P[:, 1]-alltris[..., 1].min(); height = np.ptp(alltris[..., 1])
     big = nz(P, 2.3, 4, 0); mid = nz(P, 11, 4, 1); fine = nz(P, 70, 3, 2); grain = nz(P, 330, 2, 0)
     tall = P*np.array([1, .045, 1]); run = nz(tall, 26, 4, 1)*(1-ss(flat, .3, .75))

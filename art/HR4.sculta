@@ -1,0 +1,45 @@
+# HR-4 chest freezer. 1 x 1 x 1 blocks. A deep insulated chest with a counterweighted lid.
+# The thermometer and lamps come from instruments.py.
+units("mm")
+def screw(p,a="y") = cyl(7,7,6,axis=a,at=p)
+
+Feet = [cyl(28,12,24,at=(x,y,6)) for (x,y) in [(-400,-250),(400,-250),(-400,270),(400,270)]] + [cyl(10,40,12,at=(x,y,30)) for (x,y) in [(-400,-250),(400,-250),(-400,270),(400,270)]] | steel()
+BaseFrame = box(910,610,50) | bevel(all,6,2) | move(0,10,68) | black()
+Chest = box(940,640,680) | bevel(all,30,5) | move(0,10,428) | almond()
+Belt = [box(944,644,8) | bevel(vertical,30,4) | move(0,10,z) for z in [150,690]] | steel()
+Ribs = [box(780,6,8) | bevel(all,2,2) | move(-40,-311,z) for z in [560,584,608]] | almond()
+
+# ---- lid
+Gasket = box(910,610,20) | bevel(vertical,26,3) | move(0,10,776) | rubber()
+Lid = box(964,664,74) | bevel(all,26,5) | move(0,8,826) | almond()
+LidPanel = box(830,530,8) | bevel(all,24,3) | move(0,8,864) | almond()
+LidTrim = box(968,668,10) | bevel(vertical,28,4) | move(0,8,800) | steel()
+Grip = box(230,34,24) | bevel(all,10,3) | move(0,-340,816) | steel()
+GripBack = box(190,14,34) | bevel(all,6,2) | move(0,-326,812) | black()
+Lock = cyl(17,14,24,axis="y",at=(170,-328,822)) | steel()
+KeySlot = box(4,4,14,at=(170,-336,822)) | black()
+HingeBlocks = [box(74,40,120) | bevel(all,8,2) | move(x,346,770) for x in [-320,320]] | steel()
+HingePins = [cyl(12,92,16,axis="x",at=(x,364,812)) for x in [-320,320]] | steel()
+HingeScrews = [screw((x,368,z)) for (x,z) in [(-340,736),(-300,736),(340,736),(300,736)]] | steel()
+
+# ---- compressor bay on the right
+Grille = box(230,10,220) | bevel(all,10,2) | move(318,-310,230) | plastic()
+Louvers = [box(196,14,7) | rot(30,0,0) | move(318,-315,146+i*17) for i in range(11)] | black()
+GrilleScrews = [screw((x,-317,z)) for (x,z) in [(216,134),(420,134),(216,326),(420,326)]] | steel()
+SideGrille = box(8,300,190) | bevel(all,8,2) | move(471,60,230) | plastic()
+SideLouvers = [box(12,264,7) | rot(0,30,0) | move(475,60,158+i*18) for i in range(9)] | black()
+
+# ---- instrument plate, drain, badge
+Plate = box(330,8,132) | bevel(all,14,3) | move(258,-312,470) | black()
+PlateScrews = [screw((x,-317,z)) for (x,z) in [(106,416),(410,416),(106,524),(410,524)]] | steel()
+BadgePlate = box(220,6,46) | bevel(all,8,2) | move(-300,-312,650) | black()
+BadgeRivets = [cyl(4,4,10,axis="y",at=(x,-316,650)) for x in [-400,-200]] | steel()
+Drain = [cyl(24,12,24,axis="y",at=(-390,-312,122)),cyl(16,20,8,axis="y",at=(-390,-322,122))] | plastic()
+SideGrips = [box(14,170,40) | bevel(all,10,2) | move(-472,10,560)] | black()
+
+# ---- back
+BackSkin = box(820,6,520,at=(-20,332,420)) | galv()
+SkinBeads = [box(760,8,10) | bevel(all,3,2) | move(-20,336,z) for z in [250,340,430,520,610]] | galv()
+SkinScrews = [screw((x,336,z)) for (x,z) in [(-410,180),(370,180),(-410,660),(370,660),(-20,180),(-20,660)]] | steel()
+CordGrip = cyl(14,18,12,axis="y",at=(410,340,250)) | rubber()
+Cord = tube(bezier([(410,344,250),(410,374,240),(412,374,150),(412,368,20)],segs=14),r=7) | rubber()

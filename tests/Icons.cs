@@ -8,7 +8,7 @@ using UnityEngine;
 
 // Photographs every item for its inventory icon. Run with -Graphics, then art/icons.py.
 public class IconsLab:IModApi {
-    static readonly string[] blocks={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace"};
+    static readonly string[] blocks={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace","hmFridge","hmFreezer","hmOutlet"};
     const BindingFlags Any=BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
     float next;bool ready;string dir;
     public void InitMod(Mod m){
@@ -39,7 +39,7 @@ public class IconsLab:IModApi {
                 if((i.CreativeMode!=EnumCreativeMode.All && i.CreativeMode!=EnumCreativeMode.Player) || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu: "+i.CreativeMode+", "+i.GetLocalizedItemName());
                 shown++;
             }
-            if(shown!=36)throw new Exception("Expected 36 things in the creative menu, found "+shown);
+            if(shown!=42)throw new Exception("Expected 42 things in the creative menu, found "+shown);
             Debug.Log("[lab] ok "+shown+" things in the creative menu");
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}

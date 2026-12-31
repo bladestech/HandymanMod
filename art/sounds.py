@@ -340,6 +340,51 @@ def make_transfer():
 
 # ---- joining and levels
 
+# Two balances: only the hum, or a little of the valves as well. No moving air in either, because there is no fan.
+FRIDGE = {'a': dict(hum=-7, body=-10, valve=-30, buzz=-34, dull=0), 'b': dict(hum=-8, body=-8.5, valve=-20, buzz=-27, dull=8)}
+
+def make_fridge(take):
+    """A small sealed piston compressor. Dry and steady: motor hum, a tick of the valves each stroke, a little panel buzz.
+    Nothing here may wander in pitch or swell slowly, or it starts to sound like water."""
+    lv = FRIDGE[take]
+    r0 = np.random.default_rng(130); can = modes(r0, 60, 110, 1400, .018, -5, 260); reed = modes(r0, 70, 900, 4800, .006, -3, 1900)
+    sheet = modes(r0, 90, 280, 3200, .02, -7, 700); racks = modes(r0, 90, 900, 6500, .05, -3, 2200)
+    mix = Mix()
+    # The core of the motor pulls twice each mains cycle. The overtones make it a hum instead of a tone.
+    tones = [(120, 1, 0), (240, .5, 1), (360, .2, 2.2), (480, .09, .6), (600, .035, 1.7)]
+    def run(r, n, comp, cv, mains, circ):
+        t = np.arange(n)/SR; still = drift(r, n, 14, .012)
+        hum = sum(a*np.sin(2*np.pi*f*t+p) for f, a, p in tones)*mains*still
+        # Even orders of the crank fall next to the mains tones and beat with them, so they stay low.
+        stroke = turning(r, comp, [(1, .7), (2, .1), (3, .5), (4, .05), (5, .3), (7, .16), (9, .1)], n, .003)*cv
+        x = mix.add('hum', hum, lv['hum'])+mix.add('body', conv(stroke, can, circ), lv['body'])
+        # Suction and discharge reeds slap shut at two points of each turn.
+        hit = np.zeros(n); c = np.asarray(comp)
+        for at, a in ((.22, 1), (.71, .6)):
+            k = np.flatnonzero(np.diff(np.floor(c-at)) > 0); hit[k] += a*r.uniform(.86, 1.14, len(k))*np.asarray(cv)[k]
+        x += mix.add('valve', conv(hit, reed, circ), lv['valve'])
+        # A panel touching the frame only on the loud half of each pull.
+        x += mix.add('buzz', conv(np.clip(np.sin(2*np.pi*120*t)-.72, 0, None)*mains*still, sheet, circ), lv['buzz'])
+        return x
+    # Everything is heard through a welded steel can and the back of the cabinet.
+    can_wall = [(20, -8), (60, 0), (260, 0), (500, -5), (900, -13+lv['dull']), (1800, -24+lv['dull']), (4000, -38+lv['dull']), (20000, -70)]
+    n = LOOP*SR; k = np.arange(n)/SR; o = np.ones(n)
+    loop = run(np.random.default_rng(131), n, 58.5*k, o, o, True)
+    # Relay, a hard pull while the motor is stalled, then up to speed in a third of a second.
+    n = int(2.6*SR); t = np.arange(n)/SR; r = np.random.default_rng(132)
+    cr = smooth(ramp(t, (0, 0), (.2, 0), (.32, 40), (.5, 58.5), (9, 58.5)), .03); cr[t > .8] = 58.5
+    cv = smooth(ramp(t, (0, 0), (.2, 0), (.26, .5), (.42, 1.3), (.8, 1), (9, 1)), .02); on = (t > .2)*np.minimum(1, np.clip(t-.2, 0, None)/.006)
+    pull = on*(1+1.5*np.exp(-np.clip(t-.32, 0, None)/.05)*(t > .32)+1.5*((t > .2) & (t <= .32)))
+    s = run(r, n, fit_phase(np.maximum(cr, .01), 58.5*LOOP), cv, pull, False)
+    s += clunk(r, n, .2, 1, racks)*.42+clunk(r, n, .203, 1, can)*.8+clunk(r, n, .5, 1, racks)*.2
+    m = int(1.9*SR); q = np.arange(m)/SR; r = np.random.default_rng(133)
+    cr = smooth(ramp(q, (0, 58.5), (.6, 58.5), (.74, 14), (9, 10)), .03); cr[q < .55] = 58.5
+    off = smooth(ramp(q, (0, 1), (.6, 1), (.68, .6), (.76, 0), (9, 0)), .012)
+    e = run(r, m, np.cumsum(cr)/SR-cr[0]/SR, off, np.clip((.604-q)/.004, 0, 1), False)
+    # The can knocks once against its mounts as it stops.
+    e += clunk(r, m, .6, 1, racks)*.36+clunk(r, m, .74, 1, can, (0, .06, .125))*1.0+clunk(r, m, .745, 1, racks, (0, .06))*.16
+    return finish(shape(loop, can_wall), shape(s, can_wall, False), shape(e, can_wall, False), 120, .05)
+
 def loud(x):
     """Rough K-weighted level."""
     y = shape(x, [(20, -14), (60, -4), (120, 0), (1000, 0), (2500, 3.2), (20000, 4)]); return 20*np.log10(rms(y)+1e-12)-.7
@@ -361,7 +406,7 @@ def save(path, x):
         w.setparams((1, 2, SR, 0, 'NONE', '')); w.writeframes((np.clip(x, -1, 1)*32767).round().astype('<i2').tobytes())
 
 DEMO = False  # One joined file per machine, for listening outside the game.
-MAKERS = {'diesel': make_diesel, 'aircon': make_aircon, 'heatpump': make_heatpump, 'furnace': make_furnace}
+MAKERS = {'diesel': make_diesel, 'aircon': make_aircon, 'heatpump': make_heatpump, 'furnace': make_furnace, 'fridge': make_fridge}
 def build(a):
     name, out = a
     if name == 'transfer': save(Path(out)/'transfer.wav', make_transfer()); return name
@@ -373,7 +418,7 @@ def build(a):
 
 if __name__ == '__main__':
     if sys.argv[-1] == 'dry': SQUEAK = 0.; sys.argv.pop()
-    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b', 'transfer']
+    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b', 'fridge_b', 'transfer']
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
         for n in p.map(build, [(k, out) for k in want]): print(n)

@@ -14,7 +14,7 @@ $files+=Get-ChildItem Handyman\UIAtlases\ItemIconAtlas\*.png|ForEach-Object {"UI
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml,Handyman\Config\items.xml -Raw),'name="CustomIcon" value="(\w+)"')){
     if($files -notcontains "UIAtlases\ItemIconAtlas\$($m.Groups[1].Value).png"){throw "Missing icon $($m.Groups[1].Value)"}
 }
-foreach($face in 'dials.jpg','climate.jpg','dials_new.jpg','climate_new.jpg','digits.jpg','flame.jpg','duct_albedo.jpg','duct_normal.jpg','duct_surface.jpg'){if($files -notcontains "Models\$face"){throw "Missing $face"}}
+foreach($face in 'dials.jpg','climate.jpg','dials_new.jpg','climate_new.jpg','cold.jpg','cold_new.jpg','digits.jpg','flame.jpg','duct_albedo.jpg','duct_normal.jpg','duct_surface.jpg'){if($files -notcontains "Models\$face"){throw "Missing $face"}}
 # A block that hums needs all three parts of its sound.
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'name="HmSound" value="(\w+),')){
     foreach($part in 'start','loop','stop'){if($files -notcontains "Sounds\$($m.Groups[1].Value)_$part.wav"){throw "Missing sound $($m.Groups[1].Value)_$part"}}

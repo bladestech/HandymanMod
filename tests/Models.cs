@@ -8,7 +8,7 @@ using UnityEngine;
 
 // Loads every original model through the game's own block shape and photographs it. Run with -Graphics.
 public class ModelsLab : IModApi {
-    static readonly string[] names={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace"};
+    static readonly string[] names={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace","hmFridge","hmFreezer","hmOutlet"};
     float next;bool ready;string dir;
     public void InitMod(Mod m){
         if(GamePrefs.GetString(EnumGamePrefs.GameName)!="HandymanAlphaLab")return;
@@ -130,6 +130,8 @@ public class ModelsLab : IModApi {
             if(n=="hmServiceMeter")Shot(new Bounds(new Vector3(x,900.05f,-.35f),Vector3.one*.17f),n+"_dials",new Vector3(-.3f,.18f,1));
             // Household units at arm's length, where paint, screws and bare metal have to hold up.
             if(n=="hmAirConditioner"){Shot(new Bounds(b.center+new Vector3(-b.extents.x*.55f,b.extents.y*.35f,b.extents.z*.6f),Vector3.one*.34f),n+"_close",new Vector3(-.75f,.45f,1));Shot(new Bounds(b.center+new Vector3(0,b.extents.y*.8f,0),Vector3.one*.42f),n+"_top",new Vector3(-.3f,1.1f,.8f));}
+            if(n=="hmFridge"){Shot(new Bounds(new Vector3(x-.238f,901.06f,.39f),Vector3.one*.26f),n+"_close",new Vector3(-.35f,.15f,1));Shot(b,n+"_back",new Vector3(-.6f,.3f,-1));}
+            if(n=="hmFreezer")Shot(new Bounds(new Vector3(x-.2f,899.95f,.32f),Vector3.one*.36f),n+"_close",new Vector3(-.4f,.3f,1));
             if(n=="hmHeatPump")Shot(new Bounds(b.center+new Vector3(0,b.extents.y*.45f,b.extents.z),Vector3.one*.46f),n+"_close",new Vector3(-.45f,.15f,1));
             if(n=="hmFurnace"){Shot(new Bounds(b.center+new Vector3(0,-b.extents.y*.3f,b.extents.z),Vector3.one*.34f),n+"_close",new Vector3(-.4f,.2f,1));Shot(new Bounds(b.center+new Vector3(0,b.extents.y*.55f,b.extents.z*.6f),Vector3.one*.42f),n+"_top",new Vector3(.6f,.35f,1));}
             Shot(b,n,n=="hmHighBayLight"?new Vector3(.7f,-.55f,1):new Vector3(-.62f,.48f,1));
@@ -182,7 +184,7 @@ public class ModelsLab : IModApi {
         type.GetField("Lab",f).SetValue(null,true);
         var at=new Vector3i(1,1,(int)x);
         var latest=(System.Collections.Generic.Dictionary<Vector3i,GridReading>)type.GetField("Latest",f).GetValue(null);
-        latest[at]=new GridReading{A=.62f,B=.74f,C=.45f,Watts=900,Kwh=347.2f,Lamps=n=="hmSwitchboard"?1|2|8|64|128|256|2048|1<<19|1<<21:n=="hmBreakerPanel"?0x1F7|3<<9|1<<19:n=="hmTransferSwitch"?1|2:n=="hmGridBattery"?15:n=="hmServiceMeter"?1:1|2|4};
+        latest[at]=new GridReading{A=n=="hmFridge"?.57f:n=="hmFreezer"?.2f:.62f,B=.74f,C=.45f,Watts=900,Kwh=347.2f,Lamps=n=="hmFridge" || n=="hmFreezer"?3:n=="hmOutlet"?1:n=="hmSwitchboard"?1|2|8|64|128|256|2048|1<<19|1<<21:n=="hmBreakerPanel"?0x1F7|3<<9|1<<19:n=="hmTransferSwitch"?1|2:n=="hmGridBattery"?15:n=="hmServiceMeter"?1:1|2|4};
         type.GetField("At",f).SetValue(m,at);type.GetField("Placed",f).SetValue(m,true);
         var step=type.GetMethod("Step",f);
         for(int i=0;i<200;i++)step.Invoke(m,new object[]{.02f});

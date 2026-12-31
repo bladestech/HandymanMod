@@ -11,6 +11,7 @@ namespace Handyman {
         static void Postfix(Vector3i __2,BlockValue __3,PlatformUserIdentifierAbs __4){
             var b=HandymanMod.Book;
             Climate.Placed(__2,__3,__4);
+            Cold.Placed(__2,__3,__4);
             if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.MeterBlock && !__3.ischild){
                 b.Placed(HandymanMod.Key(__2),__4==null?null:b.Placer(__4.CombinedString));
                 HandymanMod.Flush();

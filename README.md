@@ -42,8 +42,8 @@ Craft the equipment at a workbench. Recipes unlock with the game's own electrici
 
 | Skill | Unlocks |
 | --- | --- |
-| 10 | Bulkhead light, vent, thermostat, Duct Tool |
-| 20 | Furnace, breaker panel, high bay and yard lights |
+| 10 | Bulkhead light, wall outlet, vent, thermostat, Duct Tool |
+| 20 | Furnace, refrigerator, chest freezer, breaker panel, high bay and yard lights |
 | 30 | Switchboard, industrial generator, service meter, transfer switch, transmission pole and wire tool |
 | 40 | Solar array, air conditioner, heat pump |
 | 55 | Battery bank and Grid Cells |
@@ -186,6 +186,28 @@ You get a message on screen the day before each season starts and again when it 
 
 The Handyman Manager app changes the settings below for you. By hand, set `HmSeasons` to false on `hmThermostat` for the stock temperatures, and `HmSeasonDays` from 1 to 100 for the length of a season. The other settings sit there too, in `Handyman/Config/blocks.xml`. `HmShutOff` set to false lets power flow to customers without Dukes, and `HmHazards` set to false stops storms and blasts from breaking lines and ducts. Set `HmShelter` from 0 to 30, where 30 is the stock rule, and `HmComfort` to true or false. Restart the server after a change. Players receive the settings when they join, but they need the mod installed.
 
+### Fridges, freezers and food that spoils
+
+1. Hang a **Wall Outlet HW-1** and wire it like a light, from a breaker panel or any powered line.
+2. Place a **Refrigerator HR-6** or **Chest Freezer HR-4** within 4 m. It plugs itself in, and you can see the cord. An outlet takes four appliances from your company.
+3. Put food in. The thermometer on the front and the text you see when you look at it show the temperature.
+
+| | Holds | Uses while cooling | Slots | Without power |
+| --- | --- | --- | --- | --- |
+| Refrigerator HR-6 | 37 °F | 10 W | 40 | Safe for about 4 hours |
+| Chest Freezer HR-4 | 0 °F | 14 W | 48 | Frozen for about 10 hours |
+
+Times are in game hours. You get a notice when a fridge or freezer grows warm, with the reason.
+
+**Spoiling is off until a server turns it on**, with **Food goes bad** in the Handyman Manager or `HmSpoil` set to true on `hmThermostat`. Fridges work either way. With it on:
+
+- Fresh and cooked food goes bad a few pieces at a time and turns into a little rotting flesh. Raw meat goes fastest, then meals, bread, eggs and grain. Potatoes and pumpkins last longest. Cans, honey, jerky, corn meal and most drinks never spoil. The item's card says how long it keeps.
+- Cold slows it. A fridge keeps food about eight times longer than a warm room, and a freezer stops it. A deep basement or a winter's day helps too, and desert heat makes it worse.
+- It counts in every container a player placed, also while nobody is near, and in your own pack while you play. Vehicles, dropped bags, workstations and loot in the world are left alone.
+- Moving the game clock with a command spoils nothing.
+
+To change how long a food keeps, edit the days under `HmShelfLife` on `hmFridge` in `blocks.xml`. Food from other mods can be added there by its item name.
+
 ### Long lines and storms
 
 Storms can bring down a line between transmission poles. Spans under 20 m always hold. A 100 m span has about a one in five chance in each storm, and each supply loses one line at most. You get a message saying which one. Reconnect it with the Transmission Wire Tool.
@@ -261,6 +283,7 @@ The server sends a private chat message when something needs attention. There is
 - Both parties hear when an agreement stops because of a spending limit, an empty balance or a removed meter. If either party cancels, the other is told. A customer is warned before their balance runs out, and both hear when the line switches off.
 - Dukes you take out are kept on record until your game confirms them. If the connection drops, they arrive when you come back.
 - If the server cannot save its books, sold lines switch off, because nothing can be billed. The server keeps retrying and turns them back on from the last good save. Lines nobody pays for stay on.
+- The owner of a fridge or freezer hears once when it grows too warm, and why.
 - The owner of a registered bank is warned once when about 2,000 updates of fuel remain at the current load, and again if it runs dry. At the game's nominal 0.16 second interval that is a little over five minutes. A refill rearms the warning. A sudden jump in load can shorten or skip it.
 
 The vanilla grid runs while a player is present anywhere on the server. Expect electricity usage to continue if the customer leaves and somebody else is still playing. The server stores balances and agreements under the world save in Handyman/companies.xml and location counters in Handyman/meters.bin. Files include player identifiers and belong on the server. They use independent replacements with backups. Save both together with the world. The server periodically checkpoints changes and flushes on shutdown. A crash can lose recent readings.
@@ -277,7 +300,7 @@ Server-side tests simulate placement and invoke the game's electrical methods. A
 
 ![Grid equipment rendered by the game engine](art/ingame/grid-equipment.jpg)
 
-The [HM-07 service meter](art/README.md) set the style for the rest of the set. All sixteen models ship in the package.
+The [HM-07 service meter](art/README.md) set the style for the rest of the set. All nineteen models ship in the package.
 
 ## Build from source
 
@@ -287,7 +310,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.4.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.5.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

@@ -123,7 +123,10 @@ namespace Handyman {
                 var node=WireManager.Instance.GetWireNodeFromPool();
                 node.SetStartPosition(from);node.SetStartPositionOffset(Vector3.zero);
                 node.SetEndPosition(to);node.SetEndPositionOffset(Vector3.zero);
-                node.SetWireDip(Lines.Sag((to-from).magnitude));node.SetWireRadius(.02f);
+                float span=(to-from).magnitude;
+                // An appliance cord is thin and hangs loose.
+                bool cord=GameManager.Instance.World.GetBlock(At(k.Substring(1,cut-1))).Block is BlockOutlet;
+                node.SetWireDip(cord?Mathf.Clamp(span*.14f,.05f,.3f):Lines.Sag(span));node.SetWireRadius(cord?.008f:.02f);
                 node.BuildMesh();node.SetWireCanHide(false);node.SetVisible(true);node.TogglePulse(false);
                 var wire=node as FastWireNode;
                 if(wire!=null && wire.meshCollider!=null)wire.meshCollider.enabled=false;
@@ -134,8 +137,19 @@ namespace Handyman {
         static Vector3 Clamp(Vector3i p,out bool known){
             var w=GameManager.Instance.World;
             var t=w==null?null:w.GetTileEntity(p) as TileEntityPowered;
+            if(t==null && w!=null){
+                // Appliances are containers, so their plug point comes straight from the model.
+                var c=w.GetChunkFromWorldPos(p) as Chunk;var e=c==null?null:c.GetBlockEntity(p);
+                var plug=e==null || e.transform==null?null:e.transform.Find("WireOffset");
+                known=plug!=null;
+                return known?plug.position+Origin.position:Mid(p);
+            }
             known=t!=null && t.BlockTransform!=null; // The attachment point comes with the model. Until then the cable is drawn again.
-            return Mid(p)+(known?t.GetWireOffset():Vector3.zero);
+            if(!known)return Mid(p);
+            var at=t.GetWireOffset();
+            // Its supply comes in at the conduit. Cords go into the face, just below and in front.
+            if(w.GetBlock(p).Block is BlockOutlet)at+=Vector3.down*.25f-new Vector3(at.x,0,at.z).normalized*.045f;
+            return Mid(p)+at;
         }
         static void Return(IWireNode n){if(n!=null && n.GetGameObject()!=null && WireManager.HasInstance)WireManager.Instance.ReturnToPool(n);}
         void OnDestroy(){foreach(var n in cables.Values)Return(n);cables.Clear();}

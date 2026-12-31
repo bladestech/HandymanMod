@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$New='',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1',[string]$Crew='crew1')
+param([string]$Integration='alpha5',[string]$New='',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Kitchen='kitchen1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1',[string]$Crew='crew1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
@@ -25,6 +25,10 @@ $plant=Get-LabEvidence $Pool 2
 $trips=Get-LabEvidence $Breakers 2
 $rooms=Get-LabEvidence $Climate 2
 $app=Get-LabEvidence $Manager 1
+$cold=Get-LabEvidence $Kitchen 2
+foreach($line in 'both plug themselves in','a freezer loses nothing','food spoils in a warm fridge','the owner hears about both once','moving the clock spoils nothing','turned off, nothing spoils','plugs survive a restart','the food is still there'){
+    if($cold -notcontains "[lab] ok $line"){throw "Kitchen: $line"}
+}
 $staff=Get-LabEvidence $Crew 2
 foreach($line in "the crew's machines and meter belong to the company",'the crew gets the controls, strangers do not','the crew can switch a meter but not price it','an admin sells for the company and can still sign up','what they built stays with the company'){
     if($staff -notcontains "[lab] ok $line"){throw "Crew: $line"}
@@ -83,7 +87,7 @@ foreach($test in 'ok array does not shade its own sensor','ok stock generator st
     'ok no fuel burned while the battery holds'){
     if($plant -notcontains "[lab] $test"){throw "Missing $test"}
 }
-if(@($looks -match 'ok hm\w+ collider').Count -ne 33){throw 'Expected 33 original models'}
+if(@($looks -match 'ok hm\w+ collider').Count -ne 39){throw 'Expected 39 original models'}
 foreach($test in 'ok wall panel works on an ordinary generator','ok rides out a short surge','ok only the overloaded line trips','ok never resets by itself',
     'ok tripped line is not billed','ok trips again while overloaded','ok supplier and customer are told','ok no billing while the supply breaker is open',
     'ok shortage is not a trip','ok breakers survive a restart','ok nothing billed for the restart','ok open lines stay open after a restart',

@@ -148,6 +148,27 @@ def climate():
     for j, t in enumerate(['STARTS WITHOUT NOTICE', 'KEEP HANDS CLEAR', 'CUT POWER BEFORE SERVICE']): g.text(x0+160, y0+110+j*42, t, 33, INK, anchor='lm')
     out = Image.new('RGB', (2048, 1024)); out.paste(f.done(11), (0, 0)); out.paste(g.done(12, .7), (1024, 0)); return out
 
+def cold():
+    """The kitchen sheet: a thermometer with a freezer zone and a fridge zone, two rating plates and lamp legends."""
+    f = Face(CARD, INK); f.scale(430, -120, 120, 10, 5, [str(t) for t in range(-20, 81, 10)], 78, inset=62)
+    for t0, t1, col in ((-20, 10, (40, 92, 150)), (33, 42, GREEN)): f.arc(452, (t0+20)*2.4-120, (t1+20)*2.4-120, 24, col)
+    f.text(512, 690, '\u00b0F', 118, weight='Bold Condensed'); f.text(512, 366, 'HANDYMAN', 34); f.text(512, 402, 'COLD STORAGE', 23, weight='Regular')
+    f.text(512, 800, 'BLUE  FREEZER', 32, (40, 92, 150), 'SemiBold Condensed'); f.text(512, 846, 'GREEN  FRIDGE', 32, GREEN, 'SemiBold Condensed'); f.screw(330, 822, 17); f.screw(694, 822, 17)
+    g = Face(BLACK, CHALK, True); d = g.d
+    for i, t in enumerate(['POWER', 'COOLING', 'WARM']): g.text(171+i*341, 64, t, 80, weight='Bold Condensed')
+    def plate(y0, name, what, lines):
+        d.rectangle([0, y0*K, 512*K, (y0+256)*K], fill=(178, 176, 168)); d.rounded_rectangle([9*K, (y0+9)*K, 503*K, (y0+247)*K], 12*K, outline=INK, width=3*K)
+        g.text(30, y0+56, name, 74, INK, 'Bold Condensed', 'lm'); g.text(482, y0+42, 'HANDYMAN', 34, INK, 'Bold Condensed', 'rm'); g.text(482, y0+74, what, 24, INK, 'Regular', 'rm'); d.line([(24*K, (y0+98)*K), (488*K, (y0+98)*K)], fill=INK, width=3*K)
+        for j, (a, b) in enumerate(lines): g.text(30, y0+126+j*33, a, 25, INK, 'Regular', 'lm'); g.text(482, y0+126+j*33, b, 27, INK, anchor='rm')
+    plate(512, 'HR-6', 'REFRIGERATOR', [('HOLDS', '37 \u00b0F'), ('DRAW', '10 W'), ('VOLTS / PHASE', '120 / 1'), ('SERIAL', 'NAV 0 618 220')])
+    plate(768, 'HR-4', 'CHEST FREEZER', [('HOLDS', '0 \u00b0F'), ('DRAW', '14 W'), ('VOLTS / PHASE', '120 / 1'), ('SERIAL', 'NAV 0 624 071')])
+    # The wiring diagram pasted on the back of every fridge.
+    d.rectangle([512*K, 512*K, 1024*K, 896*K], fill=(214, 208, 190)); q = lambda *p: [((512+x)*K, (512+y)*K) for x, y in p]
+    g.text(768, 548, 'WIRING DIAGRAM', 34, INK, 'Bold Condensed')
+    for a in (((40, 90), (470, 90)), ((40, 330), (470, 330)), ((40, 90), (40, 330)), ((470, 90), (470, 150)), ((470, 250), (470, 330)), ((230, 90), (230, 160)), ((230, 240), (230, 330))): d.line(q(*a), fill=INK, width=4*K)
+    d.ellipse(q((190, 160), (270, 240)), outline=INK, width=4*K); d.ellipse(q((430, 150), (510, 250)), outline=INK, width=4*K); g.text(742, 712, 'M', 44, INK); g.text(982, 712, 'T', 44, INK); g.text(640, 712, 'START', 24, INK, 'Regular')
+    out = Image.new('RGB', (2048, 1024)); out.paste(f.done(13), (0, 0)); out.paste(g.done(14, .7), (1024, 0)); return out
+
 def digits(path):
     """The smart thermostat's display type: large digits, small digits and three words, drawn at screen size."""
     im = Image.new('L', (640*4, 160*4)); d = ImageDraw.Draw(im)
@@ -162,6 +183,7 @@ def sheets(models, tag):
     for i, im in enumerate(faces): sheet.paste(im.resize((512, 512), Image.LANCZOS), (i % 4*512, i//4*512))
     sheet.save(os.path.join(models, 'dials'+tag+'.jpg'), quality=93, subsampling=0)
     warm = climate(); warm.save(os.path.join(models, 'climate'+tag+'.jpg'), quality=93, subsampling=0)
+    cold().save(os.path.join(models, 'cold'+tag+'.jpg'), quality=93, subsampling=0)
     return faces, warm
 
 def gauges():

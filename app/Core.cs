@@ -23,7 +23,7 @@ namespace HandymanManager {
     // The four server rules. They live on the thermostat block, because servers send that file to every player.
     public sealed class Rules {
         public double Shelter=10;
-        public bool Comfort=true,Seasons=true,ShutOff=true,Hazards=true;
+        public bool Comfort=true,Seasons=true,ShutOff=true,Hazards=true,Spoil;
         public int SeasonDays=7,AdminLevel=1; // The admin level is only changed by hand. It is kept here so updates and saves never reset it.
         static readonly CultureInfo Plain=CultureInfo.InvariantCulture;
 
@@ -53,7 +53,7 @@ namespace HandymanManager {
             r.SeasonDays=Int32.TryParse(Read(b,"HmSeasonDays"),NumberStyles.None,Plain,out n) && n>=1 && n<=100?n:7;
             t=Read(b,"HmComfort");r.Comfort=t=="true";
             t=Read(b,"HmSeasons");r.Seasons=t=="true";
-            r.ShutOff=Read(b,"HmShutOff")!="false";r.Hazards=Read(b,"HmHazards")!="false";
+            r.ShutOff=Read(b,"HmShutOff")!="false";r.Hazards=Read(b,"HmHazards")!="false";r.Spoil=Read(b,"HmSpoil")=="true";
             r.AdminLevel=Int32.TryParse(Read(b,"HmAdminLevel"),NumberStyles.AllowLeadingSign,Plain,out n)?n:1;
             return r;
         }
@@ -68,6 +68,7 @@ namespace HandymanManager {
             if(Read(had,"HmSeasonDays")!=null)next.SeasonDays=mine.SeasonDays;
             if(Read(had,"HmShutOff")!=null)next.ShutOff=mine.ShutOff;
             if(Read(had,"HmHazards")!=null)next.Hazards=mine.Hazards;
+            if(Read(had,"HmSpoil")!=null)next.Spoil=mine.Spoil;
             if(Read(had,"HmAdminLevel")!=null)next.AdminLevel=mine.AdminLevel;
             next.Save(fresh);
         }
@@ -82,7 +83,7 @@ namespace HandymanManager {
             foreach(var p in new[]{
                 new[]{"HmShelter",Math.Round(Shelter,1).ToString("0.#",Plain)},new[]{"HmComfort",Comfort?"true":"false"},
                 new[]{"HmSeasons",Seasons?"true":"false"},new[]{"HmSeasonDays",SeasonDays.ToString(Plain)},
-                new[]{"HmShutOff",ShutOff?"true":"false"},new[]{"HmHazards",Hazards?"true":"false"},new[]{"HmAdminLevel",AdminLevel.ToString(Plain)}}){
+                new[]{"HmShutOff",ShutOff?"true":"false"},new[]{"HmHazards",Hazards?"true":"false"},new[]{"HmSpoil",Spoil?"true":"false"},new[]{"HmAdminLevel",AdminLevel.ToString(Plain)}}){
                 var at=Value(b,p[0]);
                 if(at!=null)b=b.Substring(0,at.Index)+p[1]+b.Substring(at.Index+at.Length);
                 else b=b.Insert(b.LastIndexOf("</block",StringComparison.Ordinal),"  <property name=\""+p[0]+"\" value=\""+p[1]+"\"/>\n    ");

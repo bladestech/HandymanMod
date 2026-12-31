@@ -21,6 +21,8 @@ MARKS = {
     'HM07': [('stencil', 'HM-07', (-22, -129, -140), (130, 34), 'front', CREAM)],
     'HC5': [('print', 'HANDYMAN', (-15, -434, 768), (236, 40), 'front', (.16, .17, .17)), ('print', 'HC-5', (434, -40, 770), (190, 80), 'right', (.16, .17, .17))],
     'HH7': [('print', 'HANDYMAN', (-300, -182, 1574), (200, 32), 'front', (.16, .17, .17)), ('print', 'HH-7', (385, -189, 640), (92, 40), 'front', (.16, .17, .17)), ('print', 'HEAT PUMP', (461, 30, 1200), (172, 27), 'right', CREAM)],
+    'HR6': [('print', 'HR-6', (-20, -391, 1700), (120, 26), 'front', (.79, .76, .65)), ('print', 'HANDYMAN', (0, -387, 1240), (300, 44), 'front', (.16, .17, .17))],
+    'HR4': [('print', 'HR-4', (-300, -315, 650), (130, 30), 'front', (.79, .76, .65)), ('print', 'HANDYMAN', (-190, -310, 480), (300, 46), 'front', (.16, .17, .17)), ('print', 'DEEP FREEZE', (-190, -310, 424), (220, 28), 'front', (.16, .17, .17))],
     'HF4': [('print', 'HANDYMAN', (0, -357, 886), (320, 46), 'front', CREAM), ('print', 'HF-4', (391, 80, 1350), (300, 120), 'right', CREAM), ('print', 'FORCED WARM AIR', (391, 110, 1240), (320, 34), 'right', CREAM), ('print', 'GASOLINE', (-388, 60, 1400), (170, 34), 'left', AMBER)],
     'HS6': [('cells', '', (x, y*np.cos(np.radians(12.5))-33*np.sin(np.radians(12.5)), 610+y*np.sin(np.radians(12.5))+33*np.cos(np.radians(12.5))), (850, 1196), 'array', None) for x in (-940, 0, 940) for y in (-650, 650)]
            +[('stencil', 'HS-6', (1050, 758, 505), (210, 70), 'front', CREAM)],

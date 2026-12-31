@@ -163,6 +163,7 @@ namespace Handyman {
             b.IndexTransfers();
             b.IndexBreakers();
             b.IndexClimate();
+            b.IndexCold();
             var positions=new HashSet<string>();
             foreach(var u in b.Units){
                 Require(b.people.ContainsKey(u.Owner) && b.people[u.Owner].Company!=null && u.Name!=null && Regex.IsMatch(u.Name,@"\A[A-Za-z0-9_-]{2,24}\z"),"Invalid plant registration.");

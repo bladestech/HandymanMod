@@ -42,6 +42,24 @@
       <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
       <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
     </SoundDataNode>
+    <SoundDataNode name="hm_fridge_start">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:fridge_start"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_fridge_loop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:fridge_loop" Loop="true"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="18"/><MaxRepeatRate value="0.001"/>
+    </SoundDataNode>
+    <SoundDataNode name="hm_fridge_stop">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:fridge_stop"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
+    </SoundDataNode>
     <SoundDataNode name="hm_heatpump_start">
       <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
       <AudioClip ClipName="hm:heatpump_start"/>

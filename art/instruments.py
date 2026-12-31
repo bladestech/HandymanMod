@@ -98,6 +98,10 @@ class Kit:
     def add(s, node, mat, m, x, y, z, pivot=False):
         at = np.array([x, z, -y])/1000; V = m[0]/1000+(0 if pivot else at); uv = m[3] if len(m) > 3 else None
         s.plain.setdefault((node, mat), []).append((V, m[1], m[2], uv, at if pivot else np.zeros(3)))
+    def thermometer(s, x, y, z, R):
+        r = R-8; s.bake('Bezel', 'Steel', lathe([(R, -2), (R, 14), (R-3, 20), (r+2, 20), (r, 15), (r, 3)], 64), x, y, z)
+        s.add('Dial', 'DialC', card2(2*r, 2*r, (.03, .03, .94, .94), True), x, y-4, z); s.add('Move_Temp', 'Needle', needle(r*.8, r*.22, r*.052), x, y-6, z, True)
+        s.add('Glass', 'Glass', lathe([(r, 14), (r*.75, 16), (r*.4, 17.5), (0, 18)], 48), x, y, z)
     def gauge(s, key, cell, x, y, z, R, h, square=False, lip=None, metal='Steel', col='Needle'):
         """One panel instrument standing h mm proud of the plate at y."""
         lip = lip or R*.085; r = R-lip
@@ -195,6 +199,17 @@ def build(name):
         k.add('Glass', 'Glass', lathe([(r, 14), (r*.75, 17), (r*.4, 19), (0, 20)], 56), 0, y, z)
         for i, c in enumerate(['Amber', 'Blue']): k.lamp(i, c, -62+i*124, -91, -132, 11)
         legend(1, 88, 11, 0, -90.5, -132)
+    if name == 'HR6':
+        k.thermometer(238, -394, 1592, 60)
+        for i, c in enumerate(['Green', 'White', 'Red']): k.lamp(i, c, 186+i*52, -394, 1502, 9)
+        k.add('Dial', 'DialC', card2(156, 19.5, (1, 0, 1, .125)), 238, -394.6, 1480)
+        m = card2(120, 90, (1.5, .5, .5, .375)); k.add('Dial', 'DialC', (m[0]*[-1, 1, -1], m[1]*[-1, 1, -1], *m[2:]), 230, 365, 600); k.add('Dial', 'DialC', side(card2(170, 85, (1, .5, .5, .25))), 388.6, -140, 420)
+    if name == 'HR4':
+        k.thermometer(166, -316, 470, 54)
+        for i, c in enumerate(['Green', 'White', 'Red']): k.lamp(i, c, 268+i*54, -316, 482, 10)
+        k.add('Dial', 'DialC', card2(162, 20.25, (1, 0, 1, .125)), 322, -316.6, 450); k.add('Dial', 'DialC', side(card2(180, 90, (1, .75, .5, .25))), 470.6, -160, 560)
+    if name == 'HW1':
+        k.lamp(0, 'Green', 0, -72.5, 92, 6)
     if name == 'TH3':
         y = -34; r = 104
         k.bake('Ring', 'Steel', lathe([(121, -26), (123, -8), (123, 14), (121, 19), (116, 22), (111, 21), (108, 17), (106, 12)], 160), 0, y, 0)

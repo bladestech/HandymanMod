@@ -28,7 +28,7 @@ namespace Handyman {
                 var store=MeterStore.Load(save);var book=UtilityBook.Load(ledger);
                 store.Save(save);book.Save(ledger);
                 Store=store;Book=book;
-                Breakers.Reset();Transfer.Reset();Climate.Reset();PlantPool.Invalidate();
+                Breakers.Reset();Transfer.Reset();Climate.Reset();Cold.Reset();PlantPool.Invalidate();
                 Changed=false;Reconcile();MeterGate.Release();
                 retry=0;
                 Debug.Log("[Handyman] Accounting is back, from the last good save.");
@@ -76,7 +76,7 @@ namespace Handyman {
             ModEvents.GameUpdate.RegisterHandler(Update);
         }
         // Patched on every client before a world loads. The server's own patches come later and must not repeat these.
-        internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
+        internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Food.Card),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
         static void Start(ref ModEvents.SGameStartDoneData data) {
             if(!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) return;
             try {
@@ -99,6 +99,7 @@ namespace Handyman {
                 Breakers.Reset();
                 Transfer.Reset();
                 Climate.Reset();
+                Cold.Reset();
                 Outdoors.Reset();
                 MeterGate.Reset();
                 Hazards.Reset();
@@ -162,15 +163,17 @@ namespace Handyman {
         }
         static void Forget(ref ModEvents.SGameShutdownData data){Fresh();}
         // Nothing about one world may follow a player into the next.
-        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
+        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();Food.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
         static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;retry=0;MeterGate.Release();Fresh(); }
         static void Update(ref ModEvents.SGameUpdateData data){
+            Food.Carry();
             if(Store==null){
                 if(retry>0 && Time.realtimeSinceStartup>=retry)Recover();
                 return;
             }
             Gauges.Tick();
             Climate.Tick();
+            Cold.Tick();
             Outdoors.Tick();
             if(Book!=null)try{MeterGate.Tick(Book);Hazards.Tick();Transfer.Tick();}
             catch(Exception e){if(!warned){warned=true;Debug.LogWarning("[Handyman] A shut-off, storm or transfer step failed. "+e);}}

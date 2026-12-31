@@ -143,6 +143,10 @@ namespace Handyman {
                 var p=Climate.At(c);
                 if(list.Count<200 && (p.ToVector3()-at).sqrMagnitude<=Sight*Sight)list.Add(new KeyValuePair<Vector3i,GridReading>(p,Climate.Read(HandymanMod.Book,c)));
             }
+            foreach(var c in HandymanMod.Book.Cold){
+                var p=Cold.At(c);
+                if(list.Count<200 && (p.ToVector3()-at).sqrMagnitude<=Sight*Sight)list.Add(new KeyValuePair<Vector3i,GridReading>(p,Cold.Read(HandymanMod.Book,c)));
+            }
             return list;
         }
         static void Add(PowerItem s,Vector3 at,Dictionary<PowerItem,GridReading> made,List<KeyValuePair<Vector3i,GridReading>> list){
