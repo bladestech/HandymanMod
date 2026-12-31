@@ -87,6 +87,7 @@ public class Lab:IModApi {
         string me=owner.id.CombinedString,them=buyer.id.CombinedString;
         Book.Found(me,"NorthGrid");
         PlantOperations.Register(Book,w,at[Board],owner.id,"East");PlantOperations.Register(Book,w,at[Engine],owner.id,"East");
+        Book.For(them).Balance=1000*UtilityBook.Unit;
         Book.Accept(them,Book.Offer(me,them,Key(Meter),1).Number);
         Load(Kitchen,400);Load(Shop,300);Load(Yard,200);Load(Lamp,100);Load(Spare,50);
         Tick(3);Book.TakeNotices(me);Book.TakeNotices(them);

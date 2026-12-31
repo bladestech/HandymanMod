@@ -14,15 +14,23 @@ namespace Handyman {
         static string wanted="";
         static float tool; // Time until which a duct tool counts as held.
         static Vector3i? picked;
+        static readonly HashSet<string> wired=new HashSet<string>(); // Machines with a plant cable, by position.
+        internal static bool Wired(Vector3i p){return wired.Contains(HandymanMod.Key(p));}
+        internal static int Cables {get{return live==null?0:live.cables.Count;}}
         internal static int Shown {get{return live==null?0:live.made.Count;}}
         readonly Dictionary<string,GameObject> made=new Dictionary<string,GameObject>();
         readonly List<GameObject> wires=new List<GameObject>();
+        readonly Dictionary<string,IWireNode> cables=new Dictionary<string,IWireNode>();
+        readonly HashSet<string> rough=new HashSet<string>(); // Cables drawn before both machines had loaded.
         LineRenderer aim;
         bool shown;
+        float retry;
 
-        internal static void Clear(){wanted="";picked=null;tool=0;if(live!=null){Destroy(live.gameObject);live=null;}}
+        internal static void Clear(){wired.Clear();wanted="";picked=null;tool=0;if(live!=null){Destroy(live.gameObject);live=null;}}
         internal static void Set(string text){
             wanted=text??"";
+            wired.Clear();
+            foreach(var l in wanted.Split('\n'))if(l.StartsWith("P",StringComparison.Ordinal))wired.Add(l.Substring(l.IndexOf('|')+1));
             if(GameManager.IsDedicatedServer && !GridModels.ForceVisuals)return;
             if(live==null){
                 var go=new GameObject("HandymanDucts");
@@ -30,6 +38,7 @@ namespace Handyman {
             }
             try{live.Build();}catch(Exception e){Debug.LogWarning("[Handyman] Ducts could not be drawn. "+e);}
         }
+        internal static bool Any(Func<string,bool> test){return wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries).Any(test);}
         // The tool reports in while it is held.
         internal static void Holding(Vector3i? from){tool=Time.time+.3f;picked=from;if(live==null)Set(wanted);}
         static Vector3 Mid(Cell c){return new Vector3(c.X+.5f,c.Y+.5f+Lift,c.Z+.5f);}
@@ -38,23 +47,31 @@ namespace Handyman {
 
         void Build(){
             var lines=wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries);
-            var keep=new HashSet<string>(lines.Where(l=>l[0]=='D'));
+            var keep=new HashSet<string>(lines.Where(l=>l[0]=='D' || l[0]=='B'));
             foreach(var k in made.Keys.Where(k=>!keep.Contains(k)).ToArray()){Drop(made[k]);made.Remove(k);}
             foreach(var k in keep){
                 if(made.ContainsKey(k))continue;
                 int cut=k.IndexOf('|');
-                var corners=DuctRoute.Read(k.Substring(1,cut-1));
+                int slash=k.IndexOf('/'),torn=0;
+                if(k[0]=='B')Int32.TryParse(k.Substring(1,slash-1),out torn);
+                var corners=DuctRoute.Read(k.Substring(k[0]=='B'?slash+1:1,cut-(k[0]=='B'?slash+1:1)));
                 if(corners.Count==0)continue;
-                var mesh=DuctMesh.Make(corners.Select(Mid).ToList(),Mid(At(k.Substring(cut+1))));
                 var go=new GameObject("Duct");
                 go.transform.SetParent(transform,false);
-                go.transform.localPosition=mesh.At;
-                go.AddComponent<MeshFilter>().sharedMesh=mesh.Mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial=GridModels.Duct();
+                var grille=Mid(At(k.Substring(cut+1)));
+                if(torn==0)Piece(go,corners.Select(Mid).ToList(),grille,0);
+                else{
+                    // The broken metre is gone and both ends sag.
+                    var cells=DuctRoute.Cells(corners);
+                    var head=cells.Take(torn-1).ToList();var tail=cells.Skip(torn).ToList();
+                    if(head.Count>1)Piece(go,DuctRoute.Corners(head).Select(Mid).ToList(),Mid(head[head.Count-1]),-1);
+                    if(tail.Count>1)Piece(go,DuctRoute.Corners(tail).Select(Mid).ToList(),grille,1);
+                }
                 made.Add(k,go);
             }
             foreach(var w in wires)Drop(w);
             wires.Clear();
+            Cable(lines.Where(l=>l[0]=='P').ToArray());
             foreach(var l in lines.Where(l=>l[0]=='W')){
                 int cut=l.IndexOf('|');
                 var line=Thread(new Color(.95f,.62f,.12f));
@@ -65,10 +82,56 @@ namespace Handyman {
                 wires.Add(line.gameObject);
             }
         }
+        // One stretch of duct. A torn end hangs down a little, pivoting on its far end.
+        static void Piece(GameObject parent,List<Vector3> way,Vector3 end,int torn){
+            var mesh=DuctMesh.Make(way,end);
+            var go=new GameObject("Piece");
+            go.transform.SetParent(parent.transform,false);
+            go.transform.localPosition=mesh.At;
+            go.AddComponent<MeshFilter>().sharedMesh=mesh.Mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial=GridModels.Duct();
+            if(torn==0)return;
+            Vector3 fixedEnd=torn<0?way[0]:end,loose=torn<0?end:way[0],along=loose-fixedEnd;
+            var level=new Vector3(along.x,0,along.z);
+            if(level.magnitude<1.5f)return;
+            var tilt=Quaternion.AngleAxis(Mathf.Min(6,Mathf.Rad2Deg*.25f/level.magnitude),Vector3.Cross(Vector3.up,level.normalized));
+            go.transform.localRotation=tilt;
+            go.transform.localPosition=fixedEnd+tilt*(mesh.At-fixedEnd);
+        }
+        // Cables between plant machines hang in view all the time, like the lines on poles.
+        void Cable(string[] list){
+            var keep=new HashSet<string>(list);
+            foreach(var k in cables.Keys.Where(k=>!keep.Contains(k) || rough.Contains(k)).ToArray()){Return(cables[k]);cables.Remove(k);}
+            rough.Clear();
+            if(WireManager.Instance==null)return;
+            foreach(var k in keep){
+                if(cables.ContainsKey(k))continue;
+                int cut=k.IndexOf('|');
+                bool a,b;
+                Vector3 from=Clamp(At(k.Substring(1,cut-1)),out a),to=Clamp(At(k.Substring(cut+1)),out b);
+                if(!a || !b)rough.Add(k);
+                var node=WireManager.Instance.GetWireNodeFromPool();
+                node.SetStartPosition(from);node.SetStartPositionOffset(Vector3.zero);
+                node.SetEndPosition(to);node.SetEndPositionOffset(Vector3.zero);
+                node.SetWireDip(Lines.Sag((to-from).magnitude));node.SetWireRadius(.02f);
+                node.BuildMesh();node.SetWireCanHide(false);node.SetVisible(true);node.TogglePulse(false);
+                var wire=node as FastWireNode;
+                if(wire!=null && wire.meshCollider!=null)wire.meshCollider.enabled=false;
+                cables.Add(k,node);
+            }
+        }
+        // Where the wire tool would attach to this machine.
+        static Vector3 Clamp(Vector3i p,out bool known){
+            var w=GameManager.Instance.World;
+            var t=w==null?null:w.GetTileEntity(p) as TileEntityPowered;
+            known=t!=null;
+            return Mid(p)+(known?t.GetWireOffset():Vector3.zero);
+        }
+        static void Return(IWireNode n){if(n!=null && n.GetGameObject()!=null && WireManager.HasInstance)WireManager.Instance.ReturnToPool(n);}
+        void OnDestroy(){foreach(var n in cables.Values)Return(n);cables.Clear();}
         static void Drop(GameObject g){
             if(g==null)return;
-            var f=g.GetComponent<MeshFilter>();
-            if(f!=null && f.sharedMesh!=null)Destroy(f.sharedMesh);
+            foreach(var f in g.GetComponentsInChildren<MeshFilter>())if(f.sharedMesh!=null)Destroy(f.sharedMesh);
             Destroy(g);
         }
         LineRenderer Thread(Color c){
@@ -82,6 +145,7 @@ namespace Handyman {
         void LateUpdate(){
             // The game moves its origin on long trips. Everything here is placed in world coordinates.
             if(transform.position!=-Origin.position)transform.position=-Origin.position;
+            if(rough.Count>0 && Time.time>=retry){retry=Time.time+2;Cable(wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries).Where(l=>l[0]=='P').ToArray());}
             bool held=Time.time<tool;
             if(held!=shown){shown=held;foreach(var w in wires)if(w!=null)w.SetActive(held);}
             bool pulling=held && picked!=null;
@@ -192,7 +256,6 @@ namespace Handyman {
     public class ItemActionHmDuct:ItemAction {
         bool cut;
         static Vector3i? picked;
-        static bool finished; // The last pick already made a link, so a new unit starts afresh.
         static Vector3i asked;
         static float waiting; // One question at a time, so a late answer never moves the wrong pick.
         public override void ReadFrom(DynamicProperties p){base.ReadFrom(p);string t;cut=p.Values.TryGetValue("Cut",out t) && t=="true";}
@@ -203,6 +266,7 @@ namespace Handyman {
             string kind;
             return w.GetBlock(at).Block.Properties.Values.TryGetValue("HmClimate",out kind)?kind:null;
         }
+        static bool Torn(Vector3i vent){string end="|"+HandymanMod.Key(vent);return DuctView.Any(l=>l[0]=='B' && l.EndsWith(end,StringComparison.Ordinal));}
         static void Say(EntityPlayerLocal me,string text){GameManager.ShowTooltip(me,text,false,false,0);}
         public override void ExecuteAction(ItemActionData data,bool released){
             var me=data.invData.holdingEntity as EntityPlayerLocal;
@@ -213,14 +277,15 @@ namespace Handyman {
             string kind=hit!=null && hit.bHitValid && hit.hit.distanceSq<36?Kind(GameManager.Instance.World,ref at):null;
             if(kind==null){
                 if(picked!=null){picked=null;Say(me,"Let go.");}
-                else Say(me,cut?"Aim at climate equipment to remove its links.":"Pick a unit, then the thermostat, then each vent.");
+                else Say(me,cut?"Aim at climate equipment to remove its links.":"Click the unit, the thermostat and each vent, in any order.");
                 return;
             }
             if(cut){picked=null;XUiC_Console.Send("duct",at,"cut");return;}
             bool vent=kind==ClimateMath.Vent;
-            if(picked==null || picked.Value==at || finished && !vent){
-                picked=at;finished=false;
-                Say(me,kind==ClimateMath.Thermostat?"Thermostat picked. Now pick a unit or a vent.":vent?"Vent picked. Now pick the next vent, or a unit.":"Unit picked. Now pick the thermostat or a vent.");
+            if(picked==null || picked.Value==at){
+                picked=at;
+                if(vent && Torn(at)){XUiC_Console.Send("duct",at,"fix");return;}
+                Say(me,(kind==ClimateMath.Thermostat?"Thermostat":vent?"Vent":"Unit")+" picked. Now click what it connects to.");
                 return;
             }
             if(Time.time<waiting)return;
@@ -232,13 +297,14 @@ namespace Handyman {
         internal static void Answer(Dictionary<string,string> d){
             var me=GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
             string said,ok;
+            bool linking=waiting>0;
             waiting=0;
             if(me==null || !d.TryGetValue("said",out said))return;
-            if(d.TryGetValue("ok",out ok) && ok=="true" && picked!=null){picked=asked;finished=true;}
-            Say(me,said);
+            if(d.TryGetValue("ok",out ok) && ok=="true" && picked!=null && linking)picked=asked;
+            if(said!="")Say(me,said);
         }
         public override void OnHoldingUpdate(ItemActionData data){if(!cut && data.invData.holdingEntity is EntityPlayerLocal)DuctView.Holding(picked);}
-        public override void StopHolding(ItemActionData data){base.StopHolding(data);if(data.invData.holdingEntity is EntityPlayerLocal){picked=null;finished=false;}}
+        public override void StopHolding(ItemActionData data){base.StopHolding(data);if(data.invData.holdingEntity is EntityPlayerLocal)picked=null;}
         public override bool IsActionRunning(ItemActionData data){return false;}
         public override ItemActionData CreateModifierData(ItemInventoryData inv,int index){return new ItemActionData(inv,index);}
     }

@@ -189,6 +189,7 @@ public class Lab:IModApi {
         for(int z=0;z<7;z++)for(int x=0;x<10;x++)Machine("hmGridSolar",3+x*3,29+z*4,0,"solarCell",1);
         foreach(int z in new[]{9,11,13,15}){var b=Machine("hmGridBattery",36,z,3,"hmGridCell",6);foreach(var s in b.Stacks)s.itemValue.UseTimes=s.itemValue.MaxUseTimes*.35f;}
         foreach(int z in new[]{9,13,17})Machine("hmIndustrialGenerator",24,z,3,"smallEngine",6);
+        PlantOperations.Neaten(book);
         // Two ordinary generators keep emergency lights on a circuit of their own.
         var a=Machine("generatorbank",7,9,1,"smallEngine",2);var c=Machine("generatorbank",7,14,1,"smallEngine",2);
         Line((TileEntityPowered)a.TileEntity,Light("industrialLight01_player",5,4,9,1));
@@ -215,7 +216,7 @@ public class Lab:IModApi {
         Breaker(board,At(5,2,18),"Hall",500);Breaker(board,At(9,4,22),"West field",500);Breaker(board,At(28,3,14),"East field",500);Breaker(board,At(9,4,5),"Gate",500);Breaker(board,At(18,8,18),"Town line",5000);
         foreach(var deal in new[]{new{id="CountyRoads",at=At(19,2,-4)},new{id="AshCreek",at=At(21,2,-41)}}){
             string them=new Platform.Local.UserIdentifierLocal("Resident"+deal.id).CombinedString;
-            book.Found(them,deal.id);
+            book.Found(them,deal.id);book.Deposit(them,1000000); // Neighbours who never run dry.
             var offer=book.Offer(me,them,HandymanMod.Key(deal.at),5);
             book.Accept(them,offer.Number,null);
         }

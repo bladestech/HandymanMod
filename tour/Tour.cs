@@ -142,6 +142,8 @@ public class Tour:IModApi {
             LocalPlayerUI.GetUIForPlayer(me).windowManager.Close("hmConsole");
             yield return new WaitForSecondsRealtime(1);
         }
+        if(only=="skills"){yield return Skills(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
         if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="" || System.Text.RegularExpressions.Regex.IsMatch("w_weather",only))yield return Weather(me);
@@ -263,6 +265,90 @@ public class Tour:IModApi {
         yield return Shoot("d9_tool_done");
         me.inventory.SetHoldingItemIdx(0);
         yield return new WaitForSecondsRealtime(1);
+    }
+    // What a player sees after pressing "show unlock" on one of our recipes: every tier, over all pages.
+    IEnumerator Skills(EntityPlayerLocal me){
+        me.inventory.SetHoldingItemIdx(0);yield return new WaitForSecondsRealtime(6);
+        var ui=LocalPlayerUI.GetUIForPlayer(me);
+        var by=Block.GetBlockByName("hmGridSolar",false).UnlockedBy;
+        Debug.Log("[tour] solar array unlocked by "+(by==null?"nothing":string.Join(", ",by.Select(u=>u.UnlockType+" "+(u.Perk==null?"?":u.Perk.Name)+" "+u.GetLevel(me,"hmGridSolar")).ToArray())));
+        XUiM_Recipes.CraftingProgression=true; // The show world has it off, which hides the crafting tab.
+        XUiC_WindowSelector.OpenSelectorAndWindow(me,"skills");yield return new WaitForSecondsRealtime(2);
+        ui.xui.GetChildByType<XUiC_SkillList>().SetSelectedByUnlockData(by[0]);
+        yield return new WaitForSecondsRealtime(4);
+        var list=ui.xui.GetChildByType<XUiC_SkillList>();
+        var row=list.GetEntryForSkill(me.Progression.GetProgressionValue("craftingElectrician"));
+        Debug.Log("[tour] electrician row "+(row!=null));
+        list.XUiC_SkillEntry_OnPress(row,0);ui.xui.GetChildByType<XUiC_SkillWindowGroup>().XUiC_SkillEntry_OnPress(row,0);
+        yield return new WaitForSecondsRealtime(2);
+        var info=ui.xui.GetChildByType<XUiC_SkillCraftingInfoWindow>();var pager=info.GetChildByType<XUiC_Paging>();
+        Debug.Log("[tour] skill page "+(info.CurrentSkill==null?"none":info.CurrentSkill.Name)+", pages "+pager.LastPageNumberNatural);
+        for(int n=0;n<=Math.Min(3,pager.LastPageNumber);n++){if(n>0)pager.PageUp();yield return new WaitForSecondsRealtime(1.5f);yield return Shoot("v6_unlocks"+n);}
+        // A stock skill keeps its own page.
+        row=list.GetEntryForSkill(me.Progression.GetProgressionValue("craftingTraps"));list.XUiC_SkillEntry_OnPress(row,0);ui.xui.GetChildByType<XUiC_SkillWindowGroup>().XUiC_SkillEntry_OnPress(row,0);
+        yield return new WaitForSecondsRealtime(2);yield return Shoot("v6_unlocks9");
+        Debug.Log("[tour] crafting level "+me.Progression.GetProgressionValue("craftingElectrician").Level);
+    }
+    // The player's own wire tool on plant machines, the company's money, a torn duct and the unlock list.
+    IEnumerator Use(EntityPlayerLocal me,int action,Vector3 eye,Vector3 aim){
+        yield return Stand(me,eye,aim);
+        me.inventory.Execute(action,false);yield return null;me.inventory.Execute(action,true);
+        yield return new WaitForSecondsRealtime(1.5f);
+        var hit=me.HitInfo;
+        Debug.Log("[tour] used "+me.inventory.holdingItem.GetItemName()+" "+action+" on "+GameManager.Instance.World.GetBlock(hit.hit.blockPos).Block.GetBlockName()+" part "+GameManager.Instance.World.GetBlock(hit.hit.blockPos).ischild);
+    }
+    IEnumerator Wires(EntityPlayerLocal me){
+        var b=Handyman.HandymanMod.Book;string id=Platform.PlatformManager.InternalLocalUserIdentifier.CombinedString;
+        Debug.Log("[tour] old world: version "+b.Version+", chained machines "+b.Units.Count(u=>u.Wire!=null)+" of "+b.Units.Count+", unpaid lines "+b.Contracts.Count(c=>c.Unpaid)+", cables "+Handyman.DuctView.Cables);
+        foreach(var c in b.Contracts.Where(c=>c.CustomerId!=null).ToArray())b.Deposit(c.CustomerId,100000);
+        yield return new WaitForSecondsRealtime(4);
+        Debug.Log("[tour] after paying, unpaid lines "+b.Contracts.Count(c=>c.Unpaid));
+        yield return Stand(me,At(14,3.2f,9),At(24,1,17));yield return Shoot("v1_hall");
+        yield return Stand(me,At(33,5,26),At(14,1,44));yield return Shoot("v2_field");
+        me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("meleeToolWireTool"),1));me.inventory.SetHoldingItemIdx(1);
+        yield return new WaitForSecondsRealtime(3);
+        var gen=new Vector3i(24,1,17);Func<Handyman.PlantUnit> unit=()=>b.Units.FirstOrDefault(u=>u.X==o.x+gen.x && u.Y==o.y+gen.y && u.Z==o.z+gen.z);
+        Debug.Log("[tour] generator joined "+(unit()!=null)+" with "+b.Units.Count);
+        yield return Use(me,0,At(21.5f,1.7f,17),At(24,1.1f,17));
+        Debug.Log("[tour] cut: joined "+(unit()!=null)+" with "+b.Units.Count);
+        yield return Use(me,1,At(21.5f,1.7f,17),At(24,1.1f,17));
+        yield return Stand(me,At(15.5f,1.6f,17.5f),At(14,1.2f,20));yield return Shoot("v3_pulling");
+        yield return Use(me,1,At(15.5f,1.6f,17.5f),At(14,1.2f,20));
+        yield return new WaitForSecondsRealtime(1);
+        Debug.Log("[tour] wired: joined "+(unit()!=null)+" with "+b.Units.Count+", cables "+Handyman.DuctView.Cables);
+        yield return Shoot("v4_wired");
+        // Real Dukes, in and out.
+        var coin=ItemClass.GetItem("casinoCoin");Func<int> have=()=>me.bag.GetItemCount(coin,-1,-1,true)+me.inventory.GetItemCount(coin,false,-1,-1,true);
+        me.bag.AddItem(new ItemStack(coin,1200));yield return null;
+        long was=b.For(id).Balance/1000000;int pocket=have();
+        Handyman.XUiC_Console.Send("company",Vector3i.zero,"pay:500,"+pocket);yield return new WaitForSecondsRealtime(1);
+        Debug.Log("[tour] paid in: pocket "+pocket+" to "+have()+", balance "+was+" to "+b.For(id).Balance/1000000);
+        Handyman.XUiC_Console.Send("company",Vector3i.zero,"take:200");yield return new WaitForSecondsRealtime(1);
+        Debug.Log("[tour] took out: pocket "+have()+", balance "+b.For(id).Balance/1000000);
+        // A torn duct in the cabin.
+        var vent=b.Climate.First(c=>c.Kind=="vent" && c.Path!=null);
+        var cells=Handyman.DuctRoute.Cells(Handyman.DuctRoute.Read(vent.Path));var mid=cells[Math.Max(1,cells.Count-4)];
+        Handyman.Climate.Blast(new Vector3(mid.X+.5f,mid.Y+.5f,mid.Z+.5f),.6f);
+        yield return new WaitForSecondsRealtime(2);
+        Debug.Log("[tour] torn at "+vent.Break+" of "+cells.Count);
+        yield return Stand(me,At(28.6f,2.2f,-38),At(26,3.6f,-43));yield return Shoot("v5_torn");
+        me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("hmDuctTool"),1));yield return new WaitForSecondsRealtime(3);
+        // Stand in front of the grille and look straight at its face.
+        var wall=Handyman.Climate.Behind(GameManager.Instance.World,vent);var grille=new Vector3(vent.X+.5f,vent.Y+.5f,vent.Z+.5f);
+        var face=new Vector3(vent.X-wall.x,0,vent.Z-wall.z);
+        yield return Use(me,1,grille+face*1.8f-Vector3.up*.6f,grille-face*.4f);
+        Debug.Log("[tour] repaired, break "+vent.Break);
+        me.inventory.SetHoldingItemIdx(0);
+        string key;Debug.Log("[tour] season says "+Handyman.Seasons.Notice(13.2,7,"x",out key));
+        yield return Skills(me);
+        bool stock=XUiM_Recipes.CraftingProgression;XUiM_Recipes.CraftingProgression=true;
+        foreach(var n in new[]{"generatorbank","hmVent","hmFurnace","hmSwitchboard","hmGridSolar","hmGridBattery","hmGridCell"}){
+            var r=CraftingManager.GetRecipe(n);var p=me.Progression.GetProgressionValue("craftingElectrician");
+            int real=p.Level;string text="";
+            foreach(int l in new[]{0,9,10,19,20,29,30,39,40,54,55}){p.Level=l;if(r.IsUnlocked(me)){text=l.ToString();break;}}
+            p.Level=real;Debug.Log("[tour] "+n+" unlocks at "+text);
+        }
+        XUiM_Recipes.CraftingProgression=stock;
     }
     static string Look(Material m){
         if(m==null)return "none";

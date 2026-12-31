@@ -103,6 +103,17 @@ namespace Handyman {
             }
             return c;
         }
+        // Every cell again, from the corners alone.
+        public static List<Cell> Cells(List<Cell> corners){
+            var all=new List<Cell>();
+            for(int i=0;i<corners.Count;i++){
+                if(i==0){all.Add(corners[0]);continue;}
+                var a=corners[i-1];var b=corners[i];
+                int dx=Math.Sign(b.X-a.X),dy=Math.Sign(b.Y-a.Y),dz=Math.Sign(b.Z-a.Z),guard=0;
+                while(!a.Equals(b) && guard++<200){a=new Cell(a.X+dx,a.Y+dy,a.Z+dz);all.Add(a);}
+            }
+            return all;
+        }
         public static string Write(List<Cell> corners){return String.Join(";",corners.Select(c=>c.ToString()).ToArray());}
         public static List<Cell> Read(string text){
             var list=new List<Cell>();

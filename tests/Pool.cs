@@ -141,7 +141,7 @@ public class Lab : IModApi {
         w.SetBlock(points[6],BlockValue.Air,true,true);
         Check(book.Units.Count==4,"destroyed solar bank leaves the plant");
         string key=HandymanMod.Key(points[4]);
-        book.Placed(key,id);book.Accept("poolBuyer",book.Offer(id,"poolBuyer",key,1).Number);
+        book.Placed(key,id);book.For("poolBuyer").Balance=1000*UtilityBook.Unit;book.Accept("poolBuyer",book.Offer(id,"poolBuyer",key,1).Number);
         sun.IsOn=true;cells.IsOn=true;engine.IsOn=true;
         PlantPool.Invalidate();
         int s0=sun.MaxOutput,c0=cells.MaxOutput,g0=engine.MaxOutput;

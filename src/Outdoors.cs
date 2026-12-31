@@ -42,6 +42,19 @@ namespace Handyman {
         }
         static string Name(WeatherManager.BiomeWeather w){return w.biomeDefinition==null?null:w.biomeDefinition.m_sBiomeName;}
         static string Group(WeatherManager.BiomeWeather w){return w.biomeDefinition.currentWeatherGroup==null?null:w.biomeDefinition.currentWeatherGroup.name;}
+        // Tells each player once when a season is about to change, and again when it does.
+        internal static bool Announce(UtilityBook b){
+            if(!On)return false;
+            bool any=false;
+            foreach(var p in Commands.Online()){
+                if(!p.Ready)continue;
+                var a=b.For(p.Id.CombinedString);
+                string key,text=Seasons.Notice(Days,length,a.Season,out key);
+                if(text==null)continue;
+                a.Season=key;any=true;p.Toast(text);
+            }
+            return any;
+        }
         // Snow on the forest floor builds up and melts with the weather.
         internal static double Cover {get{
             var n=HandymanMod.Book==null?null:HandymanMod.Book.Norms.FirstOrDefault(x=>x.Biome=="pine_forest");

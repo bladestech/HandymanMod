@@ -116,6 +116,10 @@
           <DockPanel><TextBlock x:Name="DaysText" DockPanel.Dock="Right" Foreground="{StaticResource Teal}" FontWeight="SemiBold"/><TextBlock Text="Season length"/></DockPanel>
           <Slider x:Name="Days" Minimum="1" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="7" Margin="0,6" AutomationProperties.Name="Season length in game days"/>
           <TextBlock x:Name="DaysNote" Style="{StaticResource Note}" Margin="0,0,0,18"/>
+          <CheckBox x:Name="ShutOff" Content="No Dukes, no power"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="A customer's line switches off when their balance runs out or their agreement ends."/>
+          <CheckBox x:Name="Hazards" Content="Storm and blast damage"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="Storms can bring down long pole lines. Explosions and smashed ceilings break ducts."/>
           <TextBlock Style="{StaticResource Note}" Text="Changes apply the next time the game starts. In multiplayer, the server's settings count for everyone."/>
         </StackPanel></ScrollViewer></DockPanel></Border>
     </Grid>

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using UnityEngine;
 
 namespace Handyman {
     public static class PlantOperations {
@@ -22,6 +24,67 @@ namespace Handyman {
         }
         static PowerGenerator Board(UtilityBook book,string owner,string name){
             return book.Plant(owner,name).Select(Resolve).FirstOrDefault(PlantPool.IsBoard) as PowerGenerator;
+        }
+        internal static Vector3i At(PlantUnit u){return new Vector3i(u.X,u.Y,u.Z);}
+        // Where a machine's wire ends: the machine it runs through, or the switchboard. Null when there is nothing to show.
+        internal static string WireEnd(UtilityBook b,PlantUnit u){
+            if(HandymanMod.SwitchBlock<=0)return null;
+            var node=Resolve(u);
+            if(node==null || PlantPool.IsBoard(node))return null;
+            if(u.Wire!=null)return u.Wire;
+            var board=Board(b,u.Owner,u.Name);
+            return board==null?null:HandymanMod.Key(board.Position);
+        }
+        // Plants from before wires were visible: run each machine's wire through its nearest neighbour on the way to the switchboard.
+        public static void Neaten(UtilityBook b){
+            foreach(var hub in b.Units.Where(u=>PlantPool.IsBoard(Resolve(u))).ToArray()){
+                var done=new List<PlantUnit>{hub};
+                foreach(var u in b.Plant(hub.Owner,hub.Name).Where(u=>u!=hub && !PlantPool.IsBoard(Resolve(u))).OrderBy(u=>Gap(u,hub)).ToArray()){
+                    var near=done.OrderBy(n=>Gap(n,u)).First();
+                    u.Wire=near==hub?null:HandymanMod.Key(At(near));
+                    done.Add(u);
+                }
+            }
+        }
+        static float Gap(PlantUnit a,PlantUnit b){return (At(a)-At(b)).ToVector3().sqrMagnitude;}
+        // A wire pulled between two plant machines, in either direction.
+        public static string Connect(UtilityBook b,World world,PlatformUserIdentifierAbs actor,string player,Vector3i one,Vector3i two){
+            string me=actor.CombinedString;
+            var a=Mine(one,me);var c=Mine(two,me);
+            bool boardA=PlantPool.IsBoard(a),boardC=PlantPool.IsBoard(c);
+            if(boardA && boardC)throw new InvalidOperationException("Two switchboards cannot feed each other. Wire each machine to one of them.");
+            if(Vector3.Distance(one.ToVector3(),two.ToVector3())>PlantPool.Range)throw new InvalidOperationException("That wire is too long. The limit is "+PlantPool.Range+" m.");
+            Func<PowerSource,PlantUnit> unit=s=>b.Units.FirstOrDefault(u=>At(u)==s.Position);
+            var ua=unit(a);var uc=unit(c);
+            PowerSource hub=boardA?a:boardC?c:ua!=null?a:uc!=null?c:null;
+            if(hub==null)throw new InvalidOperationException("Start at the switchboard, or at a machine already wired to it.");
+            var add=hub==a?c:a;
+            var known=add==a?ua:uc;
+            if(!PlantPool.IsBoard(hub) && ua!=null && uc!=null)throw new InvalidOperationException("Both machines are already connected.");
+            if(add.Parent!=null || add.Children.Count>0)throw new InvalidOperationException("That machine has its own wires to other things. Cut those first.");
+            var home=unit(hub);
+            if(home==null){
+                b.Company(me,player);
+                Register(b,world,hub.Position,actor,b.NewPlant(me));
+                home=unit(hub);
+            }
+            string wire=PlantPool.IsBoard(hub)?null:HandymanMod.Key(hub.Position);
+            if(known!=null){
+                if(!String.Equals(known.Name,home.Name,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("That machine belongs to "+known.Name+". Cut its wire first.");
+                if(known.Wire==wire)return "Already connected.";
+                known.Wire=wire;
+                return "Wire moved.";
+            }
+            Register(b,world,add.Position,actor,home.Name);
+            unit(add).Wire=wire;
+            return null;
+        }
+        static PowerSource Mine(Vector3i p,string actor){
+            var s=PowerManager.Instance.GetPowerItemByWorldPos(p) as PowerSource;
+            var tile=s==null?null:s.TileEntity as TileEntityPowerSource;
+            if(tile==null || !HandymanMod.PlantBlock(s.BlockID))throw new InvalidOperationException("That machine cannot join a plant.");
+            if(OwnerOf(tile)!=actor)throw new InvalidOperationException("Both machines must be yours.");
+            return s;
         }
         internal static string OwnerOf(TileEntityPowerSource tile){
             var known=tile.GetOwner();

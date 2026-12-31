@@ -36,9 +36,13 @@
 [lab] after reconnect #2 1712,45,1792 total 1470 paid 16170 Accepted
 [lab] ok ledger after reconnect
 [lab] ok limit not reached early
-[lab] ok limit ends billing, power stays on
+[lab] ok limit ends billing and switches the line off
 [lab] ok other customer unaffected
 [lab] ok both parties told, third party not
+[lab] ok no Dukes, no power, no overdraft
+[lab] ok both sides are told
+[lab] ok paying turns it back on
+[lab] ok the installer can open an unsold line
 [lab] ok full tank quiet
 [lab] ok notice waits for spawn
 [lab] notice Main bank at 1708,45,1800 is low on fuel, about 20 updates left at this load.

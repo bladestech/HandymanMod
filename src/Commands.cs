@@ -67,7 +67,7 @@ namespace Handyman {
             return result;
         }
         static string Details(UtilityBook b,ServiceAgreement c){
-            return "#"+c.Number+" "+b.For(c.OwnerId).Company+" at "+c.MeterId+" "+c.Status+" | "+c.MicroCreditsPerWattTick+" credits per million W-updates | "+c.TotalDeliveredWattTicks+" W-updates | paid "+UtilityBook.Credits(c.TotalMicroCredits)+(c.LimitMicroCredits>0?" of "+UtilityBook.Credits(c.LimitMicroCredits):"")+(c.EndReason==null?"":" | "+c.EndReason);
+            return "#"+c.Number+" "+b.For(c.OwnerId).Company+" at "+c.MeterId+" "+c.Status+" | "+c.MicroCreditsPerWattTick+" Dukes per million W-updates | "+c.TotalDeliveredWattTicks+" W-updates | paid "+UtilityBook.Credits(c.TotalMicroCredits)+(c.LimitMicroCredits>0?" of "+UtilityBook.Credits(c.LimitMicroCredits):"")+(c.EndReason==null?"":" | "+c.EndReason);
         }
         internal static ModEvents.EModEventResult Chat(ref ModEvents.SChatMessageData data) {
             string msg=(data.Message??"").Trim();
@@ -90,6 +90,7 @@ namespace Handyman {
             public abstract void Send(string message);
             public virtual void Show(string page){Send("Open a switchboard or meter to see its screen.");}
             public virtual string Name {get{return "Player "+Number;}}
+            public virtual void Toast(string message){Send(message);} // On screen rather than in chat.
         }
         // The player hosting the game from their own client has no network connection to it.
         internal sealed class Host:Participant {
@@ -125,6 +126,7 @@ namespace Handyman {
             }
             public override bool Ready {get{return GameManager.Instance.World.GetEntity(Number)!=null;}}
             public override void Send(string text){ Reply(who,text); }
+            public override void Toast(string text){who.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(false,"note",Vector3i.zero,new Dictionary<string,string>{{"said",text}}));}
             public override string Name {get{return who.playerName;}}
             public override void Show(string page){who.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(true,page,Vector3i.zero,Panel.Page(HandymanMod.Book,this,page,Vector3i.zero,0,null,false)));}
         }
@@ -138,7 +140,7 @@ namespace Handyman {
             bool any=false;
             foreach(var p in players){
                 if(!p.Ready)continue;
-                foreach(var text in book.TakeNotices(p.Id.CombinedString)){p.Send(text);any=true;}
+                foreach(var text in book.TakeNotices(p.Id.CombinedString)){p.Send(text);any=true;} // Chat keeps a record.
             }
             return any;
         }
@@ -152,18 +154,20 @@ namespace Handyman {
                 if(op=="panel"){who.Show("company");return;}
                 string result;
                 if(op=="company" && args.Length==3){
-                    b.Found(actor,args[2]);result="Registered "+args[2]+".";
+                    if(b.For(actor).Company==null)b.Found(actor,args[2]);else b.Rename(actor,args[2]);
+                    result="Your company is now "+args[2]+".";
                 }else if(op=="account"){
                     var a=b.For(actor);
-                    result="Your player number is "+who.Number+". "+(a.Company??"Personal")+" | "+UtilityBook.Credits(a.Balance)+" test credits.";
+                    result="Your player number is "+who.Number+". "+(a.Company??"Personal")+" | "+UtilityBook.Credits(a.Balance)+" Dukes paid in.";
                 }else if(op=="bind" && args.Length==3){
                     var p=Near(who,true);
+                    b.Company(actor,who.Name);
                     PlantOperations.Register(b,GameManager.Instance.World,p,who.Id,args[2]);
                     HandymanMod.Flush();
                     result="Registered "+HandymanMod.Key(p)+" at "+args[2]+".";
                 }else if(op=="unbind"){
                     var p=Near(who,true);
-                    b.UnregisterUnit(actor,p.x,p.y,p.z);
+                    b.Bridge(actor,p.x,p.y,p.z);
                     HandymanMod.Flush();
                     result="Unregistered "+HandymanMod.Key(p)+".";
                 }else if(op=="plants"){
@@ -200,10 +204,11 @@ namespace Handyman {
                 }else if(op=="offer" && args.Length==4){
                     var target=who.Find(Number(args[2]));
                     if(target==null || target.Id==null)throw new InvalidOperationException("Customer must be online. Ask for their /hm account number.");
+                    b.Company(actor,who.Name);
                     var c=b.Offer(actor,target.Id.CombinedString,HandymanMod.Key(Near(who)),Number(args[3]));
                     HandymanMod.Flush();
                     if(HandymanMod.Book==null)throw new InvalidOperationException("Server save failed. Accounting suspended.");
-                    target.Send(Details(b,c)+". Test credits only. /hm usage "+c.Number+", /hm accept "+c.Number+" [limit] or /hm cancel "+c.Number);
+                    target.Send(Details(b,c)+". /hm usage "+c.Number+", /hm accept "+c.Number+" [limit] or /hm cancel "+c.Number);
                     result="Offered "+Details(b,c);
                 }else if(op=="statement"){
                     result=b.Statement(actor);
@@ -215,7 +220,7 @@ namespace Handyman {
                     if(op=="cancel")b.Cancel(actor,id);
                     result=Details(b,b.Get(actor,id));
                 }else{
-                    who.Send("/hm account | statement | company <name> | offer <player number> <rate 1-100> | list | show, usage, accept or cancel <number>. Test credits only.");
+                    who.Send("/hm account | statement | company <name> | offer <player number> <rate 1-100> | list | show, usage, accept or cancel <number>. Payments are in Dukes. The screens do all of this too.");
                     who.Send("/hm plants | bind <name> | unbind | plant <name> | bank <name> <number> | plan <name> <loads>");
                     result="/hm survey | inspect | commission | site | meter | trace";
                 }

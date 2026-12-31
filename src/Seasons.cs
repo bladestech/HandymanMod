@@ -25,6 +25,24 @@ namespace Handyman {
         public static double Year(double days,int length){double y=days/(4.0*Math.Max(1,length));return y-Math.Floor(y);}
         public static int Index(double year){return Math.Min(3,(int)(year*4));}
         public static string Say(double days,int length){return Names[Index(Year(days,length))]+", day "+((int)Math.Floor(days%length+1e-6)+1)+" of "+length;}
+        // What to tell a player who last saw the notice "seen". The key names the season and whether its last day has come.
+        public static string Notice(double days,int length,string seen,out string key){
+            long n=(long)Math.Floor(days/length+1e-9);
+            bool eve=length>1 && days-n*length>=length-1;
+            key=n+(eve?"e":"");
+            if(key==seen)return null;
+            int now=(int)(((n%4)+4)%4),next=(now+1)%4;
+            if(seen==null && !eve){
+                int wait=(int)Math.Ceiling(((2-now+4)%4)*length-(days-n*length)-1e-9);
+                return "It is "+Names[now].ToLowerInvariant()+"."+(now==2?" Snow falls in the forest, so keep warm.":" Winter comes in about "+wait+(wait==1?" day.":" days."));
+            }
+            int s=eve?next:now;
+            string head=eve?Names[s]+" starts tomorrow. ":Names[s]+" is here. ";
+            return head+(s==0?"Expect hot days, over 90 in the desert. Check your air conditioning.":
+                s==1?"The days are cooling down. Good time to build a furnace.":
+                s==2?"Expect snow and freezing days in the forest. Fuel your furnace.":
+                "The snow is melting and the days are getting milder.");
+        }
         public static double Average(Land l,double year){return (l.Summer+l.Winter)/2+(l.Summer-l.Winter)/2*Math.Cos(2*Math.PI*(year-.125));}
         // Some days are simply warmer than others. Smooth, and the same after a restart.
         static double Mood(string biome,double days){

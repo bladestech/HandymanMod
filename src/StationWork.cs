@@ -45,6 +45,15 @@ namespace Handyman {
             var r=book.Connect(actor,pos.x,pos.y,pos.z);
             return r.Site+" | commissioned. Exterior service is live.";
         }
+        // One button for the whole job: inspect first, then report the machine that took over.
+        public static string Next(UtilityBook book,string actor,string name,World world,Vector3 player){
+            var open=book.Projects.FirstOrDefault(p=>p.Owner==actor && p.Unit==null);
+            if(open==null){book.Company(actor,name);Inspect(book,actor,world,player);return "Restart recorded. Now build a fuelled generator or switchboard outside, wired to a meter that feeds something, and press this again beside it.";}
+            var near=PowerManager.Instance.PowerSources.Where(s=>(s.BlockID==HandymanMod.GeneratorBlock || PlantPool.IsBoard(s)) && Vector3.Distance(s.Position.ToVector3(),player)<8).OrderBy(s=>Vector3.Distance(s.Position.ToVector3(),player)).FirstOrDefault();
+            if(near==null)throw new InvalidOperationException("Stand beside the generator or switchboard that powers "+open.Site+".");
+            Commission(book,actor,near.Position);
+            return "Station back in service. Well done.";
+        }
         public static string Status(UtilityBook book,string actor,int number){
             var projects=book.Projects.Where(project=>project.Owner==actor).ToList();
             if(projects.Count==0)return "No inspections yet. Find a restarted generator at an electric company and use /hm inspect.";

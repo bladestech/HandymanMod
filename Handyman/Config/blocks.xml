@@ -20,6 +20,7 @@
       <property name="Extends" value="solarbank"/>
       <property name="CustomIcon" value="hmGridSolar"/>
       <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="UnlockedBy" value="craftingElectrician"/>
       <property name="Model" value="hm:HS6"/>
       <property name="HmBase" value="@:Entities/Electrical/solar_panelPrefab.prefab"/>
       <property name="MultiBlockDim" value="3,1,3"/>
@@ -117,6 +118,10 @@
       <property name="HmSeasons" value="true"/>
       <!-- HmSeasonDays: game days in each season, 1 to 100. The world starts on the first day of summer. -->
       <property name="HmSeasonDays" value="7"/>
+      <!-- HmShutOff: true switches a customer's line off when their Dukes run out or their agreement ends. -->
+      <property name="HmShutOff" value="true"/>
+      <!-- HmHazards: true lets storms bring down long pole lines, and blasts or smashed ceilings break ducts. -->
+      <property name="HmHazards" value="true"/>
       <property name="HandleFace" value="South"/>
       <property name="HmOffset" value="0,0,-.5"/>
       <property name="DescriptionKey" value="hmThermostatDesc"/>

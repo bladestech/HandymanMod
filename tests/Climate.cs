@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Handyman;
 using UnityEngine;
 
@@ -126,7 +127,49 @@ public class Lab:IModApi {
         Run(60);
         Check(!Climate.Running(Part(pump)) && Climate.Snag(Part(pump)).StartsWith("Not linked"),"an unlinked unit rests: "+Climate.Snag(Part(pump)));
         Check(Panel.Page(Book,owner,"climate",dial,0,null,true)["next"].Contains("Duct Tool"),"screen points to the tool");
-        Tool(dial,ventA,false);Tool(pump,ac,false);Tool(ventB,ventA,false);
+        // Any order works. Here the vents and thermostat come first, and the unit last.
+        Tool(pump,ac,false);Tool(ventA,ventB);Tool(ventA,dial);
+        Check(!Book.Served(Part(ventA)),"a waiting vent has no air");
+        Tool(dial,pump);Look();
+        Check(Book.Served(Part(ventA)) && Book.Served(Part(ventB)) && Book.ThermostatFor(Part(ventB))==Part(dial),"its duct runs once the unit joins");
+        // A blast tears a duct, air stops, and the tool mends it.
+        var cells=DuctRoute.Cells(DuctRoute.Read(Part(ventA).Path));var mid=cells[cells.Count/2];
+        Book.TakeNotices(owner.id.CombinedString);
+        // A real explosion through the game, too weak to hurt the house.
+        var boom=new ExplosionData{BlockRadius=1,EntityRadius=1,BlockDamage=0,EntityDamage=0,BlastPower=0,BlockTags="",IgnoreHeatMap=true};
+        GameManager.Instance.ExplosionServer(new Vector3(mid.X+.5f,mid.Y+.5f,mid.Z+.5f),new Vector3i(mid.X,mid.Y,mid.Z),Quaternion.identity,boom,-1,0,false,null);
+        Check(Part(ventA).Break>0 && !Book.Served(Part(ventA)) && !Book.Served(Part(ventB)) && Book.TakeNotices(owner.id.CombinedString).Length>0,"a blast breaks the duct for every vent behind it");
+        Check(Note("Room 1").Contains("broken"),"screen says so: "+Note("Room 1"));
+        owner.at=ventA.ToVector3();Check(Panel.Handle(Book,owner,"duct",ventA,0,"fix")["said"]=="Duct repaired." && Book.Served(Part(ventB)),"one click repairs it");
+        // And a real beating for the block the duct hangs from.
+        var above=new Vector3i(mid.X,mid.Y+1,mid.Z);var roof=w.GetBlock(above);
+        Put(above,"woodShapes:cube");
+        for(int i=0;i<6 && !w.GetBlock(above).isair;i++){var v=w.GetBlock(above);v.Block.DamageBlock(w,new BlockValueRef(above),v,100000,-1,null,false,true);}
+        Check(w.GetBlock(above).isair,"the ceiling block is gone");
+        Hazards.Tick();
+        Check(Part(ventA).Break>0,"a smashed ceiling brings the duct down");w.SetBlock(above,roof,true,true);Tool(pump,ventA);Check(Part(ventA).Break==0,"linking again repairs it too");
+        w.SetBlock(above,BlockValue.Air,true,true);Hazards.Tick();Check(Part(ventA).Break==0,"taking a block away gently leaves the duct alone");w.SetBlock(above,roof,true,true);
+        // A line on poles comes down and can be put back.
+        var one=new Vector3i(X+10,Y,Z+10);var two=new Vector3i(X+15,Y,Z+10);
+        Machine(one,"hmTransmissionPole");Machine(two,"hmTransmissionPole");Wire(gen,one);Wire(one,two);
+        Check(Hazards.On && Hazards.Span(Node(two)) && Hazards.Chance(5)==0 && Hazards.Chance(100)==.2,"only long spans are at risk");
+        Hazards.Fall(Node(two));
+        Check(Node(two).Parent==null && Node(one).Parent!=null && Book.TakeNotices(owner.id.CombinedString).Any(t=>t.Contains("brought down")),"a fallen line is reported");
+        Wire(one,two);Check(Node(two).Parent==Node(one),"and reconnected");
+        // Storms only trouble long lines: a 40 m span comes down sooner or later, one line at a time, and the short ones hold.
+        var far=new Vector3i(X-18,Y,Z+10);Machine(far,"hmTransmissionPole");Wire(two,far);
+        var falling=(System.Collections.IList)typeof(Hazards).GetField("falling",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
+        var sky=WeatherManager.Instance.biomeWeather.First(b=>b.biomeDefinition!=null && b.biomeDefinition.m_sBiomeName==w.GetBiome(far.x,far.z).m_sBiomeName);
+        int storm=0;
+        for(;storm<400 && falling.Count==0;storm++){sky.stormState=0;Hazards.Tick();sky.stormState=2;Hazards.Tick();}
+        Check(falling.Count==1,"a storm catches the long line after "+storm+" tries");
+        Hazards.Tick();Check(Node(far).Parent==Node(two),"it falls during the storm, not at once");
+        falling[0]=new KeyValuePair<float,PowerItem>(0,((KeyValuePair<float,PowerItem>)falling[0]).Value);
+        Hazards.Tick();sky.stormState=0;Hazards.Tick();
+        Check(Node(far).Parent==null && Node(two).Parent==Node(one),"only the long span falls");
+        w.SetBlock(far,BlockValue.Air,true,true);
+        w.SetBlock(two,BlockValue.Air,true,true);w.SetBlock(one,BlockValue.Air,true,true);
+        foreach(var part in new[]{dial,ventA,ventB,pump})Tool(part,part);
         foreach(var u in new[]{pump,ac,gas})Tool(u,dial);
         Tool(pump,ventA);Tool(ventA,ventB);Tool(ventB,ventA,false);
         var duct=DuctRoute.Read(Part(ventA).Path);var back=Climate.Behind(w,Part(ventA));

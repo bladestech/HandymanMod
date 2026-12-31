@@ -17,7 +17,7 @@ namespace Handyman {
             return b!=null && b.GetBlockName()=="hmTransmissionPole";
         }
         [HarmonyPatch(typeof(TileEntityPowered),"DrawWires")]
-        static class Hang {
+        internal static class Hang {
             static void Postfix(TileEntityPowered __instance,List<IWireNode> ___currentWireNodes){
                 if(GameManager.IsDedicatedServer || ___currentWireNodes==null || ___currentWireNodes.Count==0)return;
                 var world=GameManager.Instance.World;
@@ -47,7 +47,7 @@ namespace Handyman {
         }
         // Cables are shared from a pool, and electric fences need the collider back.
         [HarmonyPatch(typeof(FastWireNode),"Reset")]
-        static class Recycle {
+        internal static class Recycle {
             static void Postfix(FastWireNode __instance){if(__instance.meshCollider!=null)__instance.meshCollider.enabled=true;}
         }
     }

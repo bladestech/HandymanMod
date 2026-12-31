@@ -11,6 +11,7 @@ namespace Handyman {
         public int WarnedFuel;
         // Input already paid toward the next battery charge step.
         public int Charge;
+        public string Wire; // The machine this one is wired through, or null when it runs straight to the switchboard.
         public bool At(int x,int y,int z){return X==x && Y==y && Z==z;}
     }
 
@@ -62,6 +63,10 @@ namespace Handyman {
             Units.Remove(unit);
         }
         public bool DestroyUnit(int x,int y,int z){
+            var gone=Units.FirstOrDefault(u=>u.At(x,y,z));
+            var rest=gone==null?new List<PlantUnit>():Behind(gone);
+            foreach(var u in rest)UnregisterUnit(u.Owner,u.X,u.Y,u.Z);
+            if(rest.Count>0)Notify(gone.Owner,"A machine in "+gone.Name+" is gone, and "+rest.Count+(rest.Count==1?" machine":" machines")+" wired through it lost the connection.");
             ReleaseUnit(x,y,z);
             return Units.RemoveAll(u=>u.At(x,y,z))>0;
         }

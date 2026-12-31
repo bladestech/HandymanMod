@@ -22,10 +22,9 @@ namespace Handyman {
         }
         void NotifyEnd(ServiceAgreement c,bool wasActive,string actor){
             string text="Agreement #"+c.Number+" at "+c.MeterId+" "+(wasActive?"stopped billing: ":"withdrawn: ")+c.EndReason+".";
-            // Vanilla wiring is never interrupted, so the supplier must act to stop free delivery.
             bool live=wasActive && c.EndReason!="meter removed";
-            if(actor!=c.OwnerId)Notify(c.OwnerId,text+(live?" The line is still live and unbilled.":""));
-            if(actor!=c.CustomerId)Notify(c.CustomerId,text);
+            if(actor!=c.OwnerId)Notify(c.OwnerId,text+(live?ShutOff?" The line is off.":" The line is still live and unbilled.":""));
+            if(c.CustomerId!=null && actor!=c.CustomerId)Notify(c.CustomerId,text);
         }
 
         // Called on a slow poll. One warning per tank and one report when it runs dry.

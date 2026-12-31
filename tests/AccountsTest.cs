@@ -13,6 +13,7 @@ class AccountsTest {
         var b=UtilityBook.Load(path);
         b.Found("A","Volt");
         b.Found("B","West");
+        b.Deposit("A",1000);b.Deposit("C",1000);
         Deny(()=>b.Found("A","More"));
         Deny(()=>b.Found("C","vOLT"));
         Deny(()=>b.Found("C","[stuff]"));
@@ -74,7 +75,8 @@ class AccountsTest {
         c=b.Offer("B","C","17",100);
         b.Accept("C",c.Number);b.For("C").Balance=999;
         b.Deliver("17",10);
-        Check(c.Status==ServiceAgreementStatus.Cancelled && b.For("C").Balance==999,"no overdraft");
+        Check(c.Status==ServiceAgreementStatus.Accepted && c.Unpaid && b.For("C").Balance==999,"no overdraft: the line goes off instead");
+        b.Cancel("B",3);
         b.Save(path);b=UtilityBook.Load(path);
         Check(b.Accounts.Count==3 && b.Contracts.Count==3,"second reload");
         var capped=b.Offer("B","A","17",100);
@@ -85,7 +87,7 @@ class AccountsTest {
         b.Save(path);b=UtilityBook.Load(path);
         b.Deliver("17",1);
         Check(b.Get("A",4).EndReason=="spending limit" && b.Get("B",4).TotalMicroCredits==UtilityBook.Unit,"cap survives restart");
-        Check(b.Get("B",3).EndReason=="insufficient credits","empty balance reason");
+        Check(b.Get("B",3).EndReason=="ended by supplier","withdrawn reason");
         Check(b.Get("C",2).EndReason=="meter removed","removed reason");
         Check(b.Statement("A").Contains("sales 0.0024, purchases 1"),"company statement");
         Check(b.Page("A",1).Contains("#4 buy") && !b.Page("A",1).Contains("#3"),"private history");
@@ -111,6 +113,8 @@ class AccountsTest {
         checks+=NoticeCases.Run(path+".notices");
         checks+=PoolCases.Run();
         checks+=BreakerCases.Run(path+".breakers");
+        checks+=PrepaidCases.Run(path+".prepaid");
+        checks+=LinkCases.Run(path+".links");
         checks+=ClimateCases.Run(path+".climate");ClimateEdgeCases.Run();
             checks+=DuctCases.Run();
             checks+=SeasonCases.Run();

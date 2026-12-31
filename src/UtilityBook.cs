@@ -10,17 +10,21 @@ namespace Handyman {
     public class Account {
         public string Player;
         public string Company;
-        public long Balance=1000L*UtilityBook.Unit;
+        public long Balance; // Millionths of a Duke.
+        public bool Low; // Already warned.
+        public string Season; // The last season notice this player saw.
         public List<string> Notices=new List<string>();
     }
     public class Site {
         public string Meter, Owner;
+        public bool Off; // No power passes until someone signs up or the installer switches it on.
     }
 
-    // Main-thread only. Pilot credits are independent of Dukes and inventory.
+    // Main-thread only. One unit is one Duke. Players pay in and take out real Dukes.
     public sealed partial class UtilityBook {
         public const long Unit=1000000;
-        public int Version=1;
+        public int Version=2;
+        internal bool Old; // Just brought over from an older version.
         public List<Account> Accounts=new List<Account>();
         public List<ServiceAgreement> Contracts=new List<ServiceAgreement>();
         public List<Site> Sites=new List<Site>();
@@ -62,10 +66,12 @@ namespace Handyman {
             Require(sites.TryGetValue(meter,out s) && s.Owner==actor,"Only the meter installer can offer service.");
             Require(For(actor).Company!=null,"Create a company first.");
             Require(!open.ContainsKey(meter),"Meter already has an offer or contract.");
-            var c=new ServiceAgreement(actor,customer,meter,rate);
-            For(customer);
+            // No customer means anyone may sign up at the meter.
+            var c=new ServiceAgreement(actor,customer??"*",meter,rate);
+            if(customer!=null)For(customer);else c.CustomerId=null;
             c.Number=checked(Contracts.Count+1);
             Contracts.Add(c);open.Add(meter,c);
+            Switch(meter,true);
             return c;
         }
         internal ServiceAgreement OpenAt(string meter){ServiceAgreement c;return open.TryGetValue(meter,out c)?c:null;}
@@ -73,24 +79,31 @@ namespace Handyman {
         public ServiceAgreement Get(string actor,int number){
             Require(number>0 && number<=Contracts.Count,"Unknown agreement.");
             var c=Contracts[number-1];
-            Require(c.CustomerId==actor || c.OwnerId==actor,"Private agreement.");
+            Require(c.CustomerId==actor || c.OwnerId==actor || c.Public,"Private agreement.");
             return c;
         }
         public void Accept(string actor,int number,int? spendingLimit=null){
             var c=Get(actor,number);
-            Require(actor==c.CustomerId,"Only the customer can accept.");
-            Require(!spendingLimit.HasValue || spendingLimit.Value>0,"Use a positive whole credit limit.");
+            Require(c.OwnerId!=actor && (c.Public || actor==c.CustomerId),"Only the customer can accept.");
+            Require(!spendingLimit.HasValue || spendingLimit.Value>0,"Use a positive whole limit.");
+            Require(!ShutOff || For(actor).Balance>=Unit,"Add some Dukes to your balance first.");
             c.Accept();
+            For(actor);c.CustomerId=actor;
+            Switch(c.MeterId,false);
             c.LimitMicroCredits=(long)spendingLimit.GetValueOrDefault()*Unit;
-            Notify(c.OwnerId,"Agreement #"+c.Number+" at "+c.MeterId+" accepted. Billing has started.");
+            Notify(c.OwnerId,"A customer signed up at "+c.MeterId+". Billing has started.");
         }
         public void Cancel(string actor,int number){
             var c=Get(actor,number);
+            Require(!c.Public || c.OwnerId==actor,"Only the supplier can withdraw this offer.");
             End(c,actor==c.OwnerId?"ended by supplier":"ended by customer",actor);
         }
         void End(ServiceAgreement c,string reason,string actor){
             bool active=c.Status==ServiceAgreementStatus.Accepted;
-            c.Cancel();c.EndReason=reason;open.Remove(c.MeterId);
+            c.Cancel();c.EndReason=reason;c.Unpaid=false;open.Remove(c.MeterId);
+            // An ended agreement leaves the line off, so nobody gets free power. A withdrawn offer changes nothing.
+            Switch(c.MeterId,active);
+            flipped.Add(c.MeterId);
             NotifyEnd(c,active,actor);
         }
         public void Deliver(string meter,int watts){
@@ -98,13 +111,13 @@ namespace Handyman {
             if(watts<=0 || !open.TryGetValue(meter,out c) || c.Status!=ServiceAgreementStatus.Accepted)return;
             var buyer=people[c.CustomerId];var seller=people[c.OwnerId];
             long charge=checked(c.MicroCreditsPerWattTick*watts);
-            // Never interrupt a vanilla line. End the pilot contract if the next update is unaffordable.
             if(c.LimitMicroCredits>0 && charge>c.LimitMicroCredits-c.TotalMicroCredits){End(c,"spending limit",null);return;}
-            if(buyer.Balance<charge){End(c,"insufficient credits",null);return;}
+            if(buyer.Balance<charge){if(ShutOff){if(!c.Unpaid)Unpaid(c);}else End(c,"out of Dukes",null);return;}
             long balance=checked(seller.Balance+charge);
             c.RecordDelivery(watts);
             buyer.Balance-=charge;
             seller.Balance=balance;
+            WarnLow(buyer,charge);
         }
         public void Save(string path){
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -120,7 +133,8 @@ namespace Handyman {
             UtilityBook b;
             using(var r=XmlReader.Create(File.Exists(path)?path:path+".bak",new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null}))
                 b=(UtilityBook)new XmlSerializer(typeof(UtilityBook)).Deserialize(r);
-            Require(b.Version==1,"Unknown book format.");
+            Require(b.Version==1 || b.Version==2,"Unknown book format.");
+            if(b.Version==1)b.FromCredits(File.Exists(path)?path:path+".bak",path+".credits");
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var a in b.Accounts){
                 if(a.Company!=null)Require(Regex.IsMatch(a.Company,@"\A[A-Za-z0-9_-]{2,24}\z") && names.Add(a.Company),"Invalid company.");
@@ -131,7 +145,7 @@ namespace Handyman {
             foreach(var s in b.Sites)b.sites.Add(s.Meter,s);
             int i=0;
             foreach(var c in b.Contracts){
-                Require(c.Number==++i && c.CustomerId!=c.OwnerId && b.people.ContainsKey(c.CustomerId) && b.people.ContainsKey(c.OwnerId)
+                Require(c.Number==++i && c.CustomerId!=c.OwnerId && (c.CustomerId==null?c.Status!=ServiceAgreementStatus.Accepted:b.people.ContainsKey(c.CustomerId)) && b.people.ContainsKey(c.OwnerId)
                     && c.MicroCreditsPerWattTick>=1 && c.MicroCreditsPerWattTick<=100 && c.TotalDeliveredWattTicks>=0
                     && checked(c.TotalDeliveredWattTicks*c.MicroCreditsPerWattTick)==c.TotalMicroCredits,"Invalid agreement.");
                 Require(c.LimitMicroCredits>=0 && (c.LimitMicroCredits==0 || c.TotalMicroCredits<=c.LimitMicroCredits),"Invalid limit.");
@@ -150,7 +164,26 @@ namespace Handyman {
                 Require(b.people.ContainsKey(u.Owner) && b.people[u.Owner].Company!=null && u.Name!=null && Regex.IsMatch(u.Name,@"\A[A-Za-z0-9_-]{2,24}\z"),"Invalid plant registration.");
                 Require(positions.Add(u.X+","+u.Y+","+u.Z),"Duplicate bank.");
             }
+            // A wire to something that is gone runs straight to the switchboard instead.
+            foreach(var u in b.Units)if(u.Wire!=null && (!positions.Contains(u.Wire) || b.Behind(u).Contains(u) || b.Round(u)))u.Wire=null;
             return b;
+        }
+        bool Round(PlantUnit u){
+            var at=u;
+            for(int i=0;at!=null && at.Wire!=null;i++){if(i>Units.Count)return true;at=Units.FirstOrDefault(n=>At(n)==at.Wire);}
+            return false;
+        }
+        // Before version 2 everyone started with free test credits. They were never money, so they do not turn into Dukes.
+        void FromCredits(string from,string keep){
+            if(!File.Exists(keep))File.Copy(from,keep);
+            foreach(var a in Accounts){
+                bool buys=Contracts.Any(c=>c.CustomerId==a.Player && c.Status==ServiceAgreementStatus.Accepted);
+                a.Balance=0;
+                if(a.Notices==null || !buys && a.Company==null)continue;
+                a.Notices.Add(buys?"Power is now paid in Dukes. Test credits are gone. Add Dukes at your meter to keep your power on.":"Power is now paid in Dukes. Test credits are gone.");
+                if(a.Notices.Count>NoticeLimit)a.Notices.RemoveAt(0);
+            }
+            Version=2;Old=true;
         }
     }
 }

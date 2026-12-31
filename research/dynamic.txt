@@ -16,6 +16,7 @@
 [lab] ok preview preserves wiring
 [lab] ok customer receives offer
 [lab] ok private price preview leaves usage unchanged
+[lab] ok an offered line stays off until someone signs up
 [lab] ok simulated customer offer, private access, payment, cap and cancellation
 [lab] ok 48 fuel cutoff forecasts
 [lab] ok 100 mixed trigger cases

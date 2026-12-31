@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Handyman Manager")]
 [assembly:AssemblyProduct("Handyman Manager")]
-[assembly:AssemblyVersion("0.1.0.0")]
+[assembly:AssemblyVersion("0.2.0.0")]
 
 namespace HandymanManager {
     // The window. Everything that touches game files is in Core.cs.
@@ -38,7 +38,7 @@ namespace HandymanManager {
             Get<Button>("Play").Click+=(o,e)=>Play();
             Get<Slider>("Shelter").ValueChanged+=(o,e)=>Changed();
             Get<Slider>("Days").ValueChanged+=(o,e)=>Changed();
-            foreach(var n in new[]{"Comfort","Seasons"}){Get<CheckBox>(n).Checked+=(o,e)=>Changed();Get<CheckBox>(n).Unchecked+=(o,e)=>Changed();}
+            foreach(var n in new[]{"Comfort","Seasons","ShutOff","Hazards"}){Get<CheckBox>(n).Checked+=(o,e)=>Changed();Get<CheckBox>(n).Unchecked+=(o,e)=>Changed();}
             Window.DragOver+=(o,e)=>{e.Effects=!busy && game!=null && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
             Window.Drop+=(o,e)=>{var f=e.Data.GetData(DataFormats.FileDrop) as string[];if(!busy && game!=null && f!=null && f.Length>0)Install(f[0],true);};
             Window.Activated+=(o,e)=>{if(!busy && !dirty && game!=null)Try(Fill);}; // Files may have changed outside.
@@ -126,6 +126,7 @@ namespace HandymanManager {
             filling=true;
             Get<Slider>("Shelter").Value=r.Shelter;Get<Slider>("Days").Value=r.SeasonDays;
             Get<CheckBox>("Comfort").IsChecked=r.Comfort;Get<CheckBox>("Seasons").IsChecked=r.Seasons;
+            Get<CheckBox>("ShutOff").IsChecked=r.ShutOff;Get<CheckBox>("Hazards").IsChecked=r.Hazards;
             filling=false;Words();
         }
         void Changed(){if(filling)return;dirty=ours!=null;Get<Button>("Save").IsEnabled=dirty;Words();if(dirty)Say("Settings changed, not saved yet.");}
@@ -139,7 +140,8 @@ namespace HandymanManager {
         }
         bool Store(){
             if(ours==null)return false;
-            new Rules{Shelter=Get<Slider>("Shelter").Value,SeasonDays=(int)Get<Slider>("Days").Value,Comfort=Get<CheckBox>("Comfort").IsChecked==true,Seasons=Get<CheckBox>("Seasons").IsChecked==true}.Save(Game.RulesFile(ours));
+            new Rules{Shelter=Get<Slider>("Shelter").Value,SeasonDays=(int)Get<Slider>("Days").Value,Comfort=Get<CheckBox>("Comfort").IsChecked==true,Seasons=Get<CheckBox>("Seasons").IsChecked==true,
+                ShutOff=Get<CheckBox>("ShutOff").IsChecked==true,Hazards=Get<CheckBox>("Hazards").IsChecked==true}.Save(Game.RulesFile(ours));
             dirty=false;Get<Button>("Save").IsEnabled=false;return true;
         }
         async void Install(string source,bool other){

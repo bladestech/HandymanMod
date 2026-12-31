@@ -20,7 +20,7 @@ namespace Handyman {
             var who=Commands.For(Sender);
             if(world==null || who==null || !who.Ready || page.Length>16 || act.Length>80)return;
             float last;
-            if(heard.TryGetValue(who.Number,out last) && Time.realtimeSinceStartup>=last && Time.realtimeSinceStartup-last<(act==""?.4f:page=="duct"?.25f:.1f))return;
+            if(heard.TryGetValue(who.Number,out last) && Time.realtimeSinceStartup>=last && Time.realtimeSinceStartup-last<(act==""?.4f:page=="duct" || page=="wire"?.25f:.1f))return;
             heard[who.Number]=Time.realtimeSinceStartup;
             Sender.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(false,page,pos,Panel.Handle(HandymanMod.Book,who,page,pos,sheet,act)));
         }

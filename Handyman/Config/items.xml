@@ -16,6 +16,7 @@
       <property name="Extends" value="meleeToolWireTool"/>
       <property name="CustomIcon" value="hmLineTool"/>
       <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="UnlockedBy" value="craftingElectrician"/>
       <property name="DescriptionKey" value="hmLineToolDesc"/>
       <property class="Action1">
         <property name="Class" value="ConnectPower"/>
@@ -27,6 +28,7 @@
       <property name="Extends" value="meleeToolWireTool"/>
       <property name="CustomIcon" value="hmDuctTool"/>
       <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="UnlockedBy" value="craftingElectrician"/>
       <property name="DescriptionKey" value="hmDuctToolDesc"/>
       <property class="Action0">
         <property name="Class" value="Handyman.HmDuct, Handyman"/>

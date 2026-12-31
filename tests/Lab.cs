@@ -78,6 +78,7 @@ public partial class Lab : IModApi {
                 }
                 book.Found("testSeller","Volt");
                 book.Placed(HandymanMod.Key(P(1)),"testSeller");
+                foreach(var who in new[]{"testSeller","testBuyer"})book.For(who).Balance=1000*UtilityBook.Unit;
                 book.Offer("testSeller","testBuyer",HandymanMod.Key(P(1)),5);
                 book.Accept("testBuyer",1,25);
                 // Simulate stale entries left behind by a reset when the server prunes power.dat.

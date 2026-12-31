@@ -16,6 +16,8 @@ namespace Handyman
         // Zero retains compatibility with agreements created before spending limits.
         public long LimitMicroCredits;
         public string EndReason;
+        public bool Unpaid; // Switched off until the customer adds Dukes.
+        internal bool Public { get { return CustomerId==null && Status==ServiceAgreementStatus.Pending; } }
         public ServiceAgreementStatus Status;
 
         public ServiceAgreement() { }

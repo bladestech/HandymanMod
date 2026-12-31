@@ -5,12 +5,35 @@
 [lab] ok the duct tool is loaded
 [lab] ok an unlinked unit rests: Not linked. Use the Duct Tool
 [lab] ok screen points to the tool
-[lab] tool > Link an air conditioner, heat pump or furnace to this thermostat first.
-[lab] tool > Link each unit to the thermostat. Units on one thermostat share their ducts.
-[lab] tool > Run a duct from a unit to the first vent.
-[lab] tool > Control wire connected. Now pick a vent.
-[lab] tool > Control wire connected. Now pick a vent.
-[lab] tool > Control wire connected. Now pick a vent.
+[lab] tool > Link one of these units to a thermostat first, then click the other.
+[lab] tool > Duct run, 9 m, 2% lost on the way. Now link one of these vents to a unit.
+[lab] tool > Vent linked. Now click the unit, and its duct runs by itself.
+[lab] ok a waiting vent has no air
+[lab] tool > Linked. 1 duct run to your vents.
+[lab] ok its duct runs once the unit joins
+[lab] ok a blast breaks the duct for every vent behind it
+[lab] ok screen says so: Duct broken. Click it with the Duct Tool
+[lab] ok one click repairs it
+[lab] ok the ceiling block is gone
+[lab] ok a smashed ceiling brings the duct down
+[lab] tool > Duct repaired.
+[lab] ok linking again repairs it too
+[lab] ok taking a block away gently leaves the duct alone
+[lab] ok only long spans are at risk
+[Handyman] A storm brought down the line from 1721,112,1811 to 1726,112,1811
+[lab] ok a fallen line is reported
+[lab] ok and reconnected
+[lab] ok a storm catches the long line after 14 tries
+[lab] ok it falls during the storm, not at once
+[Handyman] A storm brought down the line from 1726,112,1811 to 1693,112,1811
+[lab] ok only the long span falls
+[lab] tool > Link removed.
+[lab] tool > 2 links removed.
+[lab] tool > Nothing is linked here.
+[lab] tool > Nothing is linked here.
+[lab] tool > Linked. Now click each vent.
+[lab] tool > Linked. Now click each vent.
+[lab] tool > Linked. Now click each vent.
 [lab] tool > Duct run, 12 m, 5% lost on the way.
 [lab] tool > Duct run, 9 m, 7% lost on the way.
 [lab] tool > That would feed the duct back into itself.
@@ -57,7 +80,7 @@
 [lab] ok never more than fits
 [lab] fuel:1715,112,1810,50 > The tank is full.
 [lab] fuel:1715,112,1810,50 > Stand next to the furnace to fill it.
-[lab] ok furnace holds hard frost, tank 964, room 69.7
+[lab] ok furnace holds hard frost, tank 987, room 69.7
 [lab] ok screen asks for more vents: Room 1 needs 5 vents to hold 70°F in this weather.
 [lab] ok and stops asking
 [lab] ok without power rooms cool slowly and no fuel burns 63.2, Not enough power, trying again soon
@@ -138,6 +161,6 @@
 [lab] ok rooms keep their warmth over a restart 66.2
 [lab] ok wiring survives
 [lab] ok climate control carries on after a restart 69.6
-[lab] measuring a 75 cell room takes 0.067 ms
+[lab] measuring a 75 cell room takes 0.066 ms
 [lab] one climate step takes 0.011 ms
 [lab] PASS

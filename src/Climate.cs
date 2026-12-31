@@ -260,7 +260,7 @@ namespace Handyman {
             var homes=b.Climate.Where(p=>!p.Is(ClimateMath.Thermostat)).ToLookup(p=>b.ThermostatFor(p));
             foreach(var t in b.Climate.Where(p=>p.Is(ClimateMath.Thermostat))){
                 var parts=homes[t].ToArray();
-                var served=parts.Where(p=>p.Is(ClimateMath.Vent) && p.Room!=null).GroupBy(p=>p.Room).Select(g=>{
+                var served=parts.Where(p=>p.Is(ClimateMath.Vent) && p.Room!=null && b.Served(p)).GroupBy(p=>p.Room).Select(g=>{
                     var r=rooms[g.Key];
                     return new Room{Id=r.Id,Heat=r.Heat,Outside=r.Outside,Shell=r.Shell,Loss=g.Average(p=>b.LossTo(p)),Cells=r.Cells,Walls=r.Walls,Gaps=r.Gaps,Vents=g.Count()};
                 }).ToArray();
@@ -373,7 +373,7 @@ namespace Handyman {
         static bool Fitted(UtilityBook b,ClimatePart vent){return Machines(b,Dials(b,vent)).Any();}
         // A room can have several vents, on different thermostats and even with different owners.
         static ClimatePart[] Dials(UtilityBook b,ClimatePart vent){
-            return b.Climate.Where(p=>p.Is(ClimateMath.Vent) && p.Room==vent.Room).Select(p=>b.ThermostatFor(p)).Where(t=>t!=null).Distinct().ToArray();
+            return b.Climate.Where(p=>p.Is(ClimateMath.Vent) && p.Room==vent.Room && b.Served(p)).Select(p=>b.ThermostatFor(p)).Where(t=>t!=null).Distinct().ToArray();
         }
         static IEnumerable<ClimatePart> Machines(UtilityBook b,ClimatePart[] dials){
             return b.Climate.Where(p=>!p.Is(ClimateMath.Vent) && !p.Is(ClimateMath.Thermostat) && dials.Contains(b.ThermostatFor(p)));
@@ -393,16 +393,46 @@ namespace Handyman {
             ClimatePart source,child;
             var w=GameManager.Instance.World;
             b.Match(actor,from,to,out source,out child);
-            if(!child.Is(ClimateMath.Vent)){b.Join(source,child,null,0,0);return "Control wire connected. Now pick a vent.";}
+            if(child.Link==Key(source)){
+                if(child.Break==0)return "Already connected.";
+                child.Break=0;return "Duct repaired.";
+            }
+            if(child.Is(ClimateMath.Vent) && source.Is(ClimateMath.Thermostat)){b.Join(source,child,null,0,0);return "Vent linked. Now click the unit, and its duct runs by itself.";}
+            if(!child.Is(ClimateMath.Vent)){
+                b.Join(source,child,null,0,0);
+                int ran=0,stuck=0;
+                foreach(var v in b.Waiting(source)){
+                    if((At(v).ToVector3()-At(child).ToVector3()).sqrMagnitude<=ClimateMath.Reach*ClimateMath.Reach && Lay(w,b,child,v)!=null)ran++;else stuck++;
+                }
+                return "Linked."+(ran>0?" "+ran+(ran==1?" duct":" ducts")+" run to your vents.":"")+(stuck>0?" "+stuck+" could not be reached. Clear some space or link a closer vent.":ran==0 && !b.Climate.Any(p=>p.Is(ClimateMath.Vent) && b.ThermostatFor(p)==source)?" Now click each vent.":"");
+            }
+            string said=Lay(w,b,source,child);
+            if(said==null)throw new InvalidOperationException("No way through for a duct. Clear some space or move the vent.");
+            return said+(b.Feed(child)==null?" Now link one of these vents to a unit.":b.ThermostatFor(child)==null?" Now link the unit to a thermostat.":"");
+        }
+        static string Lay(World w,UtilityBook b,ClimatePart source,ClimatePart child){
             var start=source.Is(ClimateMath.Vent)?Behind(w,source):At(source)+(Tall(source.Kind)?Vector3i.up:Vector3i.zero);
             var end=Behind(w,child);
             var shut=new HashSet<Vector3i>(b.Climate.SelectMany(p=>Tall(p.Kind)?new[]{At(p),At(p)+Vector3i.up}:new[]{At(p)}));
             int indoors=0;
             var path=DuctRoute.Find(Of(start),Of(end),source.Is(ClimateMath.Furnace)?0:-1,c=>Price(w,new Vector3i(c.X,c.Y,c.Z),shut));
-            if(path==null)throw new InvalidOperationException("No way through for a duct. Clear some space or move the vent.");
+            if(path==null)return null;
             foreach(var c in path)if(!w.IsOpenSkyAbove(c.X,c.Y,c.Z))indoors++;
             b.Join(source,child,DuctRoute.Write(DuctRoute.Corners(path)),indoors,path.Count-indoors);
-            return "Duct run, "+path.Count+" m, "+Math.Round(100*b.LossTo(child))+"% lost on the way."+(b.ThermostatFor(child)==null?" Now link the unit to a thermostat.":"");
+            return "Duct run, "+path.Count+" m, "+Math.Round(100*b.LossTo(child))+"% lost on the way.";
+        }
+        // A blast tears every duct it reaches. A duct also falls when the block it hangs from or runs through is smashed.
+        internal static void Blast(Vector3 at,float radius){
+            Tear(c=>(new Vector3(c.X+.5f,c.Y+.5f,c.Z+.5f)-at).sqrMagnitude<=radius*radius);
+        }
+        internal static void Smashed(Vector3i p){Tear(c=>c.X==p.x && c.Z==p.z && (c.Y==p.y || c.Y==p.y-1));}
+        static void Tear(Func<Cell,bool> hit){
+            var b=HandymanMod.Book;
+            if(b==null || !Hazards.On || b.Climate.Count==0)return;
+            foreach(var v in b.Break(hit)){
+                b.Notify(v.Owner,"A duct broke near "+Key(v)+". Click its vent with the Duct Tool to repair it.");
+                HandymanMod.Changed=true;
+            }
         }
         // Along a ceiling is best. Through a wall costs more, and other machines and doors are kept clear.
         static double Price(World w,Vector3i p,HashSet<Vector3i> shut){
@@ -423,7 +453,11 @@ namespace Handyman {
             if(b==null)return;
             var list=new List<string>();
             foreach(var p in b.Climate.Where(p=>p.Link!=null && (At(p).ToVector3()-at).sqrMagnitude<110*110).OrderBy(p=>(At(p).ToVector3()-at).sqrMagnitude).Take(400).OrderBy(p=>p.X).ThenBy(p=>p.Y).ThenBy(p=>p.Z)){
-                list.Add(p.Is(ClimateMath.Vent)?"D"+p.Path+"|"+HandymanMod.Key(At(p)):"W"+p.Link+"|"+HandymanMod.Key(At(p)));
+                list.Add(p.Path!=null?(p.Break>0?"B"+p.Break+"/":"D")+p.Path+"|"+HandymanMod.Key(At(p)):"W"+p.Link+"|"+HandymanMod.Key(At(p)));
+            }
+            foreach(var u in b.Units.Where(u=>Math.Abs(u.X-at.x)<110 && Math.Abs(u.Z-at.z)<110).Take(400)){
+                string end=PlantOperations.WireEnd(b,u);
+                if(end!=null)list.Add("P"+end+"|"+u.X+","+u.Y+","+u.Z);
             }
             string text=String.Join("\n",list.ToArray()),last;
             if(Drawn.TryGetValue(player,out last)?last==text:text=="")return;

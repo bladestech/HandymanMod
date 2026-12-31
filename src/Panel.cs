@@ -11,11 +11,12 @@ namespace Handyman {
         internal const int Rows=6,Goals=7;
         const double Hour=PowerManager.UPDATE_TIME_SEC/3600.0;
         const string Good="121,206,110",Warn="248,185,73",Bad="222,82,62",Idle="130,130,124",New="80,220,204";
-        static int taken; // Gasoline the last button moved into a tank, for the client to hand over.
+        static int taken; // Items the last button moved: out of the pack when positive, into it when negative.
+        static string takenItem;
         static string N(double v){return Math.Round(v).ToString("N0",CultureInfo.InvariantCulture);}
         static string Part(double v){return (Double.IsNaN(v)?0:Math.Max(0,Math.Min(1,v))).ToString("0.###",CultureInfo.InvariantCulture);}
         internal static double Kwh(long wattUpdates){return wattUpdates*Hour/1000;}
-        // Credits an hour for a steady 500 W at this rate.
+        // Dukes an hour for a steady 500 W at this rate.
         internal static string Hourly(long rate){return N(rate*500/Hour/UtilityBook.Unit);}
         static string Span(double updates){
             double m=updates*Hour*60;
@@ -31,17 +32,18 @@ namespace Handyman {
         internal static Dictionary<string,string> Handle(UtilityBook b,Commands.Participant who,string page,Vector3i pos,int sheet,string act){
             string said=null;
             bool ok=true;
-            taken=0;
+            taken=0;takenItem="ammoGasCan";
             if(b!=null && !String.IsNullOrEmpty(act))try{
                 said=Act(b,who,pos,act);
                 if(page=="duct")HandymanMod.Changed=true; // Saved with the next regular save. Nothing here is money.
                 else{HandymanMod.Flush();PlantPool.Invalidate();}
                 b=HandymanMod.Book;
+                if(b==null)taken=0; // The save failed, so nothing may change hands.
             }catch(InvalidOperationException e){said=e.Message;ok=false;}
             catch(ArgumentException e){said=e.Message;ok=false;}
             catch(Exception e){Debug.LogError("[Handyman] Panel error "+e);said="That did not work. The server log has the details.";ok=false;}
             var d=Page(b,who,page,pos,sheet,said,ok);
-            if(taken>0)d["take"]=taken.ToString();
+            if(taken!=0){d["take"]=taken.ToString();d["take_item"]=takenItem;}
             return d;
         }
         static void Close(Commands.Participant who,Vector3i pos){
@@ -73,22 +75,51 @@ namespace Handyman {
             string actor=who.Id.CombinedString,op=act,arg="";
             int cut=act.IndexOf(':');
             if(cut>=0){op=act.Substring(0,cut);arg=act.Substring(cut+1);}
-            if(op=="found"){b.Found(actor,arg.Trim());return "Welcome to business, "+arg.Trim()+".";}
+            if(op=="rename"){b.Company(actor,who.Name);b.Rename(actor,arg.Trim());return "Your company is now "+arg.Trim()+".";}
+            if(op=="pay"){
+                var p=arg.Split(',');
+                if(p.Length!=2)throw new InvalidOperationException("Unknown amount.");
+                int want=Whole(p[0]),have=Whole(p[1]);
+                taken=b.Deposit(actor,want==0?have:Math.Min(want,have));takenItem="casinoCoin";
+                return "Added "+N(taken)+" Dukes to your balance.";
+            }
+            if(op=="take"){
+                int want=Whole(arg),got=b.Withdraw(actor,want==0?Int32.MaxValue:want);
+                taken=-got;takenItem="casinoCoin";
+                return "Took out "+N(got)+" Dukes.";
+            }
+            if(op=="station")return StationWork.Next(b,actor,who.Name,GameManager.Instance.World,who.Position());
             if(op=="end"){
                 var c=b.Get(actor,Whole(arg));
                 b.Cancel(actor,c.Number);
-                return c.OwnerId==actor && c.TotalDeliveredWattTicks>0?"Agreement ended. The line stays live until you disconnect it.":"Agreement ended.";
+                return c.TotalDeliveredWattTicks==0?"Agreement ended.":UtilityBook.ShutOff?"Agreement ended. The line is off.":"Agreement ended. The line stays live until you disconnect it.";
             }
             if(op=="accept"){
                 var p=arg.Split(',');
                 int cap=p.Length>1?Whole(p[1]):0;
                 b.Accept(actor,Whole(p[0]),cap==0?(int?)null:cap);
-                return "Agreed. Billing has started.";
+                return "Signed up. Your power is on, and you pay for what you use.";
             }
             Close(who,pos);
-            if(op=="link" || op=="cut"){
+            if(op=="wire" || op=="unwire"){
+                if(op=="unwire"){int off=b.Cut(actor,pos.x,pos.y,pos.z);return off==1?"Wire removed.":"Wire removed, along with "+(off-1)+(off==2?" machine":" machines")+" wired through it.";}
+                string note=PlantOperations.Connect(b,GameManager.Instance.World,who.Id,who.Name,Point(arg),pos);
+                if(note!=null)return note;
+                var fresh=Unit(b,pos);
+                var made=Unit(b,Point(arg));
+                var node=PlantOperations.Resolve(PlantPool.IsBoard(PlantOperations.Resolve(fresh)) || made!=null && b.Units.IndexOf(made)>b.Units.IndexOf(fresh)?made:fresh);
+                string stop=Snag(node);
+                if(stop==null && !node.IsOn)node.IsOn=true;
+                return "Connected to "+fresh.Name+"."+(stop==null?"":" It still "+stop+".");
+            }
+            if(op=="link" || op=="cut" || op=="fix"){
                 var here=b.ClimateAt(pos.x,pos.y,pos.z);
                 if(here==null)throw new InvalidOperationException("That is not climate equipment.");
+                if(op=="fix"){
+                    var torn=here.Is(ClimateMath.Vent) && Breakers.Friend(here.Owner,actor)?b.Torn(here):null;
+                    if(torn==null)return "";
+                    torn.Break=0;return "Duct repaired.";
+                }
                 if(op=="cut"){
                     if(!Breakers.Friend(here.Owner,actor))throw new InvalidOperationException("Only the owner can do that.");
                     int cuts=b.Unlink(here);
@@ -115,13 +146,24 @@ namespace Handyman {
             if(op=="offer"){
                 var p=arg.Split(',');
                 if(p.Length!=2)throw new InvalidOperationException("Pick a customer first.");
+                b.Company(actor,who.Name);
+                if(Whole(p[0])==0){
+                    b.Offer(actor,null,HandymanMod.Key(pos),Whole(p[1]));
+                    return "For sale. Anyone can sign up at this meter."+(UtilityBook.ShutOff?" The line turns on when they do.":"");
+                }
                 var target=who.Find(Whole(p[0]));
                 if(target==null || target.Id==null)throw new InvalidOperationException("That player went offline.");
                 var c=b.Offer(actor,target.Id.CombinedString,HandymanMod.Key(pos),Whole(p[1]));
-                target.Send((b.For(actor).Company??who.Name)+" offers you power, about "+Hourly(c.MicroCreditsPerWattTick)+" test credits an hour at 500 W. Open the meter or type /hm to answer.");
+                target.Send((b.For(actor).Company??who.Name)+" offers you power, about "+Hourly(c.MicroCreditsPerWattTick)+" Dukes an hour at 500 W. Open the meter or type /hm to answer.");
                 return "Offer sent to "+target.Name+".";
             }
+            if(op=="gate"){
+                bool open=arg=="1";
+                b.SwitchMeter(actor,HandymanMod.Key(pos),open);
+                return open?"This line is on. Whatever it feeds runs on you.":"This line is off.";
+            }
             if(op=="start"){
+                b.Company(actor,who.Name);
                 PlantOperations.Register(b,world,pos,who.Id,arg.Trim());
                 return arg.Trim()+" is ready. Add your machines on the right.";
             }
@@ -161,11 +203,16 @@ namespace Handyman {
                 if(op=="drop"){
                     var u=Unit(b,at);
                     if(u==null || u.Name!=home.Name)throw new InvalidOperationException("That machine is not part of this plant.");
-                    b.UnregisterUnit(actor,at.x,at.y,at.z);
+                    b.Bridge(actor,at.x,at.y,at.z);
                     return "Removed from "+home.Name+".";
                 }
-                if(op=="add")PlantOperations.Register(b,world,at,who.Id,home.Name);
                 var s=Source(at,actor);
+                if(op=="add"){
+                    // Run the wire from the nearest machine that is already connected.
+                    var close=b.Plant(home.Owner,home.Name).Where(u=>PlantOperations.Resolve(u)!=null).OrderBy(u=>(PlantOperations.At(u)-at).ToVector3().sqrMagnitude).First();
+                    PlantOperations.Register(b,world,at,who.Id,home.Name);
+                    if(close!=home)Unit(b,at).Wire=HandymanMod.Key(PlantOperations.At(close));
+                }
                 string snag=Snag(s);
                 if(snag==null && !s.IsOn)s.IsOn=true;
                 return (op=="add"?"Added to "+home.Name+".":"Started.")+(snag==null?"":" It still "+snag+".");
@@ -186,7 +233,7 @@ namespace Handyman {
             d["page"]=page;d["sheet"]=sheet.ToString();
             if(said!=null){d["said"]=said;d["said_rgb"]=ok?Good:Bad;}
             if(b==null){d["title"]="ACCOUNTS OFFLINE";d["next"]="The server paused all accounts. An administrator should check the log.";return d;}
-            if(page=="duct"){d["ok"]=ok?"true":"";return d;}
+            if(page=="duct" || page=="wire"){d["ok"]=ok?"true":"";return d;}
             string actor=who.Id.CombinedString;
             var me=b.For(actor);
             d["me"]=me.Company??who.Name;
@@ -196,11 +243,6 @@ namespace Handyman {
             else if(page=="climate")Air(b,actor,pos,sheet,d);
             else if(page=="meter")Meter(b,who,actor,pos,d);
             else Company(b,actor,sheet,d);
-            if(me.Company==null && page!="lines" && page!="climate" && (page!="meter" || d.ContainsKey("mine"))){
-                d["setup"]="Every plant belongs to a company. Pick a name customers will recognise.";
-                d["setup_head"]="NAME YOUR COMPANY";d["setup_btn"]="START COMPANY";d["setup_do"]="found";
-                d["next"]="Letters, numbers, - and _ only. 2 to 24 characters.";
-            }
             return d;
         }
 
@@ -228,7 +270,7 @@ namespace Handyman {
             d["main_btn"]=board.IsOn?"MAIN OFF":"MAIN ON";
             if(unit==null){
                 int n=b.Units.Where(u=>u.Owner==actor).Select(u=>u.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()+1;
-                d["setup"]="This switchboard joins every machine you add into one supply.";
+                d["setup"]="This switchboard joins every machine you wire to it into one supply.";
                 d["setup_head"]="NAME THIS PLANT";d["setup_btn"]="START PLANT";d["setup_do"]="start";d["setup_name"]="Plant-"+n;
                 d["next"]="Keep the suggested name or type your own.";
                 return;
@@ -257,9 +299,9 @@ namespace Handyman {
                 list.Add(new[]{s is PowerSolarPanel?"Solar array":s is PowerGenerator?"Generator":"Battery rack",N(Vector3.Distance(board.Position.ToVector3(),s.Position.ToVector3()))+" m away, not connected",New,"ADD","add:"+HandymanMod.Key(s.Position),Icon(s)});
             }
             Sheet(d,list,sheet);
-            d["list"]=joined+" machine"+(joined==1?"":"s")+" joined";
-            d["next"]=list.Count>joined?"Press ADD to join the machines standing nearby.":
-                joined==0?"Build a solar array, battery rack or generator within "+PlantPool.Range+" m, then add it here.":
+            d["list"]=joined+" machine"+(joined==1?"":"s")+" connected";
+            d["next"]=list.Count>joined?"Press ADD to connect the machines standing nearby, or run a wire from each with the wire tool.":
+                joined==0?"Build a generator, solar array or battery rack nearby and run a wire from it to this switchboard.":
                 !board.IsOn?"Close the main breaker to feed your lines.":
                 f.Budget==0?"Nothing is producing. Fix the machines marked red.":
                 tripped>0?"A breaker tripped. Press BREAKERS to see which line and why.":
@@ -385,8 +427,8 @@ namespace Handyman {
             foreach(var g in home.Where(p=>p.Is(ClimateMath.Vent)).GroupBy(p=>p.Room??p.X+"/"+p.Y+"/"+p.Z)){
                 var v=g.First();
                 vents+=g.Count();
-                string fault=v.Link==null?"No duct. Run one with the Duct Tool":Climate.RoomFault(v),colour=Good,detail;
-                if(v.Room==null || v.Link==null){detail=fault??"Measuring the room";colour=fault==null || fault.StartsWith("Meas")?Idle:Bad;if(colour==Bad)wrong++;}
+                string fault=b.Torn(v)!=null?"Duct broken. Click it with the Duct Tool":!b.Served(v)?"No duct from a unit yet. Use the Duct Tool":Climate.RoomFault(v),colour=Good,detail;
+                if(v.Room==null || !b.Served(v)){detail=fault??"Measuring the room";colour=fault==null || fault.StartsWith("Meas")?Idle:Bad;if(colour==Bad)wrong++;}
                 else{
                     detail=(near!=null && near.Room==v.Room?"Here: ":"")+F(v.Heat)+", "+N(v.Cells)+" m\u00b3, "+(v.Depth>=1?"underground, ":"")+(v.Gaps==0?"sealed":v.Gaps+(v.Gaps==1?" gap":" gaps")+" to the outside");
                     double lost=g.Average(p=>b.LossTo(p));
@@ -409,7 +451,7 @@ namespace Handyman {
             d["state"]=t==null?"NO THERMOSTAT":t.Mode==3?"SWITCHED OFF":way>0?"HEATING":way<0?"COOLING":"RESTING";
             d["state_rgb"]=t==null?Bad:way>0?"222,120,62":way<0?"98,170,214":Idle;
             bool heat=home.Any(p=>p.Is(ClimateMath.Pump) || p.Is(ClimateMath.Furnace)),cool=home.Any(p=>p.Is(ClimateMath.Pump) || p.Is(ClimateMath.Aircon));
-            d["next"]=t==null?"Not linked yet. Use the Duct Tool: pick a unit, then the thermostat, then each vent.":
+            d["next"]=t==null?"Not linked yet. Click the unit, the thermostat and each vent with the Duct Tool, in any order.":
                 !mine?"This home belongs to "+Who(b,part.Owner)+". You can look, but not touch.":
                 t.Mode==3?"Climate control is off. Press MODE to switch it on.":
                 units==0?"Link an air conditioner, heat pump or furnace with the Duct Tool.":
@@ -477,32 +519,39 @@ namespace Handyman {
                 d["deal"]="NO CUSTOMER";d["deal_rgb"]=Idle;
                 if(!selling){d["next"]="This line is not sold to anyone. Ask "+d["owner"]+" for an offer.";return;}
                 d["offer_on"]="true";
-                int n=0;
+                bool shut=b.Closed(key);
+                if(UtilityBook.ShutOff){d["gate_on"]="true";d["gate_do"]=shut?"gate:1":"gate:0";d["gate_btn"]=shut?"TURN LINE ON":"TURN LINE OFF";}
+                d["gate_note"]=shut?"This line is off":"This line is on, and nobody pays for it";
+                int n=1;
+                d["p0"]="Anyone";d["p0_id"]="0";
                 foreach(var p in Commands.Online())if(p.Id.CombinedString!=actor && n<16){d["p"+n]=p.Name;d["p"+n+"_id"]=p.Number.ToString();n++;}
                 d["people"]=n.ToString();
-                d["next"]=n==0?"A customer must be online to receive an offer.":"Pick a customer, set a price and send the offer.";
+                d["next"]="Set a price and put this line up for sale. Customers sign up here at the meter.";
                 return;
             }
             bool live=c.Status==ServiceAgreementStatus.Accepted;
-            d["deal"]=live?"SELLING POWER":"OFFER WAITING";d["deal_rgb"]=live?Good:Warn;
+            if(c.Public && !selling)buying=true; // Anyone but the seller may take it.
+            d["deal"]=c.Unpaid?"OFF, NOT PAID":live?"SELLING POWER":c.Public?"FOR SALE":"OFFER WAITING";d["deal_rgb"]=c.Unpaid?Bad:live?Good:Warn;
             if(!selling && !buying){d["next"]="This line already has a customer.";return;}
-            if(buying && live)d["deal"]="BUYING POWER";
+            if(buying && live && !c.Unpaid)d["deal"]="BUYING POWER";
             d["deal_on"]="true";
-            d["customer"]=buying?"You":Who(b,c.CustomerId);
-            d["price"]="About "+Hourly(c.MicroCreditsPerWattTick)+" credits an hour at 500 W";
-            d["now"]=live?N(net*c.MicroCreditsPerWattTick/Hour/UtilityBook.Unit)+" credits an hour right now":"Not billing yet";
-            d["paid"]=(c.TotalMicroCredits/(double)UtilityBook.Unit).ToString("N2",CultureInfo.InvariantCulture)+" credits for "+Kwh(c.TotalDeliveredWattTicks).ToString("N2",CultureInfo.InvariantCulture)+" kWh";
-            d["cap"]=c.LimitMicroCredits>0?"Stops at "+N(c.LimitMicroCredits/(double)UtilityBook.Unit)+" credits":"No spending limit";
-            d["end_btn"]=live?"END AGREEMENT":buying?"DECLINE":"WITHDRAW OFFER";d["end_do"]="!end:"+c.Number;
-            if(buying && !live){d["accept_on"]="true";d["accept_do"]="accept:"+c.Number;d["next"]="Set a spending limit if you want one, then accept.";}
-            else d["next"]=!live?"Waiting for "+d["customer"]+" to accept.":why==null?"Power is flowing and being billed.":"Connected. Billing resumes when something draws power.";
+            d["customer"]=c.Public?"Anyone":buying?"You":Who(b,c.CustomerId);
+            d["price"]="About "+Hourly(c.MicroCreditsPerWattTick)+" Dukes an hour at 500 W";
+            d["now"]=live?N(net*c.MicroCreditsPerWattTick/Hour/UtilityBook.Unit)+" Dukes an hour right now":"Not billing yet";
+            d["paid"]=(c.TotalMicroCredits/(double)UtilityBook.Unit).ToString("N2",CultureInfo.InvariantCulture)+" Dukes for "+Kwh(c.TotalDeliveredWattTicks).ToString("N2",CultureInfo.InvariantCulture)+" kWh";
+            d["cap"]=c.LimitMicroCredits>0?"Stops at "+N(c.LimitMicroCredits/(double)UtilityBook.Unit)+" Dukes":"No spending limit";
+            if(!(c.Public && buying)){d["end_btn"]=live?"END AGREEMENT":buying?"DECLINE":"STOP SELLING";d["end_do"]="!end:"+c.Number;d["end_on"]="true";}
+            if(buying)d["pay_on"]="true";
+            bool broke=UtilityBook.ShutOff && b.For(actor).Balance<UtilityBook.Unit;
+            if(buying && !live){d["accept_on"]="true";d["accept_do"]="accept:"+c.Number;d["next"]=broke?"Add some Dukes first. You only pay for the power you use.":"Set a spending limit if you want one, then sign up.";}
+            else d["next"]=c.Unpaid?buying?"Your balance is empty. Add Dukes to turn the power back on.":"The customer ran out of Dukes. The line turns on again when they pay.":!live?c.Public?"Waiting for a customer to sign up here.":"Waiting for "+d["customer"]+" to accept.":why==null?"Power is flowing and being billed.":"Connected. Billing resumes when something draws power.";
         }
 
         static readonly string[] Ranks={"APPRENTICE","LINE WORKER","OPERATOR","PLANT ENGINEER","GRID CHIEF"};
         static readonly double[] Steps={0,1,10,50,200};
         static void Company(UtilityBook b,string actor,int sheet,Dictionary<string,string> d){
             var me=b.For(actor);
-            d["title"]=me.Company==null?"NO COMPANY YET":me.Company.ToUpperInvariant();
+            d["title"]=me.Company==null?"YOUR COMPANY":me.Company.ToUpperInvariant();
             var sales=b.Contracts.Where(c=>c.OwnerId==actor).ToArray();
             var buys=b.Contracts.Where(c=>c.CustomerId==actor).ToArray();
             double kwh=Kwh(sales.Sum(c=>c.TotalDeliveredWattTicks));
@@ -519,13 +568,13 @@ namespace Handyman {
 
             var sources=b.Units.Where(u=>u.Owner==actor).Select(PlantOperations.Resolve).Where(s=>s!=null).ToArray();
             var goals=new[]{
-                me.Company!=null,sources.Any(PlantPool.IsBoard),
+                sources.Any(PlantPool.IsBoard),sources.Any(s=>!PlantPool.IsBoard(s)),
                 sources.Any(s=>s is PowerSolarPanel) && sources.Any(s=>s is PowerBatteryBank) && sources.Any(s=>s is PowerGenerator && !PlantPool.IsBoard(s)),
                 kwh>0 || sources.Any(s=>s.LastPowerUsed>0),sales.Any(c=>c.Status==ServiceAgreementStatus.Accepted || c.TotalDeliveredWattTicks>0),kwh>=1,
                 b.Projects.Any(p=>p.Owner==actor && p.Unit!=null)};
-            var text=new[]{"Start a company","Build and name a switchboard","Join sun, battery and generator","Send power down a line","Sign your first customer","Sell 1 kWh","Bring a power station back to life"};
-            var help=new[]{"","Craft a switchboard, place it and open it.","Add all three kinds of machine to one plant.","Wire a light or a meter to your switchboard and switch it on.","Place a meter on a line, open it and send an offer.","Keep a customer supplied. 500 W takes about two hours.",
-                "Finish a Restore Power job at an electric company. Stand by its running generator and type /hm inspect."};
+            var text=new[]{"Build a switchboard","Wire a machine to it","Combine sun, battery and generator","Send power down a line","Sign your first customer","Sell 1 kWh","Revive a power station"};
+            var help=new[]{"Craft a switchboard, place it and open it.","Run a wire from a generator, solar array or battery rack to the switchboard.","Wire all three kinds of machine to one plant.","Wire a light or a meter to your switchboard and switch it on.","Put a meter on a line, open it and set a price. Customers sign up at the meter.","Keep a customer supplied. 500 W takes about two hours.",
+                "Finish a Restore Power job at an electric company. Stand by its running generator and press REPORT."};
             int first=-1;
             for(int i=0;i<Goals;i++){
                 d["g"+i]=text[i];
@@ -539,9 +588,9 @@ namespace Handyman {
             var list=new List<string[]>();
             foreach(var c in b.Contracts.Where(c=>c.OwnerId==actor || c.CustomerId==actor).OrderBy(c=>c.Status==ServiceAgreementStatus.Cancelled).ThenByDescending(c=>c.Number)){
                 bool sell=c.OwnerId==actor,live=c.Status==ServiceAgreementStatus.Accepted,gone=c.Status==ServiceAgreementStatus.Cancelled;
-                string sum=N(c.TotalMicroCredits/(double)UtilityBook.Unit)+" credits";
-                list.Add(new[]{(sell?"To ":"From ")+Who(b,sell?c.CustomerId:c.OwnerId),gone?"Closed, "+sum:live?(sell?"Earned ":"Paid ")+sum:sell?"Waiting for an answer":"About "+Hourly(c.MicroCreditsPerWattTick)+" an hour at 500 W",
-                    gone?Idle:live?Good:Warn,gone?"":live || sell?"END":"ACCEPT",gone?"":live || sell?"!end:"+c.Number:"!accept:"+c.Number,"hm_deal"});
+                string sum=N(c.TotalMicroCredits/(double)UtilityBook.Unit)+" Dukes";
+                list.Add(new[]{sell && c.CustomerId==null?"For sale":(sell?"To ":"From ")+Who(b,sell?c.CustomerId:c.OwnerId),gone?"Closed, "+sum:c.Unpaid?"Off, not paid":live?(sell?"Earned ":"Paid ")+sum:sell?c.Public?"Waiting for a customer":"Waiting for an answer":"About "+Hourly(c.MicroCreditsPerWattTick)+" an hour at 500 W",
+                    gone?Idle:c.Unpaid?Bad:live?Good:Warn,gone?"":live || sell?"END":"ACCEPT",gone?"":live || sell?"!end:"+c.Number:"!accept:"+c.Number,"hm_deal"});
             }
             Sheet(d,list,sheet);
             d["list"]=list.Count==0?"No agreements yet":list.Count+" agreement"+(list.Count==1?"":"s");

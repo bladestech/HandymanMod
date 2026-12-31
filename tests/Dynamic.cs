@@ -40,6 +40,7 @@ public partial class Lab {
         book.Placed(key,"testSeller");
         var deal=book.Offer("testSeller","testBuyer",key,2);
         book.Accept("testBuyer",deal.Number);
+        MeterGate.Tick(book);
         g.MaxOutput=6;
         light.RequiredPower=7;
         g.hasChangesLocal=true;
@@ -242,7 +243,7 @@ public partial class Lab {
 
     void SharedSupply(UtilityBook book){
         const string seller="sharedSupplier";
-        book.Found(seller,"SharedGrid");
+        book.Found(seller,"SharedGrid");book.For(seller).Balance=1000*UtilityBook.Unit;
         var source=new PowerGenerator{MaxPower=15000,CurrentPower=15000,OutputPerFuel=11250,
             MaxOutput=16,CurrentFuel=10,isOn=true};
         var meters=new PowerItem[2];
@@ -255,6 +256,7 @@ public partial class Lab {
             meters[i]=m;source.Children.Add(m);
             string key=HandymanMod.Key(m.Position);
             book.Placed(key,seller);
+            book.For(buyers[i]).Balance=1000*UtilityBook.Unit;
             book.Accept(buyers[i],book.Offer(seller,buyers[i],key,rates[i]).Number);
         }
         // Expected downstream draw by customer, excluding the meter's own watt.

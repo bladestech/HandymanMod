@@ -60,6 +60,28 @@ static class SeasonCases {
         }
         Console.WriteLine("Longest open duct takes "+clock.ElapsedMilliseconds/2+" ms");
         Check(clock.ElapsedMilliseconds<3000,"and quickly");
+        Notices();
         return n;
+    }
+
+    // What a player is told about the season, once per key.
+    static void Notices(){
+        string key;
+        string t=Seasons.Notice(0.5,7,null,out key);
+        Check(t!=null && key=="0" && t.Contains("It is summer") && t.Contains("Winter comes in about 14 days"),"first sight in summer says when winter comes");
+        Check(Seasons.Notice(0.5,7,key,out key)==null && key=="0","the same season is not told twice");
+        t=Seasons.Notice(6.5,7,"0",out key);
+        Check(key=="0e" && t!=null && t.Contains("Autumn starts tomorrow"),"the last day of summer warns of autumn");
+        t=Seasons.Notice(7.2,7,"0e",out key);
+        Check(key=="1" && t!=null && t.StartsWith("Autumn is here"),"the first day of autumn is announced");
+        Check(Seasons.Notice(7.9,7,"1",out key)==null && key=="1","nothing more through autumn");
+        Check(Seasons.Notice(13.99,7,"1",out key)!=null && key=="1e","the last day of autumn gets its own key");
+        t=Seasons.Notice(14.5,7,null,out key);
+        Check(key=="2" && t!=null && t.Contains("Snow falls in the forest"),"first sight in winter warns about snow");
+        t=Seasons.Notice(0.5,1,null,out key);
+        Check(t!=null && key=="0","a one-day season gives a first notice");
+        t=Seasons.Notice(1.5,1,"0",out key);
+        Check(t!=null && key=="1","a one-day season is announced each new day");
+        Check(Seasons.Notice(1.9,1,"1",out key)==null && key=="1","a one-day season is silent for the rest of its day");
     }
 }

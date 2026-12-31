@@ -18,14 +18,15 @@ static class NoticeCases {
         b.Placed("m","S");
         b.Offer("S","C","m",100);
         Check(b.TakeNotices("S").Length==0 && b.TakeNotices("nobody").Length==0 && b.Accounts.Count==2,"reading creates nothing");
+        b.Deposit("C",500000);
         b.Accept("C",1,1);
-        Check(One(b,"S").Contains("accepted"),"supplier told of acceptance");
+        Check(One(b,"S").Contains("signed up"),"supplier told of acceptance");
         b.Deliver("m",10000);
         Check(b.TakeNotices("S").Length==0,"no notice while billing");
         b.Deliver("m",1);
         b.Save(path);b=UtilityBook.Load(path);
         string s=One(b,"S"),c=One(b,"C");
-        Check(s.Contains("spending limit") && s.Contains("still live and unbilled"),"supplier told of free delivery after reload");
+        Check(s.Contains("spending limit") && s.Contains("The line is off"),"supplier told the line is off after reload");
         Check(c.Contains("spending limit") && !c.Contains("unbilled"),"customer told billing stopped");
         b.Deliver("m",1);
         Check(b.TakeNotices("S").Length==0,"ended once");

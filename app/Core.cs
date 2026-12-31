@@ -23,7 +23,7 @@ namespace HandymanManager {
     // The four server rules. They live on the thermostat block, because servers send that file to every player.
     public sealed class Rules {
         public double Shelter=10;
-        public bool Comfort=true,Seasons=true;
+        public bool Comfort=true,Seasons=true,ShutOff=true,Hazards=true;
         public int SeasonDays=7;
         static readonly CultureInfo Plain=CultureInfo.InvariantCulture;
 
@@ -43,6 +43,7 @@ namespace HandymanManager {
             r.SeasonDays=Int32.TryParse(Read(b,"HmSeasonDays"),NumberStyles.None,Plain,out n) && n>=1 && n<=100?n:7;
             t=Read(b,"HmComfort");r.Comfort=t=="true";
             t=Read(b,"HmSeasons");r.Seasons=t=="true";
+            r.ShutOff=Read(b,"HmShutOff")!="false";r.Hazards=Read(b,"HmHazards")!="false";
             return r;
         }
         // Brings a player's choices into a newer copy. A rule the old copy never had keeps its new default.
@@ -54,6 +55,8 @@ namespace HandymanManager {
             if(Read(had,"HmComfort")!=null)next.Comfort=mine.Comfort;
             if(Read(had,"HmSeasons")!=null)next.Seasons=mine.Seasons;
             if(Read(had,"HmSeasonDays")!=null)next.SeasonDays=mine.SeasonDays;
+            if(Read(had,"HmShutOff")!=null)next.ShutOff=mine.ShutOff;
+            if(Read(had,"HmHazards")!=null)next.Hazards=mine.Hazards;
             next.Save(fresh);
         }
         public void Save(string file){
@@ -66,7 +69,8 @@ namespace HandymanManager {
             string b=found.Value;
             foreach(var p in new[]{
                 new[]{"HmShelter",Math.Round(Shelter,1).ToString("0.#",Plain)},new[]{"HmComfort",Comfort?"true":"false"},
-                new[]{"HmSeasons",Seasons?"true":"false"},new[]{"HmSeasonDays",SeasonDays.ToString(Plain)}}){
+                new[]{"HmSeasons",Seasons?"true":"false"},new[]{"HmSeasonDays",SeasonDays.ToString(Plain)},
+                new[]{"HmShutOff",ShutOff?"true":"false"},new[]{"HmHazards",Hazards?"true":"false"}}){
                 var at=Value(p[0]);
                 if(at.IsMatch(b))b=at.Replace(b,m=>m.Groups[1].Value+p[1]+m.Groups[3].Value,1);
                 else b=b.Insert(b.LastIndexOf("</block>",StringComparison.Ordinal),"  <property name=\""+p[0]+"\" value=\""+p[1]+"\"/>\n    ");

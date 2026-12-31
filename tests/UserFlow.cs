@@ -38,7 +38,7 @@ public partial class Lab {
         buyer.other=seller;
         seller.location=P(0).ToVector3();
         buyer.Run("account","20");
-        seller.Run("company SunCurrent","Registered SunCurrent");
+        seller.Run("company SunCurrent","now SunCurrent");
         seller.Run("bind South","Only the owner");
         seller.Run("meter","within four blocks");
         seller.location=P(1).ToVector3();
@@ -51,18 +51,23 @@ public partial class Lab {
         seller.Run("offer 20 101","1 to 100");
         seller.Run("offer 20 7","Offered");
         var number=book.Contracts.Count;
-        Check(buyer.last.Contains("SunCurrent") && buyer.last.Contains("7 credits"),"customer receives offer");
+        Check(buyer.last.Contains("SunCurrent") && buyer.last.Contains("7 Dukes"),"customer receives offer");
         stranger.Run("show "+number,"Private agreement");
         stranger.Run("usage "+number,"Private agreement");
-        buyer.Run("usage "+number,"0.049 credits per 1000 updates");
+        buyer.Run("usage "+number,"0.049 Dukes per 1000 updates");
         Check(HandymanMod.Total(P(1))==707,"private price preview leaves usage unchanged");
         seller.Run("accept "+number,"Only the customer");
         buyer.Run("list","#"+number+" buy Pending");
+        MeterGate.Tick(book);
         for(int i=0;i<10;i++)g.Update();
+        Check(!Node(2).IsPowered && HandymanMod.Total(P(1))==707,"an offered line stays off until someone signs up");
         buyer.Run("statement","purchases 0,");
+        buyer.Run("accept "+number,"Add some Dukes");
+        book.For(buyer.Id.CombinedString).Balance=1000*UtilityBook.Unit;
         buyer.Run("accept "+number+" 5","Accepted");
+        MeterGate.Tick(book);g.Update();
         seller.Run("usage "+number,"Accepted | 7 W drawn");
-        for(int i=0;i<100;i++)g.Update();
+        for(int i=0;i<99;i++)g.Update();
         buyer.Run("show "+number,"0.0049 of 5");
         buyer.Run("statement","purchases 0.0049");
         seller.Run("statement","sales 0.0049");
@@ -75,5 +80,6 @@ public partial class Lab {
         book.Placed(key,"testSeller");
         book.Offer("testSeller","testBuyer",key,5);
         book.Accept("testBuyer",book.Contracts.Count);
+        MeterGate.Tick(book);g.Update();
     }
 }

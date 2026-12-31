@@ -17,7 +17,7 @@ static class BreakerCases {
         for(int n=0;n<50;n++){for(int i=0;i<10;i++)Is(!BreakerMath.Step(ref over,900,500),"surge");for(int i=0;i<10;i++)BreakerMath.Step(ref over,100,500);}
         Is(BreakerMath.Next(0,-1)==0 && BreakerMath.Next(5000,1)==5000 && BreakerMath.Next(500,1)==1000,"rating steps");
         var b=new UtilityBook();
-        b.Found("own","North");b.Placed("1,2,3","own");b.Accept("buy",b.Offer("own","buy","1,2,3",5).Number);b.TakeNotices("own");b.TakeNotices("buy");
+        b.Found("own","North");b.Placed("1,2,3","own");b.Deposit("buy",1);b.Accept("buy",b.Offer("own","buy","1,2,3",5).Number);b.TakeNotices("own");b.TakeNotices("buy");
         b.LimitLine("0,0,0","1,2,3",500);
         b.TripLine("0,0,0","1,2,3",620,"Line 1","East","own");
         var line=b.BreakerAt("0,0,0","1,2,3");

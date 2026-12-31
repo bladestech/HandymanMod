@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
@@ -20,13 +21,13 @@ namespace Handyman {
         internal static bool PlantBlock(int type){return type>0 && (type==GeneratorBlock || type==SwitchBlock || type==SolarBlock || type==BatteryBlock);}
         static string save,ledger;
         static float due,watch;
-        static bool patched;
+        static bool patched,warned;
         public void InitMod(Mod mod) {
             // Block models load before the world starts, on clients as well as servers.
             GridModels.Folder=Path.Combine(mod.Path,"Models");
             Sounds.Folder=Path.Combine(mod.Path,"Sounds");
             var client=new Harmony("handyman.models");
-            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table)})
+            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches))
                 client.CreateClassProcessor(t).Patch();
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.ChatMessage.RegisterHandler(Commands.Chat);
@@ -52,12 +53,15 @@ namespace Handyman {
                 Breakers.Reset();
                 Climate.Reset();
                 Outdoors.Reset();
+                MeterGate.Reset();
+                Hazards.Reset();
                 if(!patched) {
                     new Harmony("handyman.electricity").PatchAll(typeof(HandymanMod).Assembly);
                     patched=true;
                 }
                 Changed=false;
                 Reconcile();
+                if(Book.Old)PlantOperations.Neaten(Book);
                 due=Time.realtimeSinceStartup+30;
                 Debug.Log("[Handyman] Meters ready");
             } catch(Exception e) {Book=null;Store=null; Debug.LogError("[Handyman] Meters disabled "+e);}
@@ -114,10 +118,14 @@ namespace Handyman {
             Gauges.Tick();
             Climate.Tick();
             Outdoors.Tick();
+            if(Book!=null)try{MeterGate.Tick(Book);Hazards.Tick();}
+            catch(Exception e){if(!warned){warned=true;Debug.LogWarning("[Handyman] A shut-off or storm step failed. "+e);}}
             if(Book!=null && Time.realtimeSinceStartup>=watch){
                 watch=Time.realtimeSinceStartup+2;
                 try{
                     if(Breakers.Prune(Book))Changed=true;
+                    if(Book.Resume())Changed=true;
+                    if(Outdoors.Announce(Book))Changed=true;
                     if(PlantOperations.WatchFuel(Book))Changed=true;
                     if(Commands.DeliverNotices(Book,Commands.Online()))Changed=true;
                 }catch(Exception e){
@@ -153,7 +161,7 @@ namespace Handyman {
             string why=Measure(meter,out watts,out net);
             if(why!=null)return why;
             string text=watts+" W drawn, "+net+" W delivered";
-            if(rate>0)text+=" | "+UtilityBook.Credits(net*rate*1000)+" credits per 1000 updates at this load";
+            if(rate>0)text+=" | "+UtilityBook.Credits(net*rate*1000)+" Dukes per 1000 updates at this load";
             return text;
         }
         // Null means the numbers are live. Otherwise the reason there are none.

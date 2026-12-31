@@ -15,7 +15,7 @@ namespace Handyman {
             var suppliers=purchases.Where(c=>c.Status==ServiceAgreementStatus.Accepted);
             return (a.Company??"Personal")+" | "+live.Select(c=>c.CustomerId).Distinct().Count()+" customers, "+
                 suppliers.Select(c=>c.OwnerId).Distinct().Count()+" suppliers | lifetime sales "+Credits(sales.Sum(c=>c.TotalMicroCredits))+
-                ", purchases "+Credits(purchases.Sum(c=>c.TotalMicroCredits))+", balance "+Credits(a.Balance)+" test credits.";
+                ", purchases "+Credits(purchases.Sum(c=>c.TotalMicroCredits))+", balance "+Credits(a.Balance)+" Dukes.";
         }
 
         public string Page(string actor,int page){

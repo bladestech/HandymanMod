@@ -15,6 +15,7 @@ namespace Handyman {
         public string Link;  // A unit's thermostat, or the unit or vent that feeds this vent. Written x,y,z.
         public string Path;  // The corners of the duct that comes in here.
         public int Inside,Outdoors; // Metres of that duct.
+        public int Break;    // Where that duct broke, counted from 1 along its cells. Zero while it is whole.
         internal bool Is(string kind){return Kind==kind;}
     }
     public sealed class Room {
@@ -36,7 +37,7 @@ namespace Handyman {
         public const string Thermostat="thermostat",Vent="vent",Aircon="aircon",Pump="heatpump",Furnace="furnace";
         public static readonly string[] Kinds={Thermostat,Vent,Aircon,Pump,Furnace};
         public const int Reach=30,RoomLimit=1500,Coldest=50,Hottest=90,Idle=5;
-        public const double Wall=.0023,Gap=.5,PerVent=90,Tank=1000,Burn=.5;
+        public const double Wall=.0023,Gap=.5,PerVent=90,Tank=1000,Burn=.18;
         const double Over=.6; // Units run slightly past the target, then rest.
 
         // Degrees a roof and walls take off the weather. The stock game takes off 30, which leaves heating without a purpose.
@@ -146,14 +147,14 @@ namespace Handyman {
         ClimatePart Source(ClimatePart p){ClimatePart s;return p.Link!=null && climate.TryGetValue(p.Link,out s)?s:null;}
         static bool Fits(ClimatePart source,ClimatePart child){
             if(source==null || child.Is(ClimateMath.Thermostat))return false;
-            return child.Is(ClimateMath.Vent)?!source.Is(ClimateMath.Thermostat):source.Is(ClimateMath.Thermostat);
+            return child.Is(ClimateMath.Vent) || source.Is(ClimateMath.Thermostat); // A vent on a thermostat waits for a unit.
         }
         bool Loops(ClimatePart p){
             var at=p;
             for(int i=0;i<=Climate.Count;i++){at=Source(at);if(at==null)return false;if(at==p)return true;}
             return true;
         }
-        static void Loose(ClimatePart p){p.Link=p.Path=null;p.Inside=p.Outdoors=0;}
+        static void Loose(ClimatePart p){p.Link=p.Path=null;p.Inside=p.Outdoors=p.Break=0;}
         // Decides what a link between two machines means. The first is the one picked first.
         public void Match(string actor,ClimatePart a,ClimatePart b,out ClimatePart source,out ClimatePart child){
             Require(a!=null && b!=null,"That is not climate equipment.");
@@ -163,30 +164,96 @@ namespace Handyman {
             Require(x*x+y*y+z*z<=ClimateMath.Reach*ClimateMath.Reach,"Too far. The limit is "+ClimateMath.Reach+" m.");
             bool dialA=a.Is(ClimateMath.Thermostat),dialB=b.Is(ClimateMath.Thermostat),ventA=a.Is(ClimateMath.Vent),ventB=b.Is(ClimateMath.Vent);
             Require(!(dialA && dialB),"Link a unit or a vent, not two thermostats.");
-            Require(dialA || dialB || ventA || ventB,"Link each unit to the thermostat. Units on one thermostat share their ducts.");
-            if((dialA || dialB) && (ventA || ventB)){
-                // From the thermostat to a vent means from the nearest unit it controls.
-                var dial=dialA?a:b;child=ventA?a:b;
-                var to=child;
-                Require(Climate.Any(p=>!p.Is(ClimateMath.Vent) && Source(p)==dial),"Link an air conditioner, heat pump or furnace to this thermostat first.");
-                source=Climate.Where(p=>!p.Is(ClimateMath.Vent) && Source(p)==dial && Apart(p,to)<=ClimateMath.Reach*ClimateMath.Reach).OrderBy(p=>Apart(p,to)).FirstOrDefault();
-                Require(source!=null,"Every unit on this thermostat is over "+ClimateMath.Reach+" m from that vent. Link it from a closer vent.");
-                return;
-            }
-            if(dialA || dialB){source=dialA?a:b;child=dialA?b:a;return;}
             if(ventA && ventB){
-                // Carry on from whichever vent already has air.
-                bool swap=Source(a)==null && Source(b)!=null;
+                // Carry on from whichever vent already has a duct or wire. Neither needs one yet.
+                bool swap=Feed(a)==null && Feed(b)!=null;
                 source=swap?b:a;child=swap?a:b;
-                Require(Source(source)!=null,"Run a duct from a unit to the first vent.");
-                for(var at=source;at!=null;at=Source(at))Require(at!=child,"That would feed the duct back into itself.");
+                // Two runs without air may be joined from either end, but never into a loop.
+                Require(!Run(source).Contains(child) && !(Feed(child)==null && Run(child).Contains(source)),"That would feed the duct back into itself.");
                 return;
             }
-            source=ventA?b:a;child=ventA?a:b;
+            if(dialA || dialB){
+                var dial=dialA?a:b;var to=dialA?b:a;
+                if(!to.Is(ClimateMath.Vent)){source=dial;child=to;return;}
+                var unit=Feed(to);
+                // The vent already has air, so what is missing is the wire to the unit behind it.
+                if(unit!=null && !unit.Is(ClimateMath.Thermostat) && Source(unit)==null){source=dial;child=unit;return;}
+                var units=Climate.Where(p=>!p.Is(ClimateMath.Vent) && Source(p)==dial).OrderBy(p=>Apart(p,to)).ToArray();
+                source=units.FirstOrDefault();child=to;
+                if(source==null){source=dial;return;} // It waits here for the first unit.
+                Require(Apart(source,to)<=ClimateMath.Reach*ClimateMath.Reach,"Every unit on this thermostat is over "+ClimateMath.Reach+" m from that vent. Link it from a closer vent.");
+                return;
+            }
+            if(ventA || ventB){
+                var vent=ventA?a:b;var unit=ventA?b:a;var feed=Feed(vent);
+                source=unit;child=vent;
+                if(feed==null || feed==unit)return;
+                if(feed.Is(ClimateMath.Thermostat)){if(Source(unit)!=feed){source=feed;child=unit;}return;}
+                Share(feed,unit,out source,out child);
+                return;
+            }
+            Share(a,b,out source,out child);
+        }
+        // Two units work together by sharing one thermostat.
+        void Share(ClimatePart a,ClimatePart b,out ClimatePart source,out ClimatePart child){
+            var da=Source(a);var db=Source(b);
+            Require(da!=null || db!=null,"Link one of these units to a thermostat first, then click the other.");
+            Require(da==null || db==null,da==db?"These units already share a thermostat.":"These units have different thermostats. Cut one of the links first.");
+            source=da??db;child=da==null?a:b;
+        }
+        // The unit behind a run of vents, or the thermostat it waits on. Null for ducts that lead nowhere yet.
+        internal ClimatePart Feed(ClimatePart vent){
+            var at=vent;
+            for(int i=0;at!=null && at.Is(ClimateMath.Vent) && i<=Climate.Count;i++)at=Source(at);
+            return at==null || at.Is(ClimateMath.Vent)?null:at;
+        }
+        // Air really arrives: a unit at the end and no broken duct on the way.
+        public bool Served(ClimatePart vent){
+            var unit=Feed(vent);
+            return unit!=null && !unit.Is(ClimateMath.Thermostat) && Torn(vent)==null;
+        }
+        // The nearest broken duct between this vent and its unit.
+        public ClimatePart Torn(ClimatePart vent){
+            int hops=0;
+            for(var at=vent;at!=null && at.Is(ClimateMath.Vent) && hops++<=Climate.Count;at=Source(at))if(at.Break>0)return at;
+            return null;
+        }
+        // Vents that were linked to this thermostat before it had a unit.
+        internal ClimatePart[] Waiting(ClimatePart dial){return Climate.Where(p=>p.Is(ClimateMath.Vent) && Source(p)==dial).ToArray();}
+        List<ClimatePart> Run(ClimatePart vent){
+            var run=new List<ClimatePart>();
+            for(var at=vent;at!=null && at.Is(ClimateMath.Vent) && run.Count<=Climate.Count;at=Source(at))run.Add(at);
+            return run;
+        }
+        // Air may enter a run at any vent, so the ducts before it turn around.
+        void Turn(ClimatePart vent){
+            var run=Run(vent);
+            for(int i=run.Count-1;i>0;i--){
+                var from=run[i-1];var to=run[i];
+                to.Link=Spot(from.X,from.Y,from.Z);
+                var way=DuctRoute.Read(from.Path);way.Reverse();
+                to.Path=DuctRoute.Write(way);to.Inside=from.Inside;to.Outdoors=from.Outdoors;
+                to.Break=from.Break==0?0:Math.Max(1,DuctRoute.Cells(way).Count+1-from.Break);
+            }
+            Loose(vent);
+        }
+        // Breaks every duct with a cell the caller picks. Returns the vents whose duct broke.
+        public List<ClimatePart> Break(Func<Cell,bool> hit){
+            var list=new List<ClimatePart>();
+            foreach(var p in Climate){
+                if(p.Path==null || p.Break>0 || !p.Is(ClimateMath.Vent))continue;
+                var way=DuctRoute.Cells(DuctRoute.Read(p.Path));
+                int at=way.FindIndex(c=>hit(c));
+                if(at<0)continue;
+                p.Break=at+1;list.Add(p);
+            }
+            return list;
         }
         static long Apart(ClimatePart a,ClimatePart b){long x=a.X-b.X,y=a.Y-b.Y,z=a.Z-b.Z;return x*x+y*y+z*z;}
         public void Join(ClimatePart source,ClimatePart child,string path,int inside,int outdoors){
             Require(Fits(source,child),"Those two do not connect.");
+            if(child.Is(ClimateMath.Vent) && Source(child)!=null && Feed(child)==null)Turn(child);
+            child.Break=0;
             child.Link=Spot(source.X,source.Y,source.Z);child.Path=path;child.Inside=inside;child.Outdoors=outdoors;
         }
         // Takes off every wire and duct that touches this machine. Returns how many.

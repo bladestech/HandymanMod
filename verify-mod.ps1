@@ -63,7 +63,7 @@ foreach($test in 'ok separate exterior chunk','ok reset replaced interior block'
     if($exterior -notcontains "[lab] $test"){throw "Missing $test"}
 }
 foreach($test in 'ok ledger before power after restart','ok ledger during outage','ok outage persisted','ok ledger interrupted restart',
-    'ok ledger outage after restart','ok ledger reconnect alone','ok ledger after reconnect','ok limit ends billing, power stays on',
+    'ok ledger outage after restart','ok ledger reconnect alone','ok ledger after reconnect','ok limit ends billing and switches the line off','ok no Dukes, no power, no overdraft','ok paying turns it back on',
     'ok both parties told, third party not','ok low fuel delivered once','ok dry bank delivered'){
     if($branches -notcontains "[lab] $test"){throw "Missing $test"}
 }
@@ -85,7 +85,14 @@ foreach($test in 'ok a wall separates two rooms','ok only the heat pump works in
     "ok the game's own temperature call is connected",'ok removed equipment is forgotten','ok a vent outdoors says so','ok equipment and fuel survive a restart','ok wiring survives'){
     if($rooms -notcontains "[lab] $test"){throw "Missing $test"}
 }
-foreach($test in '^\[lab\] ok joined rooms mix their air ','^\[lab\] ok a \d+ W supply cools the home','^\[lab\] ok the furnace covers a weak supply'){if(!($rooms -match $test)){throw "Missing $test"}}
+foreach($test in 'ok a blast breaks the duct for every vent behind it','ok one click repairs it','ok a smashed ceiling brings the duct down',
+    'ok taking a block away gently leaves the duct alone','ok only long spans are at risk','ok only the long span falls','ok a fallen line is reported'){
+    if($rooms -notcontains "[lab] $test"){throw "Missing $test"}
+}
+foreach($test in 'ok a first wire starts the company and the plant','ok machines chain through each other','ok Dukes come out of the pack','ok nothing flows before somebody signs up'){
+    if($pages -notcontains "[lab] $test"){throw "Missing $test"}
+}
+foreach($test in '^\[lab\] ok joined rooms mix their air ','^\[lab\] ok a \d+ W supply cools the home','^\[lab\] ok the furnace covers a weak supply','^\[lab\] ok a storm catches the long line'){if(!($rooms -match $test)){throw "Missing $test"}}
 $rooms|Set-Content research\climate.txt
 $trips|Set-Content research\breakers.txt
 $plant|Set-Content research\plant.txt

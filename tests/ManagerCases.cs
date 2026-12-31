@@ -50,21 +50,21 @@ static class ManagerCases {
         // Settings.
         string file=Game.RulesFile(ours),before=File.ReadAllText(file);
         var r=Rules.From(file);
-        Is(r.Shelter==10 && r.Comfort && r.Seasons && r.SeasonDays==7,"reads the shipped settings");
+        Is(r.Shelter==10 && r.Comfort && r.Seasons && r.SeasonDays==7 && r.ShutOff && r.Hazards,"reads the shipped settings");
         r.Save(file);Is(File.ReadAllText(file)==before,"saving without a change leaves the file alone");
-        r.Shelter=22.5;r.Comfort=false;r.Seasons=false;r.SeasonDays=14;
+        r.Shelter=22.5;r.Comfort=false;r.Seasons=false;r.SeasonDays=14;r.ShutOff=false;r.Hazards=false;
         var was=System.Threading.Thread.CurrentThread.CurrentCulture;
         System.Threading.Thread.CurrentThread.CurrentCulture=new System.Globalization.CultureInfo("de-DE"); // Commas for decimals.
         r.Save(file);var back=Rules.From(file);
         System.Threading.Thread.CurrentThread.CurrentCulture=was;
-        Is(back.Shelter==22.5 && !back.Comfort && !back.Seasons && back.SeasonDays==14,"settings survive saving in any language");
+        Is(back.Shelter==22.5 && !back.Comfort && !back.Seasons && back.SeasonDays==14 && !back.ShutOff && !back.Hazards,"settings survive saving in any language");
         string[] x=before.Split('\n'),y=File.ReadAllText(file).Split('\n');
-        Is(x.Length==y.Length && Enumerable.Range(0,x.Length).Count(i=>x[i]!=y[i])==4 && y.Any(l=>l.Contains("value=\"22.5\"")),"only the four settings change, "+Enumerable.Range(0,Math.Min(x.Length,y.Length)).Count(i=>x[i]!=y[i]));
+        Is(x.Length==y.Length && Enumerable.Range(0,x.Length).Count(i=>x[i]!=y[i])==6 && y.Any(l=>l.Contains("value=\"22.5\"")),"only the six settings change, "+Enumerable.Range(0,Math.Min(x.Length,y.Length)).Count(i=>x[i]!=y[i]));
         foreach(var bad in new Action[]{()=>r.Shelter=31,()=>r.Shelter=Double.NaN,()=>{r.Shelter=5;r.SeasonDays=0;},()=>r.SeasonDays=101}){bad();Is(Refused(()=>r.Save(file))!=null,"refuses impossible settings");}
         Is(!Directory.GetFiles(Path.GetDirectoryName(file)).Any(f=>f.EndsWith(".new")),"no temporary files stay");
         // Updating keeps them, from a folder or the released zip.
         g.Install(real);back=Rules.From(file);
-        Is(back.Shelter==22.5 && back.SeasonDays==14 && !back.Seasons,"an update keeps the settings");
+        Is(back.Shelter==22.5 && back.SeasonDays==14 && !back.Seasons && !back.ShutOff && !back.Hazards,"an update keeps the settings");
         string pack=Path.Combine(top,"Handyman-1.zip");
         string stage=Path.Combine(top,"stage");Directory.CreateDirectory(stage);
         foreach(var f in Directory.GetFiles(real,"*",SearchOption.AllDirectories)){string to=Path.Combine(stage,"Handyman",f.Substring(real.TrimEnd('\\').Length+1));Directory.CreateDirectory(Path.GetDirectoryName(to));File.Copy(f,to);}
@@ -72,9 +72,9 @@ static class ManagerCases {
         g.Install(pack);
         Is(Rules.From(file).Shelter==22.5 && !File.Exists(Path.Combine(root,"Mods","README.md")),"installs from the released zip");
         string old=File.ReadAllText(file);
-        File.WriteAllText(file,System.Text.RegularExpressions.Regex.Replace(old,"\\s*<property name=\"HmSeason[^>]*/>",""));
+        File.WriteAllText(file,System.Text.RegularExpressions.Regex.Replace(old,"\\s*<property name=\"Hm(Season|ShutOff|Hazards)[^>]*/>",""));
         g.Install(real);back=Rules.From(file);
-        Is(back.Shelter==22.5 && !back.Comfort && back.Seasons && back.SeasonDays==7,"settings an older version lacked get their defaults");
+        Is(back.Shelter==22.5 && !back.Comfort && back.Seasons && back.SeasonDays==7 && back.ShutOff && back.Hazards,"settings an older version lacked get their defaults");
         // On and off.
         g.Switch(g.Handyman(),false);
         Is(!g.Handyman().On && !Directory.Exists(Path.Combine(root,"Mods","Handyman")) && Directory.Exists(Path.Combine(root,Game.Away,"Handyman")),"off moves it out of the game's sight");

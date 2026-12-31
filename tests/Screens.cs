@@ -71,6 +71,12 @@ public class Lab:IModApi {
         Debug.Log("[lab] "+who.name+" "+page+" "+act+" > "+said+" | "+(d.ContainsKey("next")?d["next"]:""));
         return d;
     }
+    void Tool(Fake who,int where,string act,bool ok=true){
+        var was=who.at;who.at=at[where].ToVector3();
+        var d=Panel.Handle(HandymanMod.Book,who,"wire",at[where],0,act);who.at=was;
+        Debug.Log("[lab] "+who.name+" wire tool "+act+" > "+d["said"]);
+        if((d["ok"]=="true")!=ok)throw new Exception(act+" answered "+d["said"]);
+    }
     static string Row(Dictionary<string,string> d,string label){
         for(int i=0;i<Panel.Rows;i++)if(d.ContainsKey("r"+i+"_btn") && d["r"+i+"_btn"]==label)return d["r"+i+"_do"];
         return null;
@@ -115,8 +121,18 @@ public class Lab:IModApi {
         yield return Interface();
 
         yield return Show("1_company_new","company",-1,Press(owner,"company",-1,null));
-        Press(owner,"company",-1,"found:x",false);
-        Press(owner,"company",-1,"found:NorthGrid");
+        // The wire tool sets up everything by itself: company, plant and connection, from either end.
+        Tool(owner,3,"wire:"+HandymanMod.Key(at[0]));
+        Check(HandymanMod.Book.For(owner.id.CombinedString).Company=="Riley-Power" && HandymanMod.Book.Units.Count==2,"a first wire starts the company and the plant");
+        Tool(owner,3,"wire:"+HandymanMod.Key(at[1]));Tool(owner,2,"wire:"+HandymanMod.Key(at[1]));
+        Check(HandymanMod.Book.Units.Count==4 && HandymanMod.Book.Behind(HandymanMod.Book.Units[1]).Count==2,"machines chain through each other");
+        Tool(owner,2,"wire:"+HandymanMod.Key(at[3]),false);Tool(buyer,3,"unwire",false);Tool(buyer,1,"wire:"+HandymanMod.Key(at[0]),false);
+        Tool(owner,1,"unwire");
+        Check(HandymanMod.Book.Units.Count==2,"cutting a wire drops what was behind it "+HandymanMod.Book.Units.Count);
+        Tool(owner,3,"unwire");Tool(owner,3,"unwire",false);
+        HandymanMod.Book.Units.Clear();
+        Press(owner,"company",-1,"rename:x",false);
+        Press(owner,"company",-1,"rename:NorthGrid");
         yield return Show("2_plant_new","plant",0,Press(owner,"plant",0,null));
         Press(buyer,"plant",0,"start:Mine",false);
         var d=Press(owner,"plant",0,"start:East");
@@ -150,14 +166,27 @@ public class Lab:IModApi {
         Press(buyer,"meter",4,"offer:901,5",false);
         d=Press(owner,"meter",4,"offer:902,5");
         Check(buyer.heard.Contains("NorthGrid offers you power"),"customer hears about the offer");
-        int number=HandymanMod.Book.Contracts.Single().Number;
+        Press(buyer,"meter",4,"end:1");
+        // Put up for sale instead: anyone can sign up at the meter, once they have paid something in.
+        d=Press(owner,"meter",4,"offer:0,5");
+        yield return Show("5_meter_sale","meter",4,d);
+        MeterGate.Tick(HandymanMod.Book);Tick(2);
+        Check(!Node(5).IsPowered,"nothing flows before somebody signs up");
+        int number=HandymanMod.Book.Contracts.Last().Number;
         yield return Show("6_meter_accept","meter",4,Press(buyer,"meter",4,null));
         Press(owner,"meter",4,"accept:"+number+",0",false);
+        Press(buyer,"meter",4,"accept:"+number+",250",false);
+        Press(buyer,"meter",4,"pay:500,0",false);
+        d=Press(buyer,"meter",4,"pay:500,1200");Check(d["take"]=="500" && d["take_item"]=="casinoCoin","Dukes come out of the pack");
+        d=Press(buyer,"company",-1,"take:100");Check(d["take"]=="-100" && d["credits"]=="400","and can be taken out again");
+        Press(owner,"company",-1,"take:0",false);
         d=Press(buyer,"meter",4,"accept:"+number+",250");
+        MeterGate.Tick(HandymanMod.Book);
         Tick(400);
         yield return new WaitForSecondsRealtime(1);
         d=Press(owner,"meter",4,null);
-        Check(HandymanMod.Book.Contracts.Single().TotalMicroCredits>0,"billing runs after accepting");
+        Check(HandymanMod.Book.Contracts.Last().TotalMicroCredits>0,"billing runs after accepting");
+        yield return Show("7_meter_buyer","meter",4,Press(buyer,"meter",4,null));
         yield return Show("7_meter_live","meter",4,d);
         yield return Show("8_company","company",-1,Press(owner,"company",-1,null));
         string shop=HandymanMod.Key(at[7]),porch=HandymanMod.Key(at[8]),line=HandymanMod.Key(at[4]);
@@ -206,8 +235,8 @@ public class Lab:IModApi {
         WeatherManager.forceTemperature=-100;owner.at=spot;
         Press(buyer,"company",-1,"end:"+number);
         Press(owner,"company",-1,"end:"+number,false);
-        Check(HandymanMod.Book.Contracts.Single().Status==ServiceAgreementStatus.Cancelled,"either side can end it");
-        foreach(var a in new[]{"","main:","add:1,2","add:x,y,z","offer:","accept:","end:-1","drop:0,0,0","zzz","found:","offer:902,-4","accept:1,99999999999","flip:","flip:1,2","limit:1,2,3,x","name:1,2,3,a,b","target:","target:x","fuel:","fuel:1,2,3","fuel:1,2,3,-5"})
+        Check(HandymanMod.Book.Contracts.Last().Status==ServiceAgreementStatus.Cancelled,"either side can end it");
+        foreach(var a in new[]{"","main:","add:1,2","add:x,y,z","offer:","accept:","end:-1","drop:0,0,0","zzz","rename:","pay:","pay:1","pay:-5,5","pay:5,0","take:","take:-1","wire:","wire:1,2","gate:1","offer:902,-4","accept:1,99999999999","flip:","flip:1,2","limit:1,2,3,x","name:1,2,3,a,b","target:","target:x","fuel:","fuel:1,2,3","fuel:1,2,3,-5"})
             if(a!="" )Press(buyer,"plant",0,a,false);
         Check(true,"malformed buttons are refused");
     }

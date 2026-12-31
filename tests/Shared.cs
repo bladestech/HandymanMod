@@ -50,10 +50,11 @@ public partial class Lab : IModApi {
         var g=(PowerGenerator)Node(0);
         g.SetSlots(Enumerable.Range(0,g.Stacks.Length).Select(i=>new ItemStack(ItemClass.GetItem("smallEngine"),1)).ToArray());
         g.CurrentFuel=900;g.IsOn=true;
-        book.Found(Seller,"SharedGrid");
+        book.Found(Seller,"SharedGrid");book.For(Seller).Balance=1000*UtilityBook.Unit;
         for(int i=0;i<2;i++){
             string key=HandymanMod.Key(P(i+1));
             book.Placed(key,Seller);
+            book.For(buyers[i]).Balance=1000*UtilityBook.Unit;
             book.Accept(buyers[i],book.Offer(Seller,buyers[i],key,rates[i]).Number,i==1?(int?)1:null);
         }
     }
@@ -137,10 +138,21 @@ public partial class Lab : IModApi {
         Run(g,left);
         Check(book.Get("southUser",2).Status==ServiceAgreementStatus.Accepted && book.TakeNotices("southUser").Length==0,"limit not reached early");
         Run(g,1);
-        Check(book.Get("southUser",2).EndReason=="spending limit" && Node(4).IsPowered,"limit ends billing, power stays on");
+        MeterGate.Tick(book);Run(g,2);
+        Check(book.Get("southUser",2).EndReason=="spending limit" && !Node(4).IsPowered && Node(3).IsPowered,"limit ends billing and switches the line off");
         Check(book.Get("northUser",1).Status==ServiceAgreementStatus.Accepted,"other customer unaffected");
-        Check(book.TakeNotices(Seller).Single().Contains("still live and unbilled") && book.TakeNotices("southUser").Length==1
+        Check(book.TakeNotices(Seller).Single().Contains("The line is off") && book.TakeNotices("southUser").Length==1
             && book.TakeNotices("northUser").Length==0,"both parties told, third party not");
+        // An empty balance stops the power, and Dukes bring it back.
+        var north=book.For("northUser");long owed=north.Balance;north.Balance=5;
+        Run(g,1);MeterGate.Tick(book);Run(g,3);
+        Check(!Node(3).IsPowered && north.Balance==5 && book.Get("northUser",1).Unpaid && book.Get("northUser",1).Status==ServiceAgreementStatus.Accepted,"no Dukes, no power, no overdraft");
+        Check(book.TakeNotices("northUser").Length>0 && book.TakeNotices(Seller).Single().Contains("ran out of Dukes"),"both sides are told");
+        north.Balance=owed-UtilityBook.Unit*2;book.Deposit("northUser",2);MeterGate.Tick(book);Run(g,3);
+        Check(Node(3).IsPowered && !book.Get("northUser",1).Unpaid,"paying turns it back on");
+        book.TakeNotices("northUser");
+        book.SwitchMeter(Seller,HandymanMod.Key(P(2)),true);MeterGate.Tick(book);Run(g,2);
+        Check(Node(4).IsPowered,"the installer can open an unsold line");
 
         var op=new Listener("FuelOperator");
         string id=op.Id.CombinedString;
