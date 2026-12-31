@@ -116,9 +116,9 @@ namespace Handyman {
             if(flames.Length>0)Burn(running,r.A,dt);
             if(engine!=null)Engine(running,dt);
             for(int i=0;i<switches.Length;i++){
-                float want=(r.Lamps>>(16+i)&1)*Throw;
+                float want=(r.Lamps>>(16+i)&1)*(switches.Length==1?76:Throw); // One big lever swings further than a breaker.
                 if(thrown[i]==want)continue;
-                thrown[i]=Mathf.MoveTowards(thrown[i],want,dt*600);
+                thrown[i]=Mathf.MoveTowards(thrown[i],want,dt*(switches.Length==1?420:600));
                 switches[i].localEulerAngles=new Vector3(thrown[i],0,0);
             }
             foreach(var h in hands)Move(h,r,running,dt);

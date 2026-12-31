@@ -91,6 +91,7 @@ namespace Handyman {
             foreach(var p in lines.Keys.Where(c=>c.Parent==null).ToArray())lines.Remove(p);
             panels.RemoveWhere(p=>PowerManager.Instance.GetPowerItemByWorldPos(p.Position)!=p);
             return book.DropBreakers(b=>{
+                if(book.Parked(b))return false;
                 var child=HandymanMod.MeterNode(b.Line);
                 return child==null || !Has(child.Parent) || Key(child.Parent)!=b.Panel;
             });

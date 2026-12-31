@@ -8,6 +8,7 @@
 | HS-6 | Grid Solar Array | 3 x 1 x 3 |
 | HB-6 | Grid Battery Bank | 1 x 2 x 1 |
 | HX-9 | Plant Switchboard | 3 x 2 x 1 |
+| HP-2 | Transfer Switch | Wall |
 | HP-9 | Breaker Panel | Wall |
 | HM-07 | Electricity Service Meter | Wall |
 | HT-8 | Transmission Pole | 1 x 8 x 1 |

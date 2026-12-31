@@ -129,6 +129,8 @@ def climate():
     g = Face(BLACK, CHALK, True)
     for i, t in enumerate(['POWER', 'RUN', 'FAULT']): g.text(171+i*341, 64, t, 92, weight='Bold Condensed')
     g.text(512, 192, 'HEAT      COOL', 96, weight='Bold Condensed'); g.text(512, 448, 'POWER / RUN / FAULT', 96, weight='Bold Condensed')
+    # Transfer switch legends share the one free strip.
+    for x, t, px in ((128, 'HOME', 92), (384, 'GRID', 92), (768, 'HP-2 TRANSFER', 80)): g.text(x, 320, t, px, weight='Bold Condensed')
     # Rating plates and labels, two to a row in the lower half.
     def plate(i, name, what, lines, paper=(178, 176, 168)):
         x0, y0 = (i % 2)*512, 512+i//2*256; d = g.d; k = K

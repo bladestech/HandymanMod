@@ -44,7 +44,7 @@ Craft the equipment at a workbench. Recipes unlock with the game's own electrici
 | --- | --- |
 | 10 | Bulkhead light, vent, thermostat, Duct Tool |
 | 20 | Furnace, breaker panel, high bay and yard lights |
-| 30 | Switchboard, industrial generator, service meter, transmission pole and wire tool |
+| 30 | Switchboard, industrial generator, service meter, transfer switch, transmission pole and wire tool |
 | 40 | Solar array, air conditioner, heat pump |
 | 55 | Battery bank and Grid Cells |
 
@@ -58,6 +58,7 @@ Some recipes consume the matching stock item plus parts. Every placed machine ha
 | Plant Switchboard | One per plant. Combines every source wired to it within 40 m and feeds up to nine lines. |
 | Grid Solar Array | Up to 600 W in full daylight with six top quality solar cells. Covers 3 x 3 blocks. |
 | Grid Battery Bank | Up to 1,200 W from six top quality Grid Cells. Returns 80% of the energy it takes in. |
+| Transfer Switch HP-2 | Mounts on a wall. Runs a house on its own power and moves it to the grid when that runs low. Uses 1 W. |
 | Breaker Panel HP-9 | Mounts on a wall. Splits one line into nine, each with its own breaker. Works on any circuit, stock generators included. Uses 1 W. |
 | Transmission Pole HT-8 | Lattice mast that carries a line eight blocks up. Pair it with the Transmission Wire Tool for spans up to 100 m. Its lines stay in view and sag. Stock wires still show only with a wire tool in hand. Uses 1 W. |
 | Thermostat TH-1 | Wall control for a whole home. Runs the units linked to it with the Duct Tool, up to 30 m away. Needs no power wire. |
@@ -95,6 +96,27 @@ Every line leaving a switchboard or a breaker panel has its own breaker. Open th
 - If the supply itself is too small, the last lines go dark without tripping, and the screen says there is not enough power left.
 
 Breakers react to overloads only. The service meter handles customers who run out of Dukes.
+
+### Your own power first, the grid as backup
+
+A Transfer Switch HP-2 lets a house make its own power and buy only when it runs low.
+
+1. Hang the switch on a wall and wire your house, or its breaker panel, to it.
+2. With the stock wire tool, run one wire to the switch from your own switchboard and one from the service meter that sells you power. It works out which is HOME and which is GRID. A single stock generator, solar bank or battery bank also works as HOME.
+3. Press E on it to see both supplies, what the grid cost today, and how long everything lasts.
+
+On AUTO it uses the sun, then batteries down to a reserve, then the grid. Generators run only when the grid is down. The reserve starts at 20% and is kept for that moment. The house returns to its own power when the batteries are 30 points above the reserve, or as soon as the sun can carry it. Press CHANGE to run generators before buying from the grid.
+
+- HOME and GRID hold the switch on one side until you press AUTO. A held switch does not move, even if that side goes dark.
+- When the grid fails, runs out of paid Dukes or has its breaker opened, batteries take over within a second. A generator needs about five seconds.
+- You are billed only while the house is on the grid.
+- The whole house moves at once. For partial backup, put only the important lines behind the switch.
+- The lamps show which side has power to give. The lever shows which side is in use.
+- The cut tool removes the grid wire first, then the home wire.
+
+### Time left
+
+Screens show how long things last at the present load: batteries until empty or until they move you to the grid, batteries until full, generator and furnace fuel, and prepaid Dukes. The times are real hours and minutes, not game time, and they change with your load and the sun.
 
 ### Central climate control
 
@@ -224,17 +246,17 @@ The vanilla grid runs while a player is present anywhere on the server. Expect e
 
 ### Screens
 
-Press the use key on a switchboard, breaker panel, service meter or any climate machine to open its screen. The switchboard shows load, sun, battery and fuel, and lists the machines in the plant. The meter sells a line, signs customers up and takes payment. The company page holds your Dukes, your agreements and a job board that leads through the first plant. `/hm` alone opens it. The chat commands listed above keep working.
+Press the use key on a switchboard, breaker panel, transfer switch, service meter or any climate machine to open its screen. The switchboard shows load, sun, battery and fuel, and lists the machines in the plant. The meter sells a line, signs customers up and takes payment. The company page holds your Dukes, your agreements and a job board that leads through the first plant. `/hm` alone opens it. The chat commands listed above keep working.
 
 ## Test status
 
-Server-side tests simulate placement and invoke the game's electrical methods. A real client has loaded the show plant and displayed the models, lights and screens in a single-player world. That client has also cut and joined machines with the wire tool and moved Dukes in and out of the pack. Placing by hand, private replies and trading between two connected players are still untested. Direct operation of existing machinery remains in development.
+Server-side tests simulate placement and invoke the game's electrical methods. A real client has loaded the show plant and displayed the models, lights and screens in a single-player world. That client has also cut and joined machines with the wire tool and moved Dukes in and out of the pack. It has also hung a transfer switch, a meter and a breaker panel by hand, wired the switch and thrown it. Private replies and trading between two connected players are still untested. Direct operation of existing machinery remains in development.
 
 ## Original models
 
 ![Grid equipment rendered by the game engine](art/ingame/grid-equipment.jpg)
 
-The [HM-07 service meter](art/README.md) set the style for the rest of the set. All fifteen models ship in the package.
+The [HM-07 service meter](art/README.md) set the style for the rest of the set. All sixteen models ship in the package.
 
 ## Build from source
 
@@ -244,7 +266,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.2.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.3.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

@@ -143,6 +143,7 @@ public class Tour:IModApi {
             yield return new WaitForSecondsRealtime(1);
         }
         if(only=="skills"){yield return Skills(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="switch"){yield return Switch(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
         if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
@@ -292,10 +293,54 @@ public class Tour:IModApi {
     // The player's own wire tool on plant machines, the company's money, a torn duct and the unlock list.
     IEnumerator Use(EntityPlayerLocal me,int action,Vector3 eye,Vector3 aim){
         yield return Stand(me,eye,aim);
-        me.inventory.Execute(action,false);yield return null;me.inventory.Execute(action,true);
+        me.inventory.Execute(action,false,me.playerInput);yield return null;me.inventory.Execute(action,true,me.playerInput);
         yield return new WaitForSecondsRealtime(1.5f);
         var hit=me.HitInfo;
         Debug.Log("[tour] used "+me.inventory.holdingItem.GetItemName()+" "+action+" on "+GameManager.Instance.World.GetBlock(hit.hit.blockPos).Block.GetBlockName()+" part "+GameManager.Instance.World.GetBlock(hit.hit.blockPos).ischild);
+    }
+    Vector3 V(float x,float y,float z){return new Vector3(o.x+x,o.y+y,o.z+z);}
+    // The cabin's transfer switch: wired, thrown, read and placed by hand.
+    IEnumerator Switch(EntityPlayerLocal me){
+        var b=Handyman.HandymanMod.Book;var at=o+new Vector3i(21,2,-43);string key=at.x+","+at.y+","+at.z;
+        Func<Handyman.TransferSwitch> t=()=>b.TransferAt(key);
+        Action<string> tell=when=>{var n=Handyman.Transfer.Node(t());Debug.Log("[tour] "+when+": home "+(t().Home!=null)+" grid "+(t().Grid!=null)+" on "+(t().OnGrid?"GRID":"HOME")+" lit "+n.IsPowered+" load "+Handyman.Transfer.Load(n)+" mode "+t().Mode);};
+        tell("start");
+        var menu=new System.Collections.Generic.List<ItemClass>();
+        ItemClass.GetItemsAndBlocks(menu,-1,-1,null,null,false,EnumCreativeMode.Player,false,true,LocalPlayerUI.GetUIForPlayer(me).xui);
+        Debug.Log("[tour] creative menu holds "+menu.Count+", ours "+menu.Count(i=>i.GetItemName().StartsWith("hm",StringComparison.Ordinal))+", switch "+menu.Any(i=>i.GetItemName()=="hmTransferSwitch"));
+        yield return Stand(me,At(43,7,-25),At(33,1,-39));yield return Shoot("s1_cabin");
+        Vector3 eye=V(19.6f,3.0f,-42.2f),box=V(21.75f,2.5f,-42.5f);
+        yield return Stand(me,V(18.6f,3.0f,-43.2f),V(21.7f,2.5f,-41.9f));yield return Shoot("s2_wall");
+        yield return Stand(me,V(20.6f,2.75f,-42.9f),box);yield return Shoot("s3_home");
+        Handyman.XUiC_Console.Open(me,"transfer",at);yield return new WaitForSecondsRealtime(4);yield return Shoot("s4_screen");
+        LocalPlayerUI.GetUIForPlayer(me).windowManager.Close("hmConsole");yield return new WaitForSecondsRealtime(1);
+        Handyman.XUiC_Console.Send("transfer",at,"tmode:2");
+        bool heard=false;
+        for(int i=0;i<90;i++){foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && q.clip.name.Contains("transfer"))heard=true;yield return null;}
+        yield return new WaitForSecondsRealtime(2);tell("held on GRID, clunk heard "+heard);
+        yield return Stand(me,V(20.6f,2.75f,-42.9f),box);yield return Shoot("s5_grid");
+        Handyman.XUiC_Console.Send("transfer",at,"tmode:0");
+        me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("meleeToolWireTool"),1));me.inventory.SetHoldingItemIdx(1);yield return new WaitForSecondsRealtime(3);
+        yield return Use(me,0,eye,box);tell("cut once");
+        yield return Use(me,0,eye,box);tell("cut twice");
+        yield return Use(me,1,V(19.6f,3.0f,-40.2f),V(21.75f,2.5f,-40.5f));yield return Use(me,1,eye,box);tell("meter wired by hand");
+        yield return Shoot("s6_wired");
+        // A second one, hung on the wall by hand.
+        me.inventory.SetItem(2,new ItemStack(Block.GetBlockValue("hmTransferSwitch").ToItemValue(),1));me.inventory.SetHoldingItemIdx(2);yield return new WaitForSecondsRealtime(3);
+        int had=b.Transfers.Count;
+        yield return Use(me,1,V(19.8f,3.0f,-43.2f),V(22.0f,2.5f,-43.5f));yield return new WaitForSecondsRealtime(1);
+        var made=b.Transfers.Count>had?b.Transfers.Last():null;
+        Debug.Log("[tour] placed by hand "+(made!=null)+", mine "+(made!=null && made.Owner==Platform.PlatformManager.InternalLocalUserIdentifier.CombinedString)+(made==null?"":" at "+(made.X-o.x)+","+(made.Y-o.y)+","+(made.Z-o.z)));
+        string mine=Platform.PlatformManager.InternalLocalUserIdentifier.CombinedString;
+        for(int i=0;i<2;i++){
+            string n=i==0?"hmServiceMeter":"hmBreakerPanel";float z=i==0?-42.5f:-43.5f;var spot=o+new Vector3i(21,1,i==0?-43:-44);
+            me.inventory.SetItem(3+i,new ItemStack(Block.GetBlockValue(n).ToItemValue(),1));me.inventory.SetHoldingItemIdx(3+i);yield return new WaitForSecondsRealtime(3);
+            yield return Use(me,1,V(19.8f,2.6f,z+.2f),V(22.0f,1.5f,z));yield return new WaitForSecondsRealtime(4);
+            string who=i==0?b.Installer(spot.x+","+spot.y+","+spot.z):b.MachineOwner(spot.x,spot.y,spot.z);
+            Debug.Log("[tour] "+n+" by hand: there "+(GameManager.Instance.World.GetBlock(spot).Block.GetBlockName()==n)+", mine "+(who==mine));
+        }
+        yield return Stand(me,V(18.4f,3.0f,-44.6f),V(21.7f,2.2f,-42.6f));yield return Shoot("s7_placed");
+        Debug.Log("[tour] five seconds later: switches "+b.Transfers.Count+", meter "+(Handyman.HandymanMod.MeterNode(at.x+","+at.y+","+(at.z+2))!=null)+", lit "+Handyman.Transfer.Node(t()).IsPowered);
     }
     IEnumerator Wires(EntityPlayerLocal me){
         var b=Handyman.HandymanMod.Book;string id=Platform.PlatformManager.InternalLocalUserIdentifier.CombinedString;

@@ -130,6 +130,11 @@ namespace Handyman {
                 var node=PowerManager.Instance.GetPowerItemByWorldPos(p);
                 if(Breakers.IsWallPanel(node))Add(node,at,made,list);
             }
+            foreach(var t in HandymanMod.Book.Transfers){
+                if((new Vector3(t.X,t.Y,t.Z)-at).sqrMagnitude>Sight*Sight)continue;
+                var node=Transfer.Node(t);
+                if(node!=null)Add(node,at,made,list);
+            }
             foreach(var c in HandymanMod.Book.Climate){
                 var p=Climate.At(c);
                 if(list.Count<200 && (p.ToVector3()-at).sqrMagnitude<=Sight*Sight)list.Add(new KeyValuePair<Vector3i,GridReading>(p,Climate.Read(HandymanMod.Book,c)));
@@ -155,6 +160,7 @@ namespace Handyman {
         }
         // Lamp order matches art/instruments.py.
         internal static GridReading Read(PowerItem item){
+            if(Transfer.Is(item))return Transfer.Read(item);
             var r=new GridReading();
             if(item.BlockID==HandymanMod.MeterBlock){
                 int watts,net;

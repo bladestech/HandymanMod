@@ -18,6 +18,12 @@
       <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
       <MaxVoices value="10"/><MaxRepeatRate value="0.01"/>
     </SoundDataNode>
+    <SoundDataNode name="hm_transfer">
+      <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
+      <AudioClip ClipName="hm:transfer"/>
+      <LocalCrouchVolumeScale value="1.0"/><CrouchNoiseScale value="0.5"/><NoiseScale value="1"/>
+      <MaxVoices value="6"/><MaxRepeatRate value="0.1"/>
+    </SoundDataNode>
     <SoundDataNode name="hm_aircon_start">
       <AudioSource name="@:Sounds/Prefabs/AudioSource_Generators.prefab"/>
       <AudioClip ClipName="hm:aircon_start"/>

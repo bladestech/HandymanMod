@@ -95,6 +95,18 @@ The owner asked for breaker panels and chose manual reset after a trip. src/Brea
 
 If accounting is suspended, breakers keep their last known state. Breakers never act on unpaid bills. Automatic disconnection is still the owner's decision.
 
+## Transfer switch
+
+The owner asked for homes that run on their own power and use the grid only when that runs out, in the order real homes use: sun, batteries down to a reserve, grid, then generators. `OffGrid` on a switch puts generators before the grid. src/TransferBook.cs holds the saved records and `TransferMath`, which decides without game code. src/Transfer.cs moves the house by really re-parenting the switch, so meters, breakers and pools need no special cases. src/TransferPage.cs fills the screen, lamps and lever.
+
+- The game never tells an old source that a child left. `Hook` marks the old parent changed first, or the old meter keeps billing.
+- The resting input exists only in our book. Clients see its wire through the plant cable list. Breaker records are keyed by panel and line, so both feeders keep theirs, and `Breakers.Prune` skips resting lines.
+- A metered path is GRID and anything else is HOME. A second wire of the same kind takes the free side.
+- A wall block has no power item until a wire first touches it. Use `Transfer.Gone` before forgetting an owner and `Transfer.Ready` before wiring. Labs that call `InitializePowerData` themselves hide this, so `play.ps1 -Photo -Only switch` hangs the boxes by hand in a real client.
+- The stock wire tool can fire twice for one press. One press cuts one wire, and a repeated connection just confirms.
+- The show plant computes block support after building and asks the game's physics whether anything would fall. Before that its cabin came down when something was hung on it.
+- `Until` and `Lasts` give the times on the screens. tests/Transfer.cs checks each one against a minute of real use.
+
 ## Climate control
 
 `src/ClimateBook.cs` holds the rules without any game code: heat loss, unit output, sharing and saved records. `src/Climate.cs` reads the world: it floods a room from its vent, checks doors and gaps, reads the biome weather and sets each unit's `RequiredPower`. Equipment joins the nearest thermostat of the same owner within 30 m.

@@ -14,6 +14,10 @@ namespace Handyman {
             string name=b==null?null:b.GetBlockName();
             return name=="hmSwitchboard"?Kind.Board:name=="hmIndustrialGenerator" || name=="hmGridSolar" || name=="hmGridBattery"?Kind.Source:Kind.None;
         }
+        static bool Is(TileEntityPowered t,string name){
+            var b=t==null || t.GetChunk()==null?null:t.GetChunk().GetBlock(t.localChunkPos).Block;
+            return b!=null && b.GetBlockName()==name;
+        }
         static bool Joins(TileEntityPowered a,TileEntityPowered b){
             var x=Of(a);var y=Of(b);
             return x!=Kind.None && y!=Kind.None && !(x==Kind.Board && y==Kind.Board);
@@ -26,7 +30,7 @@ namespace Handyman {
         internal static class Connect {
             static bool Prefix(TileEntityPowered __instance,IPowered __0){
                 var from=__0 as TileEntityPowered;
-                if(!Joins(__instance,from))return true;
+                if(!Joins(__instance,from) && !(from!=null && Is(__instance,"hmTransferSwitch")))return true;
                 XUiC_Console.Send("wire",__instance.ToWorldPos(),"wire:"+HandymanMod.Key(from.ToWorldPos()));
                 return false;
             }
@@ -34,7 +38,7 @@ namespace Handyman {
         [HarmonyPatch(typeof(TileEntityPowered),"RemoveParentWithWiringTool")]
         internal static class Disconnect {
             static bool Prefix(TileEntityPowered __instance){
-                if(Of(__instance)!=Kind.Source || !DuctView.Wired(__instance.ToWorldPos()))return true;
+                if(!Is(__instance,"hmTransferSwitch") && (Of(__instance)!=Kind.Source || !DuctView.Wired(__instance.ToWorldPos())))return true;
                 XUiC_Console.Send("wire",__instance.ToWorldPos(),"unwire");
                 return false;
             }

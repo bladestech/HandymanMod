@@ -157,6 +157,7 @@ namespace Handyman {
                 Require(!String.IsNullOrWhiteSpace(m.Owner) && !b.machines.ContainsKey(Spot(m.X,m.Y,m.Z)),"Invalid machine owner.");
                 b.machines.Add(Spot(m.X,m.Y,m.Z),m);
             }
+            b.IndexTransfers();
             b.IndexBreakers();
             b.IndexClimate();
             var positions=new HashSet<string>();

@@ -168,6 +168,8 @@ namespace Handyman {
             internal int Budget,Used,Sun,SunMax,SunCount,Cell,CellMax,CellCount,Fuel,FuelMax,FuelCount;
             internal double Left,Size,Tank,TankMax,Joules; // Joules counts watt-updates still in the tanks.
             internal double Stored; // Watt-updates the batteries can still return.
+            internal double Room;   // Watt-updates of spare power that would fill them.
+            internal int Charging {get{return Math.Max(0,Sun+Cell+Fuel-Used);}}
             internal bool Shed;
         }
         internal static void Cells(PowerSource bank,ref double left,ref double size){
@@ -192,6 +194,7 @@ namespace Handyman {
                     double left=0;
                     Cells(n,ref left,ref f.Size);
                     f.Left+=left;f.Stored+=left*((PowerBatteryBank)n).OutputPerCharge;
+                    f.Room+=n.Stacks.Where(s=>!s.IsEmpty()).Sum(s=>(double)s.itemValue.UseTimes)*PoolMath.ChargeCost(((PowerBatteryBank)n).OutputPerCharge);
                     f.Cell+=n.LastPowerUsed;f.CellMax+=m.capacity;f.CellCount++;
                 }
             }

@@ -87,6 +87,19 @@
       <property name="RequiredPower" value="1"/>
       <property name="DescriptionKey" value="hmBreakerPanelDesc"/>
     </block>
+    <block name="hmTransferSwitch">
+      <property name="Extends" value="electricwirerelay"/>
+      <property name="CustomIcon" value="hmTransferSwitch"/>
+      <property name="CustomIconTint" value="FFFFFF"/>
+      <property name="Class" value="Handyman.TransferSwitch, Handyman"/>
+      <property name="Model" value="hm:HP2"/>
+      <property name="HmBase" value="@:Entities/Electrical/relayPrefab.prefab"/>
+      <property name="HandleFace" value="South"/>
+      <property name="HmOffset" value="0,0,-.5"/>
+      <property name="HmWire" value="0,-.45,-.43"/>
+      <property name="RequiredPower" value="1"/>
+      <property name="DescriptionKey" value="hmTransferSwitchDesc"/>
+    </block>
     <block name="hmServiceMeter">
       <property name="Extends" value="electricwirerelay"/>
       <property name="CustomIcon" value="hmServiceMeter"/>

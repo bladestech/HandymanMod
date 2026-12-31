@@ -60,6 +60,12 @@
       <ingredient name="resourceElectricParts" count="10"/>
       <ingredient name="resourceScrapPolymers" count="6"/>
     </recipe>
+    <recipe name="hmTransferSwitch" count="1" craft_area="workbench" tags="learnable,workbenchCrafting">
+      <ingredient name="resourceForgedSteel" count="4"/>
+      <ingredient name="resourceForgedIron" count="6"/>
+      <ingredient name="resourceElectricParts" count="15"/>
+      <ingredient name="resourceSpring" count="4"/>
+    </recipe>
     <recipe name="hmServiceMeter" count="1" craft_area="workbench" tags="learnable,workbenchCrafting">
       <ingredient name="electricwirerelay" count="1"/>
       <ingredient name="resourceElectricParts" count="5"/>

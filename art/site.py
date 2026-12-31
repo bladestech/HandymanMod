@@ -26,7 +26,7 @@ for k in range(8):
     im = Image.open(photos/f'site_snow{k}.png').convert('RGB').crop((0, 44, 1920, 1080))
     save(im, f'snow{k}', 1600, 74)
 save(Image.open(models/'hmSwitchboard_dials.png').convert('RGB'), 'Switchboard_dials', 1000, 84)
-for shot, name in (('c_climate', 'screen_climate'), ('9_breakers_plant', 'screen_breakers')):     # From the Screens test
+for shot, name in (('c_climate', 'screen_climate'), ('9_breakers_plant', 'screen_breakers'), ('d_transfer_home', 'screen_transfer')):     # From the Screens test
     save(Image.open(screens/f'{shot}.png').convert('RGB').crop((417, 225, 1502, 855)), name, 1085, 88)
 win = Image.open(window).convert('RGB'); pen = ImageDraw.Draw(win)
 pen.rectangle((284, 40, 896, 63), fill=(21, 21, 19))     # The test ran in a private folder. Show an ordinary one.

@@ -1,6 +1,6 @@
 # Builds and weathers the grid equipment into Handyman/Models.
 # Needs Sculta 0.4.7 and Python 3 with numpy, scipy and Pillow.
-param([string[]]$Only=@('HG30','HS6','HB6','HX9','HL1','HL2','HL3','HM07','HP9','HT8','HC5','HH7','HF4','HV2','TH1','GC1','LT1','DT1'),[string]$Sculta="$PSScriptRoot\..\run\sculta\sculta.exe")
+param([string[]]$Only=@('HG30','HS6','HB6','HX9','HL1','HL2','HL3','HM07','HP9','HP2','HT8','HC5','HH7','HF4','HV2','TH1','GC1','LT1','DT1'),[string]$Sculta="$PSScriptRoot\..\run\sculta\sculta.exe")
 $ErrorActionPreference='Stop'
 $work=New-Item -ItemType Directory -Force "$PSScriptRoot\..\run\art"
 $out=New-Item -ItemType Directory -Force "$PSScriptRoot\..\Handyman\Models"
@@ -30,7 +30,7 @@ if($bad){throw "$bad models failed"}
 # Three at a time. A 2048 bake needs roughly 1.5 GB.
 $queue=New-Object System.Collections.Queue
 foreach($n in $Only){
-    $kind=switch($n){'HL1'{'wall'}'HM07'{'wall'}'HP9'{'wall'}'HV2'{'wall'}'TH1'{'wall'}'HL2'{'ceiling'}default{'floor'}}
+    $kind=switch($n){'HL1'{'wall'}'HM07'{'wall'}'HP9'{'wall'}'HP2'{'wall'}'HV2'{'wall'}'TH1'{'wall'}'HL2'{'ceiling'}default{'floor'}}
     $queue.Enqueue(@($n,$(if($n -match '^(HL|HM|HP|HV|TH|GC|LT|DT)'){1024}else{2048}),$kind))
 }
 $running=@()

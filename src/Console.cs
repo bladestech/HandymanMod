@@ -201,6 +201,7 @@ namespace Handyman {
                 case "meter_on":return page=="meter" && Get("setup")==""?"true":"false";
                 case "company_on":return page=="company" && naming==null && Get("setup")==""?"true":"false";
                 case "climate_on":return page=="climate"?"true":"false";
+                case "transfer_on":return page=="transfer"?"true":"false";
                 case "lines_on":return page=="lines" && naming==null?"true":"false";
                 case "setup_on":return naming!=null || Get("setup")!=""?"true":"false";
                 case "naming_on":return naming!=null?"true":"false";
@@ -208,7 +209,7 @@ namespace Handyman {
                 case "setup_head":if(naming!=null)return naming=="company"?"NAME YOUR COMPANY":"NAME THIS LINE";break;
                 case "setup_btn":if(naming!=null)return "SAVE NAME";break;
                 case "device_on":return page!="company" || device!="company"?"true":"false";
-                case "device":return device=="meter"?"METER":device=="lines"?"PANEL":device=="climate"?"CLIMATE":"PLANT";
+                case "device":return device=="meter"?"METER":device=="lines"?"PANEL":device=="climate"?"CLIMATE":device=="transfer"?"SWITCH":"PLANT";
                 case "mine_on":return Get("mine")!=""?"true":"false";
                 case "r0_can":case "r1_can":case "r2_can":case "r3_can":case "r4_can":case "r5_can":return Get(key.Substring(0,2)+"_btn")!=""?"true":"false"; // No empty button frames.
                 case "foot":return toastText!=""?toastText:Get("next");

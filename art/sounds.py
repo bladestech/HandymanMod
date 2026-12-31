@@ -324,6 +324,20 @@ def make_furnace(take):
     for at, a in ((1.7, .22), (2.6, .3), (3.9, .16), (4.7, .22)): e += clunk(r, m, at, a, ping, (0,))       # Hot metal ticking as it cools.
     return finish(loop, s, e, 100, .16)
 
+def make_transfer():
+    """One throw of the big switch: solenoid, spring, the blades landing, then the cabinet ringing down."""
+    r = np.random.default_rng(41); n = int(1.5*SR); t = np.arange(n)/SR
+    door = modes(r, 60, 95, 2600, .22, -5, 300); blades = modes(r, 46, 420, 7200, .09, -2, 1500); frame = modes(r, 24, 48, 420, .16, -3, 110)
+    pull = np.sin(2*np.pi*120*t)*ramp(t, (0, 0), (.01, 1), (.10, 1), (.115, 0), (2, 0)); pull = conv(pull+.3*np.sign(pull)*np.abs(pull)**3, door, False)
+    spring = np.zeros(n)
+    for f, a in ((610, 1), (1370, .6), (2440, .35), (3890, .2)): spring += a*np.sin(2*np.pi*f*t*(1+.004*np.sin(2*np.pi*17*t)))*np.exp(-np.maximum(t-.105, 0)/.07)*(t > .105)
+    x = .10*pull/np.abs(pull).max()+.035*spring
+    x += clunk(r, n, .100, .30, blades, (0, .012))                                  # The latch lets go.
+    x += clunk(r, n, .165, 1.0, frame, (0, .027, .046))+clunk(r, n, .165, .62, door, (0, .024, .043, .058))+clunk(r, n, .167, .34, blades, (0, .009, .021, .034))
+    x += clunk(r, n, .345, .12, blades, (0, .014))                                  # The solenoid drops back.
+    x = space(x, r, False, .14); x *= .80/np.abs(x).max(); f = int(.3*SR); x[-f:] *= np.linspace(1, 0, f)**2; x[:40] *= np.linspace(0, 1, 40)
+    return x
+
 # ---- joining and levels
 
 def loud(x):
@@ -349,7 +363,9 @@ def save(path, x):
 DEMO = False  # One joined file per machine, for listening outside the game.
 MAKERS = {'diesel': make_diesel, 'aircon': make_aircon, 'heatpump': make_heatpump, 'furnace': make_furnace}
 def build(a):
-    name, out = a; m, _, take = name.partition('_'); s, l, e = MAKERS[m](take) if take else MAKERS[m]()
+    name, out = a
+    if name == 'transfer': save(Path(out)/'transfer.wav', make_transfer()); return name
+    m, _, take = name.partition('_'); s, l, e = MAKERS[m](take) if take else MAKERS[m]()
     if take == 'b': name = m
     for p, x in (('start', s), ('loop', l), ('stop', e)): save(Path(out)/f'{name}_{p}.wav', x)
     if DEMO: save(Path(out)/f'demo_{name}.wav', np.concatenate([s, l, e]))
@@ -357,7 +373,7 @@ def build(a):
 
 if __name__ == '__main__':
     if sys.argv[-1] == 'dry': SQUEAK = 0.; sys.argv.pop()
-    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b']
+    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b', 'transfer']
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
         for n in p.map(build, [(k, out) for k in want]): print(n)

@@ -124,7 +124,7 @@ namespace Handyman {
         static Vector3 Clamp(Vector3i p,out bool known){
             var w=GameManager.Instance.World;
             var t=w==null?null:w.GetTileEntity(p) as TileEntityPowered;
-            known=t!=null;
+            known=t!=null && t.BlockTransform!=null; // The attachment point comes with the model. Until then the cable is drawn again.
             return Mid(p)+(known?t.GetWireOffset():Vector3.zero);
         }
         static void Return(IWireNode n){if(n!=null && n.GetGameObject()!=null && WireManager.HasInstance)WireManager.Instance.ReturnToPool(n);}

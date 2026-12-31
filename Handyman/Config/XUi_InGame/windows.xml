@@ -431,6 +431,87 @@
 <simplebutton depth="7" name="sheetNext" pos="988,-116" width="40" height="30" caption="&gt;" font_size="22"/>
 </rect>
 </rect>
+<rect name="transferPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_transfer_on}">
+<sprite depth="1" pos="12,-60" width="420" height="240" sprite="menu_empty" color="[darkGrey]" type="sliced"/>
+<sprite depth="2" pos="12,-60" width="420" height="240" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="12,-60" width="5" height="240" sprite="menu_empty" color="{hm_h_state_rgb}" type="sliced"/>
+<sprite depth="5" pos="28,-70" width="38" height="38" sprite="hm_batt" color="121,206,110"/>
+<label depth="6" pos="78,-74" width="160" height="32" text="HOME" font_size="28" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="240,-78" width="178" height="28" text="{hm_h_state}" font_size="24" color="{hm_h_state_rgb}" justify="right" overflow="ShrinkContent"/>
+<sprite depth="1" pos="12,-310" width="420" height="240" sprite="menu_empty" color="[darkGrey]" type="sliced"/>
+<sprite depth="2" pos="12,-310" width="420" height="240" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="12,-310" width="5" height="240" sprite="menu_empty" color="{hm_g_state_rgb}" type="sliced"/>
+<sprite depth="5" pos="28,-320" width="38" height="38" sprite="ui_game_symbol_electric_power" color="248,185,73"/>
+<label depth="6" pos="78,-324" width="160" height="32" text="GRID" font_size="28" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="240,-328" width="178" height="28" text="{hm_g_state}" font_size="24" color="{hm_g_state_rgb}" justify="right" overflow="ShrinkContent"/>
+<sprite depth="5" pos="32,-116" width="28" height="28" sprite="hm_sun" color="248,185,73"/>
+<label depth="6" pos="78,-118" width="160" height="26" text="Sun" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="320,-117" width="98" height="28" text="{hm_h_sun}" font_size="23" color="{hm_h_sun_rgb}" justify="right" overflow="ShrinkContent"/>
+<sprite depth="5" pos="32,-154" width="28" height="28" sprite="hm_batt" color="121,206,110"/>
+<label depth="6" pos="78,-156" width="160" height="26" text="Batteries" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="320,-155" width="98" height="28" text="{hm_h_cell}" font_size="23" color="{hm_h_cell_rgb}" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="196,-157" width="118" height="24" text="{hm_h_cell_time}" font_size="19" color="248,185,73" justify="right" overflow="ShrinkContent"/>
+<sprite depth="5" pos="32,-192" width="28" height="28" sprite="hm_gen" color="222,120,62"/>
+<label depth="6" pos="78,-194" width="160" height="26" text="Generators" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="320,-193" width="98" height="28" text="{hm_h_gen}" font_size="23" color="{hm_h_gen_rgb}" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="196,-195" width="118" height="24" text="{hm_h_gen_time}" font_size="19" color="248,185,73" justify="right" overflow="ShrinkContent"/>
+<sprite depth="4" pos="32,-238" width="386" height="14" sprite="menu_empty" color="28,28,26" type="sliced"/>
+<sprite depth="5" pos="32,-238" width="386" height="14" sprite="menu_empty" color="121,206,110" type="filled" fill="{hm_h_fill}"/>
+<sprite depth="4" pos="32,-254" width="386" height="5" sprite="menu_empty" color="28,28,26" type="sliced"/>
+<sprite depth="5" pos="32,-254" width="386" height="5" sprite="menu_empty" color="248,185,73" type="filled" fill="{hm_h_keep_fill}"/>
+<label depth="6" pos="32,-268" width="386" height="24" text="{hm_h_note}" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="32,-364" width="160" height="26" text="Supplier" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="190,-362" width="228" height="30" text="{hm_g_who}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="32,-402" width="160" height="26" text="Price" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="190,-400" width="228" height="30" text="{hm_g_rate}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="32,-440" width="160" height="26" text="Spent today" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="190,-438" width="228" height="30" text="{hm_g_today}" font_size="25" color="248,185,73" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="32,-478" width="160" height="26" text="Your Dukes last" font_size="21" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="190,-476" width="228" height="30" text="{hm_g_time}" font_size="25" color="248,185,73" justify="right" overflow="ShrinkContent"/>
+<label depth="6" pos="32,-514" width="386" height="24" text="{hm_g_note}" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<sprite depth="4" pos="432,-176" width="100" height="8" sprite="menu_empty" color="{hm_path_h_rgb}" type="sliced"/>
+<sprite depth="4" pos="432,-426" width="100" height="8" sprite="menu_empty" color="{hm_path_g_rgb}" type="sliced"/>
+<sprite depth="4" pos="524,-176" width="8" height="66" sprite="menu_empty" color="{hm_path_h_rgb}" type="sliced"/>
+<sprite depth="4" pos="524,-368" width="8" height="66" sprite="menu_empty" color="{hm_path_g_rgb}" type="sliced"/>
+<sprite depth="4" pos="576,-301" width="84" height="8" sprite="menu_empty" color="{hm_path_o_rgb}" type="sliced"/>
+<sprite depth="2" pos="480,-232" width="100" height="146" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="3" pos="480,-232" width="100" height="146" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="5" pos="521,-242" width="14" height="14" sprite="menu_empty" color="200,190,160"/>
+<sprite depth="5" pos="521,-354" width="14" height="14" sprite="menu_empty" color="200,190,160"/>
+<rect name="blade_h" pos="0,0" width="1040" height="604" depth="2" visible="{hm_blade_h_on}">
+<sprite depth="4" pos="524,-256" width="8" height="49" sprite="menu_empty" color="{hm_blade_rgb}" type="sliced"/>
+</rect>
+<rect name="blade_g" pos="0,0" width="1040" height="604" depth="2" visible="{hm_blade_g_on}">
+<sprite depth="4" pos="524,-305" width="8" height="49" sprite="menu_empty" color="{hm_blade_rgb}" type="sliced"/>
+</rect>
+<sprite depth="4" pos="524,-301" width="56" height="8" sprite="menu_empty" color="{hm_blade_rgb}" type="sliced"/>
+<label depth="6" pos="536,-240" width="42" height="20" text="HOME" font_size="14" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="536,-352" width="42" height="20" text="GRID" font_size="14" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<sprite depth="1" pos="660,-60" width="368" height="262" sprite="menu_empty" color="[darkGrey]" type="sliced"/>
+<sprite depth="2" pos="660,-60" width="368" height="262" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="6" pos="660,-76" width="368" height="26" text="YOUR HOUSE" font_size="22" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="660,-112" width="368" height="52" text="{hm_house}" font_size="48" color="235,226,200" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="660,-172" width="368" height="32" text="{hm_house_state}" font_size="28" color="{hm_house_state_rgb}" justify="center" overflow="ShrinkContent"/>
+<sprite depth="4" pos="676,-264" width="106" height="5" sprite="menu_empty" color="{hm_m0_rgb}" type="sliced"/>
+<simplebutton depth="7" name="mode0" pos="676,-222" width="106" height="40" caption="AUTO" font_size="22" visible="{hm_mine_on}"/>
+<sprite depth="4" pos="790,-264" width="106" height="5" sprite="menu_empty" color="{hm_m1_rgb}" type="sliced"/>
+<simplebutton depth="7" name="mode1" pos="790,-222" width="106" height="40" caption="HOME" font_size="22" visible="{hm_mine_on}"/>
+<sprite depth="4" pos="904,-264" width="106" height="5" sprite="menu_empty" color="{hm_m2_rgb}" type="sliced"/>
+<simplebutton depth="7" name="mode2" pos="904,-222" width="106" height="40" caption="GRID" font_size="22" visible="{hm_mine_on}"/>
+<label depth="6" pos="660,-284" width="368" height="24" text="AUTO: your own power first, then the grid" font_size="17" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<sprite depth="1" pos="660,-334" width="368" height="216" sprite="menu_empty" color="[darkGrey]" type="sliced"/>
+<sprite depth="2" pos="660,-334" width="368" height="216" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="6" pos="676,-348" width="180" height="24" text="KEEP IN BATTERIES" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="keepBack" pos="860,-342" width="38" height="34" caption="-" font_size="26" visible="{hm_mine_on}"/>
+<label depth="6" pos="900,-347" width="76" height="28" text="{hm_keep}" font_size="24" color="248,185,73" justify="center" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="keepNext" pos="978,-342" width="38" height="34" caption="+" font_size="26" visible="{hm_mine_on}"/>
+<label depth="6" pos="676,-380" width="340" height="22" text="{hm_keep_note}" font_size="17" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="676,-418" width="180" height="24" text="WHEN THAT IS USED UP" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="676,-444" width="232" height="28" text="{hm_order}" font_size="21" color="248,185,73" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="orderFlip" pos="916,-438" width="100" height="34" caption="CHANGE" font_size="18" visible="{hm_mine_on}"/>
+<label depth="6" pos="676,-500" width="232" height="24" text="Wires on the wrong side?" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="swap" pos="916,-494" width="100" height="34" caption="SWAP" font_size="18" visible="{hm_mine_on}"/>
+</rect>
 <rect name="companyPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_company_on}">
 <sprite depth="2" pos="12,-66" width="300" height="484" sprite="hm_plate" color="255,255,255"/>
 <label depth="6" pos="12,-84" width="300" height="24" text="{hm_rank_no}" font_size="20" color="168,164,150" justify="center" overflow="ShrinkContent"/>

@@ -31,24 +31,24 @@ namespace Handyman {
         readonly Dictionary<string,Breaker> breakers=new Dictionary<string,Breaker>();
         void IndexBreakers(){
             foreach(var b in Breakers){
-                Require(Position(b.Panel) && Position(b.Line) && !breakers.ContainsKey(b.Line)
+                Require(Position(b.Panel) && Position(b.Line) && !breakers.ContainsKey(b.Panel+"|"+b.Line)
                     && Array.IndexOf(BreakerMath.Ratings,b.Limit)>=0 && (b.Name==null || LineName(b.Name)),"Invalid breaker.");
-                breakers.Add(b.Line,b);
+                breakers.Add(b.Panel+"|"+b.Line,b);
             }
         }
         static bool Position(string s){return s!=null && Regex.IsMatch(s,@"\A-?\d{1,9},-?\d{1,9},-?\d{1,9}\z");}
         static bool LineName(string s){return Regex.IsMatch(s,@"\A[A-Za-z0-9_-][A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-]\z");}
-        // A line has one feeder. A record left by an earlier feeder does not apply.
+        // A line has one feeder, or two behind a transfer switch. A record left by an earlier feeder does not apply.
         public Breaker BreakerAt(string panel,string line){
             Breaker b;
-            return breakers.TryGetValue(line,out b) && b.Panel==panel?b:null;
+            return breakers.TryGetValue(panel+"|"+line,out b)?b:null;
         }
         Breaker Fit(string panel,string line){
             var b=BreakerAt(panel,line);
             if(b!=null)return b;
-            if(breakers.TryGetValue(line,out b))Breakers.Remove(b);
+            DropBreakers(o=>o.Line==line && !Parked(o));
             b=new Breaker{Panel=panel,Line=line};
-            Breakers.Add(b);breakers[line]=b;
+            Breakers.Add(b);breakers[panel+"|"+line]=b;
             return b;
         }
         public void NameLine(string panel,string line,string name){
@@ -77,7 +77,7 @@ namespace Handyman {
         }
         public bool DropBreakers(Func<Breaker,bool> gone){
             var old=Breakers.Where(gone).ToArray();
-            foreach(var b in old){Breakers.Remove(b);breakers.Remove(b.Line);}
+            foreach(var b in old){Breakers.Remove(b);breakers.Remove(b.Panel+"|"+b.Line);}
             return old.Length>0;
         }
     }

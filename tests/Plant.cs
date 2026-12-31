@@ -69,7 +69,7 @@ public class Lab:IModApi {
         return found.Count;
     }
     void ClearPlants(){
-        foreach(var a in new[]{new[]{-2,-6,42,59},new[]{8,-48,24,-6},new[]{19,-48,34,-32}}){
+        foreach(var a in new[]{new[]{-2,-6,42,59},new[]{8,-48,24,-6},new[]{19,-48,42,-28}}){
             int before=Plants(a[0],a[1],a[2],a[3]);
             DecoManager.Instance.ClearDecoObjectsInArea(new Vector3i(o.x+a[0],o.y-20,o.z+a[1]),new Vector3i(a[2]-a[0]+1,60,a[3]-a[1]+1));
             Debug.Log("[lab] plants on site "+before+" now "+Plants(a[0],a[1],a[2],a[3]));
@@ -134,13 +134,13 @@ public class Lab:IModApi {
         Breaker(panel,o+pump,"Heating and cooling",2000);
     }
     ClimatePart Unit(Vector3i p){return HandymanMod.Book.ClimateAt(o.x+p.x,o.y+p.y,o.z+p.z);}
-    PowerSource Machine(string block,int x,int z,int r,string part,int parts){
+    PowerSource Machine(string block,int x,int z,int r,string part,int parts,string plant="East"){
         var te=Power(block,x,1,z,r);
         var s=(PowerSource)te.GetPowerItem();
         if(part!=null)s.SetSlots(Enumerable.Range(0,s.Stacks.Length).Select(i=>i<parts?new ItemStack(new ItemValue(ItemClass.GetItem(part).type,6,6),1):ItemStack.Empty.Clone()).ToArray());
         var g=s as PowerGenerator;
         if(g!=null && part!=null)g.CurrentFuel=g.MaxFuel;
-        if(HandymanMod.PlantBlock(s.BlockID)){machines.Add(At(x,1,z));PlantOperations.Register(HandymanMod.Book,w,At(x,1,z),owner,"East");}
+        if(HandymanMod.PlantBlock(s.BlockID)){machines.Add(At(x,1,z));PlantOperations.Register(HandymanMod.Book,w,At(x,1,z),owner,plant);}
         if(!s.IsOn)s.IsOn=true;
         return s;
     }
@@ -209,7 +209,16 @@ public class Lab:IModApi {
         Line(board,roof,p1,p2,p3);
         Line(p1,Meter(19,2,-4,2),Light("hmYardLight",18,1,-10,3),Light("hmYardLight",18,1,-22,3),Light("hmYardLight",18,1,-34,3));
         var home=Panel(21,2,-42,3);
-        Line(p3,Meter(21,2,-41,3),home);
+        // The cabin makes its own power behind a transfer switch, and buys from the plant when that runs low.
+        var cabin=Power("hmSwitchboard",33,1,-38,3);machines.Add(At(33,1,-38));
+        PlantOperations.Register(book,w,At(33,1,-38),owner,"Cabin");
+        for(int z=0;z<4;z++)for(int x=0;x<2;x++)Machine("hmGridSolar",36+x*3,-43+z*4,0,"solarCell",3,"Cabin");
+        var store=Machine("hmGridBattery",33,-43,3,"hmGridCell",6,"Cabin");foreach(var s in store.Stacks)s.itemValue.UseTimes=s.itemValue.MaxUseTimes*.3f;
+        Machine("hmIndustrialGenerator",33,-32,3,"smallEngine",3,"Cabin");
+        var swap=Power("hmTransferSwitch",21,2,-43,3);var spot=At(21,2,-43);
+        book.PlaceTransfer(spot.x,spot.y,spot.z,me);
+        Line(p3,Meter(21,2,-41,3));Line(swap,home);
+        foreach(var from in new[]{At(21,2,-41),At(33,1,-38)})Debug.Log("[lab] "+Transfer.Connect(book,spot,from,me));
         Line(home,Light("hmBulkheadLight",21,3,-39,3));Line(home,Light("hmHighBayLight",26,4,-40));
         Breaker(home,At(21,3,-39),"Porch",100);Breaker(home,At(26,4,-40),"Living room",250);
         Comfort(home);
@@ -221,6 +230,22 @@ public class Lab:IModApi {
             book.Accept(them,offer.Number,null);
         }
     }
+    // Asks the game's own physics what would fall if something nearby changed.
+    void Sturdy(string when,bool expect=true){
+        var calc=new StabilityCalculator();calc.Init(w);
+        var falls=new HashSet<Vector3i>();int seen=0;
+        for(int x=X0;x<=X1;x++)for(int z=Z0;z<=Z1;z++)for(int y=0;y<=9;y++){
+            var p=At(x,y,z);var v=w.GetBlock(p);
+            if(v.isair || v.ischild || v.Block.shape.IsTerrain() || falls.Contains(p))continue;
+            seen++;float s;
+            var list=calc.CalcPhysicsStabilityToFall(p,200,out s);
+            if(list!=null)foreach(var f in list)falls.Add(f);
+        }
+        calc.Cleanup();
+        if(!expect){Check(falls.Count>0,when+": the check notices "+falls.Count+" unsupported blocks");return;}
+        foreach(var g in falls.GroupBy(p=>(p.z-o.z<-30?"cabin ":p.x-o.x>27?"yard ":"hall ")+w.GetBlock(p).Block.GetBlockName()+" y"+(p.y-o.y)).Take(14))Debug.Log("[lab] would fall: "+g.Key+" x"+g.Count()+" near "+(g.First()-o));
+        Check(falls.Count==0,when+": nothing would collapse, "+seen+" blocks");
+    }
     void Tick(int n){for(int i=0;i<n;i++)foreach(var s in PowerManager.Instance.PowerSources.ToArray())s.Update();}
     void Inspect(string when){
         var board=(PowerGenerator)PowerManager.Instance.GetPowerItemByWorldPos(machines[0]);
@@ -231,6 +256,8 @@ public class Lab:IModApi {
         var dark=lights.Where(p=>!PowerManager.Instance.GetPowerItemByWorldPos(p).IsPowered).ToArray();
         Check(dark.Length==0,when+": all "+lights.Count+" lights powered"+(dark.Length>0?", dark "+String.Join(" ",dark.Select(p=>(p-o).ToString()).ToArray()):""));
         Check(HandymanMod.Book.Breakers.Count==10 && HandymanMod.Book.Breakers.All(b=>!b.Tripped && b.Name!=null),when+": ten named breakers, none tripped");
+        var t=HandymanMod.Book.TransferAt((o.x+21)+","+(o.y+2)+","+(o.z-43));var v=Transfer.Look(HandymanMod.Book,t,Transfer.Node(t));
+        Check(t.Home!=null && t.Grid!=null && v.GridUp && v.Some && v.Charge>.5 && Transfer.Node(t).IsPowered,when+": the cabin has both supplies, sun "+v.Sun+" W, batteries "+v.Cell+" W, load "+v.Load+" W");
         foreach(var c in HandymanMod.Book.Contracts)Check(c.Status==ServiceAgreementStatus.Accepted && c.TotalMicroCredits>0,when+": customer "+c.Number+" is billed");
         var air=o+vent;var room=HandymanMod.Book.ClimateAt(air.x,air.y,air.z);
         Check(HandymanMod.Book.Climate.Count==6 && room!=null && HandymanMod.Book.LossTo(room)>0,when+": cabin climate equipment is registered");
@@ -239,7 +266,7 @@ public class Lab:IModApi {
         foreach(var u in new[]{pump,cooler,burner}){var q=o+u;var part=HandymanMod.Book.ClimateAt(q.x,q.y,q.z);Check(Climate.Snag(part)==null,when+": "+part.Kind+" is ready"+(Climate.Snag(part)==null?"":" but "+Climate.Snag(part)));}
         int lit=PowerManager.Instance.PowerSources.OfType<PowerSolarPanel>().Count(p=>((Chunk)w.GetChunkFromWorldPos(p.Position)).GetLight(p.Position.x&15,p.Position.y,p.Position.z&15,Chunk.LIGHT_TYPE.SUN)==15);
         Debug.Log("[lab] "+when+" arrays under open sky "+lit+" with light "+PowerManager.Instance.PowerSources.OfType<PowerSolarPanel>().Count(p=>p.HasLight)+" daylight "+w.IsDaytime());
-        Check(lit==70,when+": sky reaches every array");
+        Check(lit==78,when+": sky reaches every array");
     }
     IEnumerator Run(){
         string note=Path.Combine(dir,"site.txt");
@@ -266,6 +293,11 @@ public class Lab:IModApi {
             Level();yield return null;
             Building();yield return null;
             Electrics();yield return null;
+            // Support is only worked out for generated ground. Without this the first block hung here brings a building down.
+            Sturdy("before",false);
+            var hold=new StabilityInitializer(w);
+            foreach(var c in Chunks().ToArray())c.ResetStability();
+            foreach(var c in Chunks().ToArray())hold.DistributeStability(c);
             Dump();
             // The same steps the lighting thread takes for a new chunk.
             var sky=new LightProcessor(w);
@@ -276,6 +308,7 @@ public class Lab:IModApi {
             w.SetTime(8000);
             File.WriteAllLines(note,new[]{o,new Vector3i(machines.Count,0,0)}.Concat(machines).Concat(lights).Select(p=>p.x+","+p.y+","+p.z).ToArray());
         }
+        Sturdy(again?"after restart":"built");
         Inspect(again?"after restart":"built");
     }
     IEnumerable<Chunk> Chunks(){for(int x=X0-16;x<=X1+31;x+=16)for(int z=Z0-16;z<=Z1+31;z+=16){var c=(Chunk)w.GetChunkFromWorldPos(At(x,0,z));if(c!=null)yield return c;}}

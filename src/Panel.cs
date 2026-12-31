@@ -18,9 +18,17 @@ namespace Handyman {
         internal static double Kwh(long wattUpdates){return wattUpdates*Hour/1000;}
         // Dukes an hour for a steady 500 W at this rate.
         internal static string Hourly(long rate){return N(rate*500/Hour/UtilityBook.Unit);}
-        static string Span(double updates){
+        // Real time, not game time. Every estimate assumes that nothing changes from now on.
+        internal static string Span(double updates){
             double m=updates*Hour*60;
+            if(Double.IsNaN(m) || m>43200)return "over 30 days";
             return m<1?"under a minute":m<90?N(m)+" min":m<2880?N(m/60)+" h":N(m/1440)+" days";
+        }
+        // Watt-updates a customer can still buy, by balance or by the limit they set.
+        internal static double Afford(UtilityBook b,ServiceAgreement c){
+            double money=UtilityBook.ShutOff?b.For(c.CustomerId).Balance:Double.PositiveInfinity;
+            if(c.LimitMicroCredits>0)money=Math.Min(money,c.LimitMicroCredits-c.TotalMicroCredits);
+            return c.MicroCreditsPerWattTick==0?Double.PositiveInfinity:Math.Max(0,money)/c.MicroCreditsPerWattTick;
         }
         static string Who(UtilityBook b,string id){
             string company=b.For(id).Company;
@@ -101,6 +109,9 @@ namespace Handyman {
                 return "Signed up. Your power is on, and you pay for what you use.";
             }
             Close(who,pos);
+            if((op=="wire" || op=="unwire") && Transfer.Ready(pos))
+                return op=="wire"?Transfer.Connect(b,pos,Point(arg),actor):Transfer.Cut(b,pos,actor);
+            if(op=="tmode" || op=="treserve" || op=="torder" || op=="tswap")return Transfer.Act(b,pos,actor,op,arg);
             if(op=="wire" || op=="unwire"){
                 if(op=="unwire"){int off=b.Cut(actor,pos.x,pos.y,pos.z);return off==1?"Wire removed.":"Wire removed, along with "+(off-1)+(off==2?" machine":" machines")+" wired through it.";}
                 string note=PlantOperations.Connect(b,GameManager.Instance.World,who.Id,who.Name,Point(arg),pos);
@@ -240,6 +251,7 @@ namespace Handyman {
             d["credits"]=N(me.Balance/(double)UtilityBook.Unit);
             if(page=="plant")Plant(b,actor,pos,sheet,d);
             else if(page=="lines")Lines(b,actor,pos,d);
+            else if(page=="transfer")Transfer.Show(b,actor,pos,id=>Who(b,id),d);
             else if(page=="climate")Air(b,actor,pos,sheet,d);
             else if(page=="meter")Meter(b,who,actor,pos,d);
             else Company(b,actor,sheet,d);
@@ -262,8 +274,8 @@ namespace Handyman {
             d["battery"]=Part(f.Size==0?0:f.Left/f.Size);
             d["fuel"]=Part(f.TankMax==0?0:f.Tank/f.TankMax);
             Bar(d,"sun",f.Sun,f.SunMax,f.SunCount==0?"No solar arrays":f.SunMax==0?"No sunlight right now":f.SunCount+(f.SunCount==1?" array":" arrays")+", free power");
-            Bar(d,"cell",f.Cell,f.CellMax,f.CellCount==0?"No battery racks":f.Size==0?"No Grid Cells fitted":N(100*f.Left/f.Size)+"% charged"+(f.Cell>0?", lasts "+Span(f.Stored/f.Cell):f.Sun>f.Used?", charging":""));
-            Bar(d,"gen",f.Fuel,f.FuelMax,f.FuelCount==0?"No generators":f.Tank==0?"Out of fuel":"Fuel "+N(100*f.Tank/f.TankMax)+"%"+(f.Fuel>0?", lasts "+Span(f.Joules/f.Fuel):", standing by"));
+            Bar(d,"cell",f.Cell,f.CellMax,f.CellCount==0?"No battery racks":f.Size==0?"No Grid Cells fitted":N(100*f.Left/f.Size)+"% charged"+(f.Cell>0?", lasts "+Span(f.Stored/f.Cell):f.Charging>0 && f.Room>0?", full in "+Span(f.Room/f.Charging):""));
+            Bar(d,"gen",f.Fuel,f.FuelMax,f.FuelCount==0?"No generators":f.Tank==0?"Out of fuel":"Fuel "+N(100*f.Tank/f.TankMax)+"%"+(f.Fuel>0?", lasts "+Span(f.Joules/f.Fuel):f.Used>0?", good for "+Span(f.Joules/f.Used):", standing by"));
             if(!Mine(board,actor)){d["next"]="This plant belongs to "+(unit==null?"someone else":Who(b,unit.Owner))+". You can look, but not touch.";return;}
             d["mine"]="true";
             d["main_do"]="main";
@@ -360,7 +372,15 @@ namespace Handyman {
                 d[key+"_more_do"]="limit:"+at+","+BreakerMath.Next(limit,1);
                 d[key+"_at"]=at;
             }
-            for(int i=panel.Children.Count;i<9;i++){
+            // A house resting on its other supply still has its wire here.
+            int used=Math.Min(9,panel.Children.Count);
+            foreach(var t in b.Transfers.Where(t=>t.Parked==HandymanMod.Key(pos)).Take(9-used)){
+                string key="l"+used++,at=t.X+","+t.Y+","+t.Z;
+                var k=b.BreakerAt(HandymanMod.Key(pos),at);
+                d[key+"_on"]="true";d[key]=k!=null && !String.IsNullOrEmpty(k.Name)?k.Name:"Transfer switch";
+                d[key+"_note"]="Resting on its other supply";d[key+"_rgb"]=Idle;
+            }
+            for(int i=used;i<9;i++){
                 d["l"+i+"_on"]="true";d["l"+i]="Spare";d["l"+i+"_note"]="Run a wire from here to use it";d["l"+i+"_rgb"]=Idle;
             }
             d["lines_total"]=N(total)+" W on "+panel.Children.Count+(panel.Children.Count==1?" line":" lines");
@@ -477,7 +497,7 @@ namespace Handyman {
             var g=s as PowerGenerator;
             if(g!=null){
                 if(g.CurrentFuel<.15*g.MaxFuel)colour=Warn;
-                return N(g.LastPowerUsed)+" of "+N(g.MaxOutput)+" W, fuel "+N(100.0*g.CurrentFuel/g.MaxFuel)+"%";
+                return N(g.LastPowerUsed)+" of "+N(g.MaxOutput)+" W, fuel "+N(100.0*g.CurrentFuel/g.MaxFuel)+"%"+(g.LastPowerUsed>0?" for "+Span(g.CurrentFuel*(double)g.OutputPerFuel/g.LastPowerUsed):"");
             }
             double left=0,size=0;
             PlantPool.Cells(s,ref left,ref size);
@@ -537,7 +557,7 @@ namespace Handyman {
             d["deal_on"]="true";
             d["customer"]=c.Public?"Anyone":buying?"You":Who(b,c.CustomerId);
             d["price"]="About "+Hourly(c.MicroCreditsPerWattTick)+" Dukes an hour at 500 W";
-            d["now"]=live?N(net*c.MicroCreditsPerWattTick/Hour/UtilityBook.Unit)+" Dukes an hour right now":"Not billing yet";
+            d["now"]=live?N(net*c.MicroCreditsPerWattTick/Hour/UtilityBook.Unit)+" Dukes an hour right now"+(buying && net>0 && !c.Unpaid?", lasts "+Span(Afford(b,c)/net):""):"Not billing yet";
             d["paid"]=(c.TotalMicroCredits/(double)UtilityBook.Unit).ToString("N2",CultureInfo.InvariantCulture)+" Dukes for "+Kwh(c.TotalDeliveredWattTicks).ToString("N2",CultureInfo.InvariantCulture)+" kWh";
             d["cap"]=c.LimitMicroCredits>0?"Stops at "+N(c.LimitMicroCredits/(double)UtilityBook.Unit)+" Dukes":"No spending limit";
             if(!(c.Public && buying)){d["end_btn"]=live?"END AGREEMENT":buying?"DECLINE":"STOP SELLING";d["end_do"]="!end:"+c.Number;d["end_on"]="true";}

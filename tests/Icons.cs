@@ -8,7 +8,7 @@ using UnityEngine;
 
 // Photographs every item for its inventory icon. Run with -Graphics, then art/icons.py.
 public class IconsLab:IModApi {
-    static readonly string[] blocks={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace"};
+    static readonly string[] blocks={"hmIndustrialGenerator","hmGridSolar","hmGridBattery","hmSwitchboard","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmTransmissionPole","hmBulkheadLight","hmHighBayLight","hmYardLight","hmThermostat","hmVent","hmAirConditioner","hmHeatPump","hmFurnace"};
     const BindingFlags Any=BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
     float next;bool ready;string dir;
     public void InitMod(Mod m){
@@ -33,6 +33,14 @@ public class IconsLab:IModApi {
             var get=typeof(GridModels).GetMethod("Get",Any);
             var props=Block.GetBlockValue("hmServiceMeter").Block.Properties;
             foreach(var i in new[]{new[]{"GC1","hmGridCell"},new[]{"LT1","hmLineTool"},new[]{"DT1","hmDuctTool"}})Shot((Transform)get.Invoke(null,new object[]{i[0],props}),i[1],x+=60);
+            int shown=0;
+            foreach(var i in ItemClass.list){
+                if(i==null || !i.GetItemName().StartsWith("hm",StringComparison.Ordinal))continue;
+                if((i.CreativeMode & EnumCreativeMode.Player)==0 || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu");
+                shown++;
+            }
+            if(shown!=19)throw new Exception("Expected 19 things in the creative menu, found "+shown);
+            Debug.Log("[lab] ok "+shown+" things in the creative menu");
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         Application.Quit();
@@ -61,7 +69,7 @@ public class IconsLab:IModApi {
         foreach(var t in go.GetComponentsInChildren<Transform>(true))t.gameObject.layer=31;
         var parts=go.GetComponentsInChildren<MeshRenderer>().ToArray();
         // Tall poles are shown by their working end. A whole one would be a thin line at this size.
-        var way=n=="hmHighBayLight"?new Vector3(-.6f,-.5f,1):n=="hmTransmissionPole"?new Vector3(-.55f,.12f,1):n=="hmBreakerPanel" || n=="hmServiceMeter"?new Vector3(-.5f,.2f,1):new Vector3(-.6f,.5f,1);
+        var way=n=="hmHighBayLight"?new Vector3(-.6f,-.5f,1):n=="hmTransmissionPole"?new Vector3(-.55f,.12f,1):n=="hmBreakerPanel" || n=="hmTransferSwitch" || n=="hmServiceMeter"?new Vector3(-.5f,.2f,1):new Vector3(-.6f,.5f,1);
         var cam=new GameObject("cam").AddComponent<Camera>();
         cam.cullingMask=1<<31;cam.clearFlags=CameraClearFlags.SolidColor;cam.orthographic=true;cam.nearClipPlane=.1f;cam.farClipPlane=60;cam.allowHDR=false;
         cam.transform.rotation=Quaternion.LookRotation(-way.normalized);

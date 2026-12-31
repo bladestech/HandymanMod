@@ -1,6 +1,6 @@
 """Writes the screen layout and its small icons. Usage: python art/screens.py <Config/XUi_InGame> <UIAtlas folder>
 
-One window holds six pages. Names starting with hm_ are values the server sends (src/Panel.cs)
+One window holds seven pages. Names starting with hm_ are values the server sends (src/Panel.cs)
 or that src/Console.cs works out. Coordinates run right and down from the window's top left.
 """
 import sys, math
@@ -192,6 +192,61 @@ text(464, 122, 190, 24, 'list', 20, AMBER)
 text(656, 122, 196, 24, 'season', 18, DIM, 'right')
 rows(464, 150, 564)
 pager(860, 116)
+end()
+
+# Transfer switch: the two supplies on the left, the blade in the middle, the house on the right.
+rect('transferPage', 0, 0, W, H, 'transfer_on')
+def lane(x, y, w, h, col): add(f'<sprite depth="4" pos="{x},{-y}" width="{w}" height="{h}" sprite="menu_empty" color="{{hm_{col}}}" type="sliced"/>')
+for y, k, name, ico, col in ((60, 'h', 'HOME', 'hm_batt', '121,206,110'), (310, 'g', 'GRID', 'ui_game_symbol_electric_power', AMBER)):
+    box(12, y, 420, 240)
+    add(f'<sprite depth="4" pos="12,{-y}" width="5" height="240" sprite="menu_empty" color="{{hm_{k}_state_rgb}}" type="sliced"/>')
+    pic(28, y + 10, 38, 38, ico, col)
+    text(78, y + 14, 160, 32, '=' + name, 28)
+    text(240, y + 18, 178, 28, k + '_state', 24, k + '_state_rgb', 'right')
+for i, (k, name, ico, col) in enumerate((('h_sun', 'Sun', 'hm_sun', AMBER), ('h_cell', 'Batteries', 'hm_batt', '121,206,110'), ('h_gen', 'Generators', 'hm_gen', '222,120,62'))):
+    y = 116 + i * 38
+    pic(32, y, 28, 28, ico, col)
+    text(78, y + 2, 160, 26, '=' + name, 21, DIM)
+    text(320, y + 1, 98, 28, k, 23, k + '_rgb', 'right')
+    if i: text(196, y + 3, 118, 24, k + '_time', 19, AMBER, 'right')
+bar(32, 238, 386, 14, 'h_fill', '121,206,110')
+bar(32, 254, 386, 5, 'h_keep_fill', AMBER)
+text(32, 268, 386, 24, 'h_note', 18, DIM)
+for i, (k, name) in enumerate((('g_who', 'Supplier'), ('g_rate', 'Price'), ('g_today', 'Spent today'), ('g_time', 'Your Dukes last'))):
+    y = 362 + i * 38
+    text(32, y + 2, 160, 26, '=' + name, 21, DIM)
+    text(190, y, 228, 30, k, 25, AMBER if i >= 2 else CREAM, 'right')
+text(32, 514, 386, 24, 'g_note', 18, DIM)
+# The power path. Only the lit lanes carry power. The blade rests on one contact, as in the cabinet.
+lane(432, 176, 100, 8, 'path_h_rgb'); lane(432, 426, 100, 8, 'path_g_rgb')
+lane(524, 176, 8, 66, 'path_h_rgb'); lane(524, 368, 8, 66, 'path_g_rgb')
+lane(576, 301, 84, 8, 'path_o_rgb')
+box(480, 232, 100, 146, '20,20,18', 2)
+for y in (242, 354): pic(521, y, 14, 14, 'menu_empty', '200,190,160', 5)
+for y, k in ((256, 'blade_h_on'), (305, 'blade_g_on')):
+    rect(k[:7], 0, 0, W, H, k); lane(524, y, 8, 49, 'blade_rgb'); end()
+lane(524, 301, 56, 8, 'blade_rgb')
+text(536, 240, 42, 20, '=HOME', 14, DIM); text(536, 352, 42, 20, '=GRID', 14, DIM)
+box(660, 60, 368, 262)
+text(660, 76, 368, 26, '=YOUR HOUSE', 22, DIM, 'center')
+text(660, 112, 368, 52, 'house', 48, CREAM, 'center')
+text(660, 172, 368, 32, 'house_state', 28, 'house_state_rgb', 'center')
+for i, name in enumerate(('AUTO', 'HOME', 'GRID')):
+    x = 676 + i * 114
+    lane(x, 264, 106, 5, f'm{i}_rgb')
+    button(f'mode{i}', x, 222, 106, 40, '=' + name, 22, 'mine_on')
+text(660, 284, 368, 24, '=AUTO: your own power first, then the grid', 17, DIM, 'center')
+box(660, 334, 368, 216)
+text(676, 348, 180, 24, '=KEEP IN BATTERIES', 18, DIM)
+button('keepBack', 860, 342, 38, 34, '=-', 26, 'mine_on')
+text(900, 347, 76, 28, 'keep', 24, AMBER, 'center')
+button('keepNext', 978, 342, 38, 34, '=+', 26, 'mine_on')
+text(676, 380, 340, 22, 'keep_note', 17, DIM)
+text(676, 418, 180, 24, '=WHEN THAT IS USED UP', 18, DIM)
+text(676, 444, 232, 28, 'order', 21, AMBER)
+button('orderFlip', 916, 438, 100, 34, '=CHANGE', 18, 'mine_on')
+text(676, 500, 232, 24, '=Wires on the wrong side?', 18, DIM)
+button('swap', 916, 494, 100, 34, '=SWAP', 18, 'mine_on')
 end()
 
 # Company

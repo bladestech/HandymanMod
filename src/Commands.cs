@@ -19,6 +19,10 @@ namespace Handyman {
                 b.RecordOwner(__2.x,__2.y,__2.z,__4==null?null:__4.CombinedString);
                 HandymanMod.Changed=true;
             }
+            if(b!=null && __3.type==HandymanMod.TransferBlock && !__3.ischild){
+                b.PlaceTransfer(__2.x,__2.y,__2.z,__4==null?null:__4.CombinedString);
+                HandymanMod.Changed=true;
+            }
         }
     }
     [HarmonyPatch(typeof(BlockPowered),"OnBlockRemoved")]
@@ -29,6 +33,7 @@ namespace Handyman {
                 b.Removed(HandymanMod.Key(__2));
                 HandymanMod.Flush();
             }
+            if(b!=null && __3.type==HandymanMod.TransferBlock && !__3.ischild && b.RemoveTransfer(__2.x,__2.y,__2.z))HandymanMod.Changed=true;
             if(b!=null && __3.type==HandymanMod.PanelBlock && !__3.ischild){
                 string at=HandymanMod.Key(__2);
                 b.ForgetOwner(__2.x,__2.y,__2.z);

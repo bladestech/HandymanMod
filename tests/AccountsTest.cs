@@ -115,6 +115,7 @@ class AccountsTest {
         checks+=BreakerCases.Run(path+".breakers");
         checks+=PrepaidCases.Run(path+".prepaid");
         checks+=LinkCases.Run(path+".links");
+        checks+=TransferCases.Run(path+".transfer");
         checks+=ClimateCases.Run(path+".climate");ClimateEdgeCases.Run();
             checks+=DuctCases.Run();
             checks+=SeasonCases.Run();

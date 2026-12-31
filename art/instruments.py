@@ -135,6 +135,15 @@ def build(name):
         for x, l in ((-160, 3), (160, 3.25)): k.add('Dial', 'Dial', card(60, 30, (l, 1.75, .25, .125)), x, -133, 226)
         k.add('Dial', 'Dial', card(152, 38, (3.5, 1.75, .5, .125)), -124, -133, -322)
         for i, (x, z) in enumerate(PANEL): k.add('Dial', 'Dial', card(24, 27, (3+i/9, 1.875, 1/9, .125)), -18 if x < 0 else 18, -138, z)
+    if name == 'HP2':
+        k.gauge('Output', 4, -60, -152, 256, 78, 24, metal='Steel', col='NeedleLight')
+        # A lamp and a name beside each end of the lever's travel, then faults at the selector.
+        strip = lambda x0, w: (1+x0/1024, 2/8, w/1024, 1/8)
+        for i, (c, z, x0) in enumerate((('Green', 66, 0), ('White', -206, 256))):
+            k.lamp(i, c, 110, -153, z, 19); k.add('Dial', 'DialT', card2(84, 42, strip(x0, 256)), 182, -153, z)
+        k.lamp(2, 'Amber', 148, -153, 6, 11)
+        k.add('Dial', 'DialT', card2(168, 42, strip(512, 512)), 136, -153, 300)
+        k.add('Dial', 'Dial', card(150, 75, (3, 1.25, 1, .25)), 140, -153, 200)
     if name == 'HM07':
         z = 48; y = -125
         k.bake('Ring', 'Steel', lathe([(128, -4), (128, 16), (124, 22), (114, 22), (111, 18), (111, 2)], 64), 0, y, z)
@@ -194,6 +203,7 @@ MOVING = {'HG30': {'Move_Fan': (['FanHub', 'FanBlades', 'Pulley2'], (-1262, 0, 9
           'HX9': {'Move_Switch%d' % i: (['Handle%d' % i], (x, -385, z)) for i, (x, z) in enumerate(BOARD)},
           'HC5': {'Move_FanY': (['FanHub', 'FanBlades'], (0, 0, 760))},
           'HH7': {'Move_FanZ0': (['FanHubA', 'FanBladesA'], (-70, -226, 520)), 'Move_FanZ1': (['FanHubB', 'FanBladesB'], (-70, -226, 1250))},
+          'HP2': {'Move_Switch0': (['Arm', 'Hub', 'Grip', 'GripCaps', 'Shaft', 'Nuts'], (-60, -168, -70))},
           'HP9': {'Move_Switch%d' % i: (['Handle%d' % i], (x, -165, z)) for i, (x, z) in enumerate(PANEL)}}
 def group(model, node):
     for g, (names, pivot) in MOVING.get(model, {}).items():

@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1')
+param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
@@ -12,7 +12,7 @@ function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlpha
     }
     foreach($log in $logs|Select-Object -First $count){
         $lines=@(Select-String '^\[(lab|Handyman)\]' $log.FullName|ForEach-Object Line)
-        if($lines -notcontains '[lab] PASS' -or ($lines -notmatch '^\[lab\] ok ' -match 'FAIL|disabled|suspended')){throw "Failed $trial"}
+        if($lines -notcontains '[lab] PASS' -or ($lines -notmatch '^\[lab\] ok ' -cmatch '\bFAIL\b|[Dd]isabled|[Ss]uspended')){throw "Failed $trial"}
         $lines
     }
 }
@@ -25,6 +25,10 @@ $plant=Get-LabEvidence $Pool 2
 $trips=Get-LabEvidence $Breakers 2
 $rooms=Get-LabEvidence $Climate 2
 $app=Get-LabEvidence $Manager 1
+$swap=Get-LabEvidence $Transfer 2
+foreach($line in 'the house moves to its own power','the grid is no longer billed or loaded','at the reserve it buys, with the engine still resting','batteries take over within a second','then the engine carries the house','no Dukes: the house runs on its own power','400 random changes, billed on the right side every time','a removed switch leaves nothing behind','both wires survive a restart'){
+    if($swap -notcontains "[lab] ok $line"){throw "Transfer switch: $line"}
+}
 foreach($line in 'the installed copy loads','a switched off mod does not','roof protection is 22','the comfort bonus is off','seasons are on','seasons last 14 days'){
     if($app -notcontains "[lab] ok manager: $line"){throw "Manager: $line"}
 }
@@ -73,7 +77,7 @@ foreach($test in 'ok array does not shade its own sensor','ok stock generator st
     'ok no fuel burned while the battery holds'){
     if($plant -notcontains "[lab] $test"){throw "Missing $test"}
 }
-if(@($looks -match 'ok hm\w+ collider').Count -ne 15){throw 'Expected fifteen original models'}
+if(@($looks -match 'ok hm\w+ collider').Count -ne 16){throw 'Expected sixteen original models'}
 foreach($test in 'ok wall panel works on an ordinary generator','ok rides out a short surge','ok only the overloaded line trips','ok never resets by itself',
     'ok tripped line is not billed','ok trips again while overloaded','ok supplier and customer are told','ok no billing while the supply breaker is open',
     'ok shortage is not a trip','ok breakers survive a restart','ok nothing billed for the restart','ok open lines stay open after a restart',

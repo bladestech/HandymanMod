@@ -16,7 +16,7 @@ namespace Handyman {
             Store=null;
             Debug.LogError("[Handyman] Accounting suspended. Check the save before restart. "+error);
         }
-        internal static int MeterBlock,GeneratorBlock,SwitchBlock,SolarBlock,BatteryBlock,PanelBlock;
+        internal static int MeterBlock,GeneratorBlock,SwitchBlock,SolarBlock,BatteryBlock,PanelBlock,TransferBlock;
         // Stock sources keep their stock behavior. Only Handyman equipment can join a plant.
         internal static bool PlantBlock(int type){return type>0 && (type==GeneratorBlock || type==SwitchBlock || type==SolarBlock || type==BatteryBlock);}
         static string save,ledger;
@@ -44,13 +44,15 @@ namespace Handyman {
                 SolarBlock=Block.GetBlockValue("hmGridSolar").type;
                 BatteryBlock=Block.GetBlockValue("hmGridBattery").type;
                 PanelBlock=Block.GetBlockValue("hmBreakerPanel").type;
-                if(PanelBlock<=0 || MeterBlock<=0 || GeneratorBlock<=0 || SwitchBlock<=0 || SolarBlock<=0 || BatteryBlock<=0)throw new Exception("Missing Handyman blocks");
+                TransferBlock=Block.GetBlockValue("hmTransferSwitch").type;
+                if(TransferBlock<=0 || PanelBlock<=0 || MeterBlock<=0 || GeneratorBlock<=0 || SwitchBlock<=0 || SolarBlock<=0 || BatteryBlock<=0)throw new Exception("Missing Handyman blocks");
                 PlantPool.Reset();
                 save=Path.Combine(GameIO.GetSaveGameDir(),"Handyman","meters.bin");
                 Store=MeterStore.Load(save);
                 ledger=Path.Combine(Path.GetDirectoryName(save),"companies.xml");
                 Book=UtilityBook.Load(ledger);
                 Breakers.Reset();
+                Transfer.Reset();
                 Climate.Reset();
                 Outdoors.Reset();
                 MeterGate.Reset();
@@ -75,6 +77,7 @@ namespace Handyman {
             foreach(var s in Book.Sites.ToArray()){
                 var node=MeterNode(s.Meter);
                 if(node!=null && node.BlockID==MeterBlock)continue;
+                if(node==null && Book.OpenAt(s.Meter)==null && !Transfer.Gone(Spot(s.Meter),MeterBlock))continue; // Placed, but not wired yet.
                 Book.Removed(s.Meter);
                 missing++;
             }
@@ -86,21 +89,23 @@ namespace Handyman {
             }
             foreach(var m in Book.Machines.ToArray()){
                 var node=pm.GetPowerItemByWorldPos(new Vector3i(m.X,m.Y,m.Z));
-                if((node==null || !(PlantBlock(node.BlockID) || node.BlockID==PanelBlock)) && Book.ForgetOwner(m.X,m.Y,m.Z))Changed=true;
+                if((node==null?Transfer.Gone(new Vector3i(m.X,m.Y,m.Z),PanelBlock):!(PlantBlock(node.BlockID) || node.BlockID==PanelBlock)) && Book.ForgetOwner(m.X,m.Y,m.Z))Changed=true;
             }
+            if(Transfer.Prune(Book))Changed=true;
             if(Breakers.Prune(Book))Changed=true;
             if(missing>0){
                 Changed=true;
                 Debug.LogWarning("[Handyman] Cleared "+missing+" registrations missing from saved circuits.");
             }
         }
-        internal static PowerItem MeterNode(string key){
+        internal static Vector3i Spot(string key){
             var parts=key.Split(',');
             int x,y,z;
             if(parts.Length!=3 || !int.TryParse(parts[0],out x) || !int.TryParse(parts[1],out y) || !int.TryParse(parts[2],out z))
                 throw new InvalidDataException("Invalid meter position.");
-            return PowerManager.Instance.GetPowerItemByWorldPos(new Vector3i(x,y,z));
+            return new Vector3i(x,y,z);
         }
+        internal static PowerItem MeterNode(string key){return PowerManager.Instance==null?null:PowerManager.Instance.GetPowerItemByWorldPos(Spot(key));}
         internal static void Flush(){
             try {
                 if(Store!=null)Store.Save(save);
@@ -118,11 +123,12 @@ namespace Handyman {
             Gauges.Tick();
             Climate.Tick();
             Outdoors.Tick();
-            if(Book!=null)try{MeterGate.Tick(Book);Hazards.Tick();}
-            catch(Exception e){if(!warned){warned=true;Debug.LogWarning("[Handyman] A shut-off or storm step failed. "+e);}}
+            if(Book!=null)try{MeterGate.Tick(Book);Hazards.Tick();Transfer.Tick();}
+            catch(Exception e){if(!warned){warned=true;Debug.LogWarning("[Handyman] A shut-off, storm or transfer step failed. "+e);}}
             if(Book!=null && Time.realtimeSinceStartup>=watch){
                 watch=Time.realtimeSinceStartup+2;
                 try{
+                    if(Transfer.Prune(Book))Changed=true;
                     if(Breakers.Prune(Book))Changed=true;
                     if(Book.Resume())Changed=true;
                     if(Outdoors.Announce(Book))Changed=true;

@@ -39,6 +39,18 @@ namespace Handyman {
         }
     }
     [Preserve]
+    public class BlockTransferSwitch:BlockPowered {
+        public override string GetActivationText(WorldBase w,BlockValue v,Vector3i p,EntityAlive who){return Prompt.For(v,who);}
+        public override BlockActivationCommand[] GetBlockActivationCommands(WorldBase w,BlockValue v,Vector3i p,EntityAlive who){
+            return new[]{new BlockActivationCommand("open","electric_power",true,false,null),base.GetBlockActivationCommands(w,v,p,who)[0]};
+        }
+        public override bool OnBlockActivated(string command,WorldBase w,Vector3i p,BlockValue v,EntityPlayerLocal player){
+            if(command!="open")return base.OnBlockActivated(command,w,p,v,player);
+            XUiC_Console.Open(player,"transfer",Prompt.Parent(p,v));
+            return true;
+        }
+    }
+    [Preserve]
     public class BlockServiceMeter:BlockPowered {
         public override string GetActivationText(WorldBase w,BlockValue v,Vector3i p,EntityAlive who){return Prompt.For(v,who);}
         public override BlockActivationCommand[] GetBlockActivationCommands(WorldBase w,BlockValue v,Vector3i p,EntityAlive who){

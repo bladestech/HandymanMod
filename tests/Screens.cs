@@ -30,7 +30,7 @@ public class Lab:IModApi {
     Harmony patch;
     static readonly string[] blocks={"hmSwitchboard","hmGridSolar","hmGridBattery","hmIndustrialGenerator","hmServiceMeter","industrialLight01_player","hmBreakerPanel","industrialLight01_player","hmBulkheadLight"};
     static readonly Vector3i[] at={new Vector3i(1708,45,1800),new Vector3i(1700,45,1810),new Vector3i(1708,45,1812),new Vector3i(1714,45,1810),new Vector3i(1708,45,1792),new Vector3i(1708,45,1786),new Vector3i(1702,45,1794),new Vector3i(1702,45,1790),new Vector3i(1698,45,1790),
-        new Vector3i(1716,46,1796),new Vector3i(1720,47,1796),new Vector3i(1718,45,1803),new Vector3i(1720,45,1803),new Vector3i(1716,47,1788)};
+        new Vector3i(1716,46,1796),new Vector3i(1720,47,1796),new Vector3i(1718,45,1803),new Vector3i(1720,45,1803),new Vector3i(1716,47,1788),new Vector3i(1704,45,1804),new Vector3i(1704,45,1808)};
     static void Check(bool ok,string what){if(!ok)throw new Exception(what);Debug.Log("[lab] ok "+what);}
     static bool Dedicated(ref bool __result){if(dedicated)return true;__result=false;return false;}
     static bool Silent(){return false;}
@@ -202,6 +202,30 @@ public class Lab:IModApi {
         Check(d["l0_btn"]=="RESET" && d["l1_btn"]=="TURN OFF","tripped line offers a reset");
         yield return Show("a_breakers_house","lines",6,d);
         yield return Show("b_plant_tripped","plant",0,Press(owner,"plant",0,null));
+        // The buyer's house behind a transfer switch.
+        string[] own={"hmTransferSwitch","industrialLight01_player"};
+        for(int i=0;i<2;i++){
+            var p=at[14+i];
+            w.SetBlock(p,Block.GetBlockValue(own[i]),true,true);
+            var te=w.GetTileEntity(p) as TileEntityPowered;
+            if(te==null){var chunk=(Chunk)w.GetChunkFromWorldPos(p);te=((BlockPowered)w.GetBlock(p).Block).CreateTileEntity(chunk);te.localChunkPos=new Vector3i(p.x&15,p.y,p.z&15);te.IsPlayerPlaced=true;te.InitializePowerData();chunk.AddTileEntity(te);}
+            else te.InitializePowerData();
+        }
+        var sw=HandymanMod.Book.PlaceTransfer(at[14].x,at[14].y,at[14].z,buyer.id.CombinedString);
+        PowerManager.Instance.SetParent(PowerManager.Instance.GetPowerItemByWorldPos(at[15]),Transfer.Node(sw));
+        PowerManager.Instance.GetPowerItemByWorldPos(at[15]).RequiredPower=340;
+        buyer.at=at[14].ToVector3();
+        yield return Show("d_transfer_new","transfer",14,Press(buyer,"transfer",14,null));
+        Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[0]));Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[4]));
+        Tick(20);yield return Show("d_transfer_home","transfer",14,Press(buyer,"transfer",14,null));
+        sw.Since-=37*UtilityBook.Unit;sw.Reserve=60;Transfer.Clock=()=>9999;Transfer.Step(HandymanMod.Book,sw);Tick(20);
+        yield return Show("d_transfer_grid","transfer",14,Press(buyer,"transfer",14,null));
+        yield return Show("d_lines_resting","lines",0,Press(owner,"lines",0,null));
+        Press(owner,"transfer",14,"tmode:1",false);Press(buyer,"transfer",14,"tmode:1");Press(buyer,"transfer",14,"tmode:9",false);
+        Press(buyer,"transfer",14,"treserve:-1");Press(buyer,"transfer",14,"torder");Press(buyer,"transfer",14,"tswap");
+        Check(sw.Mode==1 && sw.Reserve==50 && sw.OffGrid && sw.Home==HandymanMod.Key(at[4]),"transfer switch buttons work for its owner only");
+        for(int i=1;i>=0;i--)w.SetBlock(at[14+i],BlockValue.Air,true,true);
+        Tick(3);
         // A cut-out room with a thermostat, a vent, a wired heat pump and a furnace nobody connected.
         foreach(var room in new[]{new Vector3i(1716,45,1794),new Vector3i(1716,45,1786)})
             for(int x=-1;x<6;x++)for(int y=-1;y<4;y++)for(int z=-1;z<6;z++)
@@ -268,7 +292,7 @@ public class Lab:IModApi {
         dedicated=false;
         var t=typeof(XUiC_Console);
         t.GetField("page",Any).SetValue(null,page);t.GetField("pos",Any).SetValue(null,where<0?Vector3i.zero:at[where]);
-        t.GetField("device",Any).SetValue(null,"plant");
+        t.GetField("device",Any).SetValue(null,page=="transfer"?"transfer":"plant");
         ui.windowManager.Open("hmConsole",true);
         XUiC_Console.Receive(false,page,where<0?Vector3i.zero:at[where],data);
         var c=xui.GetChildByType<XUiC_Console>();

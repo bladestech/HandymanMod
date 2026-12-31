@@ -459,6 +459,8 @@ namespace Handyman {
                 string end=PlantOperations.WireEnd(b,u);
                 if(end!=null)list.Add("P"+end+"|"+u.X+","+u.Y+","+u.Z);
             }
+            // The resting input of a transfer switch keeps its wire in view.
+            foreach(var t in b.Transfers.Where(t=>t.Parked!=null && Math.Abs(t.X-at.x)<110 && Math.Abs(t.Z-at.z)<110).Take(100))list.Add("P"+t.Parked+"|"+t.X+","+t.Y+","+t.Z);
             string text=String.Join("\n",list.ToArray()),last;
             if(Drawn.TryGetValue(player,out last)?last==text:text=="")return;
             Drawn[player]=text;
