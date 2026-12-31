@@ -3,14 +3,14 @@
 First: .\\play.ps1 -Photo -Only site        (clean photos in the real game)
        .\\test-mod.ps1 -Trial icons1 -Suite Icons -Graphics
        .\\test-mod.ps1 -Trial photos1 -Suite Models -Graphics
-Then:  python art/site.py <photo folder> <icon photos> <model photos> <manager window.png>     Needs ffmpeg for the sounds.
+Then:  python art/site.py <photo folder> <icon photos> <model photos> <manager window.png> <screen photos>     Needs ffmpeg for the sounds.
 """
 import subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-photos, icons, models, window = map(Path, sys.argv[1:5])
+photos, icons, models, window, screens = map(Path, sys.argv[1:6])
 out = Path('docs/media'); out.mkdir(parents=True, exist_ok=True)
 
 def save(im, name, width, q=80):
@@ -26,8 +26,8 @@ for k in range(8):
     im = Image.open(photos/f'site_snow{k}.png').convert('RGB').crop((0, 44, 1920, 1080))
     save(im, f'snow{k}', 1600, 74)
 save(Image.open(models/'hmSwitchboard_dials.png').convert('RGB'), 'Switchboard_dials', 1000, 84)
-save(Image.open(photos/'16_ui_climate.png').convert('RGB').crop((345, 182, 1246, 716)), 'screen_climate', 901, 88)
-save(Image.open('art/ingame/breakers.jpg').convert('RGB').crop((634, 36, 1562, 582)), 'screen_breakers', 928, 88)
+for shot, name in (('c_climate', 'screen_climate'), ('9_breakers_plant', 'screen_breakers')):     # From the Screens test
+    save(Image.open(screens/f'{shot}.png').convert('RGB').crop((417, 225, 1502, 855)), name, 1085, 88)
 win = Image.open(window).convert('RGB'); pen = ImageDraw.Draw(win)
 pen.rectangle((284, 40, 896, 63), fill=(21, 21, 19))     # The test ran in a private folder. Show an ordinary one.
 pen.text((291, 43), r'C:\Program Files (x86)\Steam\steamapps\common\7 Days To Die', fill=(235, 226, 200), font=ImageFont.truetype('segoeui.ttf', 14))
