@@ -13,7 +13,7 @@ namespace Handyman {
         static UtilityBook Book {get{return HandymanMod.Book??last;}}
         internal static void Reset(){lines.Clear();panels.Clear();last=HandymanMod.Book;}
 
-        internal static bool IsWallPanel(PowerItem i){return i!=null && HandymanMod.PanelBlock>0 && i.BlockID==HandymanMod.PanelBlock;}
+        internal static bool IsWallPanel(PowerItem i){return i!=null && HandymanMod.PanelBlock>0 && HandymanMod.Worn(i.BlockID)==HandymanMod.PanelBlock;}
         internal static bool Has(PowerItem i){return IsWallPanel(i) || PlantPool.IsBoard(i);}
         internal static string Key(PowerItem i){return HandymanMod.Key(i.Position);}
         internal static Breaker Of(PowerItem child){
@@ -71,16 +71,16 @@ namespace Handyman {
             var u=b.Units.FirstOrDefault(n=>n.At(p.x,p.y,p.z));
             return u==null?(IsWallPanel(panel)?"the breaker panel at ":"the switchboard at ")+Key(panel):u.Name;
         }
-        // A plant answers to its owner. A wall panel also answers to the owner's allies, who share the house.
+        // A plant answers to its owner, their crew and admins. A wall panel also answers to the owner's allies, who share the house.
         internal static bool May(UtilityBook b,PowerItem panel,string actor){
             string owner=OwnerOf(b,panel);
-            if(owner==null || owner==actor)return owner!=null;
-            return IsWallPanel(panel) && Friend(owner,actor);
+            return Crew.Runs(b,owner,actor) || IsWallPanel(panel) && Friend(owner,actor);
         }
-        // The owner, or someone on the owner's ally list.
+        // The owner, someone on the owner's ally list, a colleague or an admin.
         internal static bool Friend(string owner,string actor){
             if(owner==actor)return owner!=null;
             if(owner==null || actor==null || GameManager.Instance==null)return false;
+            if(HandymanMod.Book!=null && HandymanMod.Book.Mates(owner,actor) || Crew.Admin(actor))return true;
             var all=GameManager.Instance.GetPersistentPlayerList();
             var data=all==null?null:all.GetPlayerData(PlatformUserIdentifierAbs.FromCombinedString(owner,false));
             var other=PlatformUserIdentifierAbs.FromCombinedString(actor,false);

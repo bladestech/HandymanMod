@@ -20,7 +20,11 @@ namespace Handyman {
             var who=Commands.For(Sender);
             if(world==null || who==null || !who.Ready || page.Length>16 || act.Length>80)return;
             float last;
-            if(heard.TryGetValue(who.Number,out last) && Time.realtimeSinceStartup>=last && Time.realtimeSinceStartup-last<(act==""?.4f:page=="duct" || page=="wire"?.25f:.1f))return;
+            if(act.StartsWith("got:",StringComparison.Ordinal)){Panel.Handle(HandymanMod.Book,who,"note",pos,0,act);return;}
+            if(heard.TryGetValue(who.Number,out last) && Time.realtimeSinceStartup>=last && Time.realtimeSinceStartup-last<(act==""?.4f:page=="duct" || page=="wire"?.25f:.1f)){
+                if(Panel.Packs(act))Sender.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(false,"note",pos,new Dictionary<string,string>{{"settled","1"},{"said","One moment, then try again."}}));
+                return;
+            }
             heard[who.Number]=Time.realtimeSinceStartup;
             Sender.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(false,page,pos,Panel.Handle(HandymanMod.Book,who,page,pos,sheet,act)));
         }
@@ -162,7 +166,7 @@ namespace Handyman {
         internal static GridReading Read(PowerItem item){
             if(Transfer.Is(item))return Transfer.Read(item);
             var r=new GridReading();
-            if(item.BlockID==HandymanMod.MeterBlock){
+            if(HandymanMod.Worn(item.BlockID)==HandymanMod.MeterBlock){
                 int watts,net;
                 SourceTick.Measure(item,out watts,out net);
                 r.Watts=net;r.Kwh=(float)Panel.Kwh(HandymanMod.Total(item.Position));r.Lamps=item.IsPowered?1:0;

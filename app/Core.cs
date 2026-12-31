@@ -24,17 +24,27 @@ namespace HandymanManager {
     public sealed class Rules {
         public double Shelter=10;
         public bool Comfort=true,Seasons=true,ShutOff=true,Hazards=true;
-        public int SeasonDays=7;
+        public int SeasonDays=7,AdminLevel=1; // The admin level is only changed by hand. It is kept here so updates and saves never reset it.
         static readonly CultureInfo Plain=CultureInfo.InvariantCulture;
 
+        // Hides comments without moving anything, so a commented-out setting is never taken for a real one.
+        static string Plainly(string xml){return Regex.Replace(xml,"<!--.*?-->",m=>new string(' ',m.Length),RegexOptions.Singleline);}
         // The thermostat block only, so a property of the same name elsewhere is never touched.
         static Match Block(string xml){
-            var m=Regex.Match(xml,"<block\\s+name=\"hmThermostat\".*?</block>",RegexOptions.Singleline);
+            var m=Regex.Match(Plainly(xml),"<block\\b[^>]*?\\bname\\s*=\\s*([\"'])hmThermostat\\1[^>]*>.*?</block\\s*>",RegexOptions.Singleline);
             if(!m.Success)throw new Trouble("This copy of Handyman has no settings this app understands. Install it again.");
             return m;
         }
-        static Regex Value(string name){return new Regex("(<property\\s+name=\""+name+"\"\\s+value=\")([^\"]*)(\")");}
-        static string Read(string block,string name){var m=Value(name).Match(block);return m.Success?m.Groups[2].Value.Trim():null;}
+        // People edit these by hand, so either kind of quote, any spacing and any order of attributes will do.
+        static Group Value(string block,string name){
+            foreach(Match p in Regex.Matches(Plainly(block),"<property\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")){
+                if(!Regex.IsMatch(p.Value,"\\sname\\s*=\\s*([\"'])"+name+"\\1"))continue;
+                var v=new Regex("\\svalue\\s*=\\s*(?:\"(?<v>[^\"]*)\"|'(?<v>[^']*)')").Match(Plainly(block).Substring(0,p.Index+p.Length),p.Index);
+                if(v.Success)return v.Groups["v"];
+            }
+            return null;
+        }
+        static string Read(string block,string name){var v=Value(block,name);return v==null?null:v.Value.Trim();}
         public static Rules From(string file){
             string b=Block(File.ReadAllText(file)).Value;
             var r=new Rules();double d;int n;string t;
@@ -44,6 +54,7 @@ namespace HandymanManager {
             t=Read(b,"HmComfort");r.Comfort=t=="true";
             t=Read(b,"HmSeasons");r.Seasons=t=="true";
             r.ShutOff=Read(b,"HmShutOff")!="false";r.Hazards=Read(b,"HmHazards")!="false";
+            r.AdminLevel=Int32.TryParse(Read(b,"HmAdminLevel"),NumberStyles.AllowLeadingSign,Plain,out n)?n:1;
             return r;
         }
         // Brings a player's choices into a newer copy. A rule the old copy never had keeps its new default.
@@ -57,6 +68,7 @@ namespace HandymanManager {
             if(Read(had,"HmSeasonDays")!=null)next.SeasonDays=mine.SeasonDays;
             if(Read(had,"HmShutOff")!=null)next.ShutOff=mine.ShutOff;
             if(Read(had,"HmHazards")!=null)next.Hazards=mine.Hazards;
+            if(Read(had,"HmAdminLevel")!=null)next.AdminLevel=mine.AdminLevel;
             next.Save(fresh);
         }
         public void Save(string file){
@@ -66,14 +78,14 @@ namespace HandymanManager {
             bool mark=raw.Length>2 && raw[0]==0xEF && raw[1]==0xBB && raw[2]==0xBF;
             string xml=new UTF8Encoding(false).GetString(raw,mark?3:0,raw.Length-(mark?3:0));
             var found=Block(xml);
-            string b=found.Value;
+            string b=xml.Substring(found.Index,found.Length); // With its comments.
             foreach(var p in new[]{
                 new[]{"HmShelter",Math.Round(Shelter,1).ToString("0.#",Plain)},new[]{"HmComfort",Comfort?"true":"false"},
                 new[]{"HmSeasons",Seasons?"true":"false"},new[]{"HmSeasonDays",SeasonDays.ToString(Plain)},
-                new[]{"HmShutOff",ShutOff?"true":"false"},new[]{"HmHazards",Hazards?"true":"false"}}){
-                var at=Value(p[0]);
-                if(at.IsMatch(b))b=at.Replace(b,m=>m.Groups[1].Value+p[1]+m.Groups[3].Value,1);
-                else b=b.Insert(b.LastIndexOf("</block>",StringComparison.Ordinal),"  <property name=\""+p[0]+"\" value=\""+p[1]+"\"/>\n    ");
+                new[]{"HmShutOff",ShutOff?"true":"false"},new[]{"HmHazards",Hazards?"true":"false"},new[]{"HmAdminLevel",AdminLevel.ToString(Plain)}}){
+                var at=Value(b,p[0]);
+                if(at!=null)b=b.Substring(0,at.Index)+p[1]+b.Substring(at.Index+at.Length);
+                else b=b.Insert(b.LastIndexOf("</block",StringComparison.Ordinal),"  <property name=\""+p[0]+"\" value=\""+p[1]+"\"/>\n    ");
             }
             string next=xml.Substring(0,found.Index)+b+xml.Substring(found.Index+found.Length);
             if(next==xml)return;

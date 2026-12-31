@@ -1,0 +1,4 @@
+# TH-3 smart thermostat. A round metal puck on a wall plate. Its display is drawn by the game.
+units("mm")
+Plate = box(290,10,290) | bevel(all,34,4) | move(0,-5,0) | almond()
+Puck = cyl(117,26,96,axis="y",at=(0,-23,0)) | iron()

@@ -13,6 +13,7 @@
 | HM-07 | Electricity Service Meter | Wall |
 | HT-8 | Transmission Pole | 1 x 8 x 1 |
 | HL-1, HL-2, HL-3 | Bulkhead, High Bay and Yard Lights | Wall, ceiling, 1 x 4 x 1 |
+| TH-3 | Smart Thermostat | Wall |
 
 ![The show plant in a real client](ingame/show-plant.jpg)
 
@@ -25,6 +26,17 @@ Run `.\art\models.ps1` to build all models in parallel into Handyman/Models. It 
 `src/GridModels.cs` loads these files at runtime, so Unity is not needed. A block opts in with `Model="hm:NAME"` and names a stock prefab in `HmBase` for its sounds, wire anchor and light controller. Parts named `On_` appear only while a machine runs. The material named Lamp glows with its light.
 
 `bake.py` unwraps each model and paints wear from its real geometry: paint knocked off exposed edges, rust that spreads from bare metal and runs down, dirt in crevices and dust on ledges. The maps contain no game assets. In the game they use the stock prop shader, so lighting matches stock equipment. Three details matter when changing the loader or maps. The shine map is roughness, metal, occlusion in red, green and blue. Normals keep X in alpha, which a JPEG does not have. A dedicated server runs with a texture mip limit of 3, so the photo suite raises it.
+
+The models are built to a second standard, listed in `REWORKED` in `bake.py`. Four things make the difference:
+
+- **Wear has a cause.** Paint fails near edges and seams, on ledges and close to the ground. `runs()` then carries rust straight down from where it starts. `SPOTS` adds soot, oil and hand wear at named places.
+- **Markings are painted, not modelled.** `decals.py` projects stencils, stripes, plates and solar cells onto the coat before it is weathered, so they chip with it.
+- **Pixels go where people look.** Hidden faces and undersides get a small share. The four most detailed machines use 4096 maps.
+- **Detail is real geometry.** The largest machine is about 41,000 triangles. Sculta has no nested loops, and its `sin` and `cos` take radians.
+
+Never bake into the folder that holds the source mesh: both files have the same name.
+
+`.\art\models.ps1 -Fresh` paints the factory-new finish of the models already built: today's colours with no rust, chips or grime. It writes only `_new` maps and stops if a mesh no longer matches the one that ships. Add `-AtOnce 1` to keep the computer responsive.
 
 To photograph the set in the game engine, run `.\test-mod.ps1 -Trial photos1 -Suite Models -Graphics` and look in run/photos1/data/Mods/Z_Lab.
 

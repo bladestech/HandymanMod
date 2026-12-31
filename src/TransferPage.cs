@@ -25,7 +25,7 @@ namespace Handyman {
             if(op=="tmode"){
                 int m;
                 if(!Int32.TryParse(arg,out m) || m<0 || m>2)throw new InvalidOperationException("That button is out of date. Try again.");
-                t.Mode=m;said=m==0?"Automatic. The switch picks the supply.":m==1?"Held on HOME until you change it.":"Held on GRID until you change it.";
+                t.Mode=m;said=m==0?"Automatic. The switch picks the supply.":(m==1?t.Home:t.Grid)==null?"Held on "+(m==1?"HOME":"GRID")+", which has no wire. Your house stays off until you press AUTO.":m==1?"Held on HOME until you change it.":"Held on GRID until you change it.";
             }else if(op=="treserve"){t.Reserve=TransferMath.Next(t.Reserve,arg=="-1"?-1:1);said="Keeps "+t.Reserve+"% of the batteries for a grid failure.";}
             else if(op=="torder"){t.OffGrid=!t.OffGrid;said=t.OffGrid?"Generators run before you buy from the grid.":"Generators run only when the grid is down.";}
             else{
@@ -99,6 +99,7 @@ namespace Handyman {
             d["next"]=!mine?"This switch belongs to "+name(t.Owner)+". You can look, but not touch.":
                 home==null && grid==null?"Use the wire tool: run one wire here from your own switchboard and one from your service meter.":
                 me.Children.Count==0?"Run a wire from this switch to your house, or to a breaker panel.":
+                t.Mode!=0 && (t.Mode==1?home:grid)==null?"Held on "+(t.Mode==1?"HOME":"GRID")+", which has no wire. Press AUTO to use the other side.":
                 home==null?"Run a wire here from your own switchboard to use your own power first.":
                 grid==null?"Run a wire here from your service meter to have the grid as backup.":
                 starting?"Waiting for the generator to get up to speed.":

@@ -31,6 +31,7 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 5. Payments use Dukes, paid in advance. The owner chose to shut a line off when the balance runs out, and a server setting turns that off. Tune prices in play: a new meter starts at about 225 Dukes for a real hour at 500 W.
 6. Check the original models in a client: placement rotation, collisions, wire attachment, lights switching and distant visibility. Then test joining without the mod. Original icons and the HT-8 transmission pole are built.
 7. Breakers are built for switchboard lines and the HP-9 wall panel. The owner chose manual reset. Check hand wiring and ally access to a wall panel with a second player.
+   Factory-new finishes and a smart thermostat are built for creative servers. Decide whether survival players should be able to craft them.
    The HP-2 transfer switch is built: own power first, grid as backup. Next in that line is selling spare solar back to the grid, which needs its own price and a meter that counts both ways.
 8. Central HVAC works on a test server: air conditioner, heat pump, gasoline furnace, vents and a thermostat, with sealed rooms, leaks, weather-based power use and drift. Each machine has its own start, loop and stop sounds, all original. The owner chose take B for the diesel and furnace. The owner asked to rework the temperature system so this equipment is worth using. A roof now takes 10 degrees off the weather instead of 30, and a powered, comfortable room gives a small lasting bonus. Both are server settings. Machines are now linked by hand with the Duct Tool, ducts are visible and lose air, and buildings and basements hold steadier temperatures. Four seasons set every biome's weather, with patchy snow in the forest in winter. The Duct Tool links in any order. Blasts and smashed ceilings break ducts, and storms bring down long pole lines, unless the server turns that off. Still open: nothing here has been tried with a second player.
 9. The Handyman Manager app is built: install, update, switch mods on and off, and change roof protection, the comfort bonus, seasons, season length, shut-off and storm damage. Next: more settings as they become worth changing, and a signed download before a public release.
@@ -44,4 +45,17 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 - Player companies are in scope. Wholesale markets and competing interconnected grids have no agreed rules yet.
 - A quest reset can erase an installation. Decide whether sites become protected concessions or rely on service equipment outside the reset area.
 - Provisional rates use server power updates. Choose an in-world billing unit after measuring time scaling.
-- Decide how rental and permission should work. Customer disconnection is settled: no Dukes, no power.
+- Company crews and admin control are built but not yet tested on a server or with a second player. Decide how rental should work. Customer disconnection is settled: no Dukes, no power.
+
+## Ideas from EZvac and EZclimates
+
+The owner's own Minecraft plugins (MIT). Best fits first, none started. Agree on each before building it.
+
+1. Refrigeration. A powered fridge and chest freezer that keep food, warm their room a little, and matter only while the power is on. It needs food spoilage, off by default for servers that do not want it. Gives every home a load that must not fail.
+2. Weather station. A mast with a screen that forecasts the coming days, with planned heat waves, cold snaps and snowstorms, so grids can prepare for high demand.
+3. Bad air. Generators and furnaces running in a closed room fill it with fumes. An exhaust fan or an open wall clears it, and an air purifier filters smoke and wasteland dust.
+4. Greenhouses. Crops wait for spring outside but keep growing in a room that is heated and lit all winter.
+5. Better thermostat. Time until the target is reached, how hard the units are working, and a schedule on the smart thermostat.
+6. Unit grades. Single-stage, two-stage and variable-speed machines, where the better ones cost more to craft and less to run.
+7. Boilers and radiators. Hot water heat as an alternative to ducts.
+8. Sensors. A wall display for temperature and humidity in any room, and a hub that lists them all.

@@ -14,7 +14,7 @@ namespace Handyman {
 
         static bool Pole(World world,Vector3i at){
             var b=world.GetBlock(at).Block;
-            return b!=null && b.GetBlockName()=="hmTransmissionPole";
+            return b!=null && HandymanMod.Worn(b.GetBlockName())=="hmTransmissionPole";
         }
         [HarmonyPatch(typeof(TileEntityPowered),"DrawWires")]
         internal static class Hang {

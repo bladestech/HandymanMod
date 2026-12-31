@@ -150,7 +150,13 @@ public class Lab:IModApi {
         Light(false);Charge(.1);Seconds(TransferMath.Dwell+2);
         Breakers.Prune(Book);
         Check(T().OnGrid && Book.BreakerAt(Key(Home),Key(Switch)).Name=="House","a resting line keeps its breaker");
-        var lines=Panel.Page(Book,home,"lines",at[Home],0,null,true);
+        // The breaker of a resting line still works from its own panel.
+        Func<string,string> rest=k=>{var p=Panel.Page(Book,home,"lines",at[Home],0,null,true);string row=p.First(x=>x.Key.EndsWith("_at") && x.Value==Key(Switch)).Key;return p[row.Substring(0,row.Length-2)+k];};
+        Check(rest("btn")=="TURN OFF","a resting line keeps its controls");
+        Book.TripLine(Key(Home),Key(Switch),600,"House","Home",null);
+        Check(rest("btn")=="RESET" && rest("note").StartsWith("TRIPPED"),"and shows a trip");
+        Press(home,"lines",Home,"flip:"+Key(Switch));Press(home,"lines",Home,"limit:"+Key(Switch)+",500");
+        Check(!Book.BreakerAt(Key(Home),Key(Switch)).Open && Node(Switch).Parent==Node(Meter),"which can be reset while the house is on the grid");
 
         // The supplier goes dark. Batteries below the reserve take over at once.
         Book.TakeNotices(me);
@@ -187,6 +193,12 @@ public class Lab:IModApi {
         Check(!T().OnGrid && Lit(),"recovers from an impossible load, tried the grid "+sent);
 
         // Two ordinary supplies of your own: a stock generator behind a second switch.
+        // Somebody else's switch may take power from a free meter, but not from another customer's line or an owner's machine.
+        var thief=new Fake{id=new Platform.Local.UserIdentifierLocal("Neighbour")};
+        T(Small).Owner=thief.id.CombinedString;
+        foreach(int i in new[]{Meter,Board,Home,Stock,Lamp})Press(thief,"wire",Small,"wire:"+Key(i),false);
+        T(Small).Owner=me;Press(home,"wire",Small,"wire:"+Key(Board),false);
+        Check(T(Small).Home==null && T(Small).Grid==null,"power is only taken with permission");
         Check(Press(home,"wire",Small,"wire:"+Key(Stock)).StartsWith("Connected to HOME"),"a stock generator is a home supply");
         Check(Press(home,"wire",Small,"wire:"+Key(Home)).StartsWith("Connected to GRID"),"a second supply of your own takes the free side");
         Seconds(TransferMath.Dwell+3);Check(Lit(Bulb) && T(Small).OnGrid,"the engine only backs it up");
@@ -196,6 +208,10 @@ public class Lab:IModApi {
         // Wires going away.
         Check(Press(home,"wire",Small,"unwire").StartsWith("Grid wire removed"),"the grid wire comes off first");Seconds(8);
         Check(Lit(Bulb) && Node(Small).Parent==Node(Stock) && T(Small).Grid==null,"and the house falls back");
+        // Held on a side without a wire.
+        T(Small).Mode=2;Seconds(2);
+        Check(!Lit(Bulb) && Node(Small).Parent==null && T(Small).Home==Key(Stock),"GRID without a wire lets go of the other side and remembers it");
+        T(Small).Mode=0;Seconds(TransferMath.Dwell+8);Check(Lit(Bulb) && Node(Small).Parent==Node(Stock),"AUTO brings it back");
         w.SetBlock(at[Stock],BlockValue.Air,true,true);
         Seconds2();Check(!Lit(Bulb) && T(Small).Home==null && Node(Small).Parent==null,"a destroyed supply is forgotten");
         Press(home,"wire",Small,"wire:"+Key(Home));Seconds(2);

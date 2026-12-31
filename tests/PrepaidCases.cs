@@ -135,6 +135,43 @@ static class PrepaidCases {
         Check(!d.Closed("m") && c.Status==ServiceAgreementStatus.Cancelled,"withdrawing an unaccepted offer reopens the line");
     }
 
+    // Each update costs 1.2 Dukes. One Duke in the account must not buy the line back every two seconds.
+    static void DearLinesNeedTheWholeUpdate(string path){
+        ServiceAgreement c;
+        var b=Grid(out c);
+        b.Deposit("C",1);b.Accept("C",1);
+        b.Deliver("m",12000);
+        Check(c.Unpaid && c.Due==1200000 && b.For("C").Balance==UtilityBook.Unit,"an update dearer than the balance shuts the line");
+        for(int i=0;i<5;i++)Check(!b.Resume() && b.Closed("m"),"the same balance never reopens it");
+        b.Save(path);b=UtilityBook.Load(path);c=b.Get("C",1);
+        Check(!b.Resume() && b.Closed("m"),"not after a restart either");
+        b.Deposit("C",1);
+        Check(!c.Unpaid && c.Due==0 && !b.Closed("m"),"enough for one update does");
+        b.Deliver("m",12000);
+        Check(c.TotalMicroCredits==1200000 && !c.Unpaid,"and that update is paid");
+    }
+    static void DecliningKeepsAClosedLineClosed(string path){
+        ServiceAgreement c;
+        var b=Grid(out c);
+        b.Deposit("C",1);b.Accept("C",1);b.Cancel("S",1);
+        b.Offer("S","C","m",50);
+        b.Save(path);b=UtilityBook.Load(path);
+        b.Cancel("C",2);
+        Check(b.Closed("m"),"declining a new offer does not switch an ended line back on");
+        b.Offer("S",null,"m",50);b.Cancel("S",3);
+        Check(b.Closed("m"),"nor does withdrawing one");
+        b.SwitchMeter("S","m",true);b.Offer("S",null,"m",50);b.Cancel("S",4);
+        Check(!b.Closed("m"),"a line that was on goes back on");
+    }
+    static void APayoutSurvivesARestart(string path){
+        var b=new UtilityBook();
+        b.Deposit("C",10);b.Withdraw("C",4);int slip=b.For("C").Slip;
+        b.Save(path);b=UtilityBook.Load(path);
+        Check(b.For("C").Owed==4 && b.For("C").Slip==slip && b.For("C").Balance==6*UtilityBook.Unit,"a payout nobody confirmed is still owed after a restart");
+        File.WriteAllText(path,System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(path),"<(Owed|Slip|Due|WasOff)>[^<]*</[^>]*>",""));
+        Check(UtilityBook.Load(path).For("C").Owed==0,"a book from before payouts were tracked loads");
+    }
+
     static void SwitchMeterOnlyForInstallerWithoutAgreement(){
         var b=new UtilityBook();
         b.Found("S","Grid");
@@ -153,7 +190,11 @@ static class PrepaidCases {
         b.For("W").Balance=25000L*UtilityBook.Unit+500000;
         Check(b.Withdraw("W",30000)==20000,"at most 20000 Dukes at a time");
         Check(b.For("W").Balance==5000L*UtilityBook.Unit+500000,"the rest stays, the half Duke too");
-        Check(b.Withdraw("W",3)==3 && b.For("W").Balance==4997L*UtilityBook.Unit+500000,"a smaller amount is taken exactly");
+        Refuse(()=>b.Withdraw("W",3),"taking out more before the last payout arrived");
+        int slip=b.For("W").Slip;
+        Check(b.For("W").Owed==20000 && slip>0 && !b.Arrived("W",slip+1) && !b.Arrived("X",slip) && b.For("W").Owed==20000,"a payout is owed until its own number comes back");
+        Check(b.Arrived("W",slip) && b.For("W").Owed==0 && !b.Arrived("W",slip),"and is settled once");
+        Check(b.Withdraw("W",3)==3 && b.For("W").Slip!=slip && b.For("W").Balance==4997L*UtilityBook.Unit+500000,"a smaller amount is taken exactly");
         Refuse(()=>b.Withdraw("W",0),"withdrawing nothing");
         b.For("P").Balance=500000;
         Refuse(()=>b.Withdraw("P",5),"half a Duke has no whole Dukes to take out");
@@ -259,6 +300,9 @@ static class PrepaidCases {
         WithdrawGivesWholeDukesAtMost20000();
         CompanyNamesAreValidAndUnique();
         RenameKeepsTheOldNameWhenRefused();
+        DearLinesNeedTheWholeUpdate(path+".dear");
+        DecliningKeepsAClosedLineClosed(path+".closed");
+        APayoutSurvivesARestart(path+".owed");
         SaveAndLoadKeepsEverything(path+".book");
         VersionOneBooksLoseTheirCredits(path+".v1");
         return checks;

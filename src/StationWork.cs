@@ -26,10 +26,10 @@ namespace Handyman {
             throw new InvalidOperationException("Stand within 5 m of a generator switched on during Restore Power. Idle scenery does not count.");
         }
         static bool Live(UtilityBook book,string actor,PowerGenerator g,Restoration site){
-            if(g==null || (g.BlockID!=HandymanMod.GeneratorBlock && !PlantPool.IsBoard(g)) || !g.IsOn || g.CurrentFuel==0 || g.LastPowerUsed==0)return false;
+            if(g==null || (HandymanMod.Worn(g.BlockID)!=HandymanMod.GeneratorBlock && !PlantPool.IsBoard(g)) || !g.IsOn || g.CurrentFuel==0 || g.LastPowerUsed==0)return false;
             foreach(var child in g.Children){
                 if(site.InResetChunk(child.Position.x,child.Position.z))continue;
-                if(child.BlockID!=HandymanMod.MeterBlock || !child.IsPowered || !child.Children.Any(c=>c.IsPowered && !site.InResetChunk(c.Position.x,c.Position.z)))continue;
+                if(HandymanMod.Worn(child.BlockID)!=HandymanMod.MeterBlock || !child.IsPowered || !child.Children.Any(c=>c.IsPowered && !site.InResetChunk(c.Position.x,c.Position.z)))continue;
                 string key=HandymanMod.Key(child.Position);
                 if(book.Sites.Any(s=>s.Owner==actor && s.Meter==key))return true;
             }
@@ -49,7 +49,7 @@ namespace Handyman {
         public static string Next(UtilityBook book,string actor,string name,World world,Vector3 player){
             var open=book.Projects.FirstOrDefault(p=>p.Owner==actor && p.Unit==null);
             if(open==null){book.Company(actor,name);Inspect(book,actor,world,player);return "Restart recorded. Now build a fuelled generator or switchboard outside, wired to a meter that feeds something, and press this again beside it.";}
-            var near=PowerManager.Instance.PowerSources.Where(s=>(s.BlockID==HandymanMod.GeneratorBlock || PlantPool.IsBoard(s)) && Vector3.Distance(s.Position.ToVector3(),player)<8).OrderBy(s=>Vector3.Distance(s.Position.ToVector3(),player)).FirstOrDefault();
+            var near=PowerManager.Instance.PowerSources.Where(s=>(HandymanMod.Worn(s.BlockID)==HandymanMod.GeneratorBlock || PlantPool.IsBoard(s)) && Vector3.Distance(s.Position.ToVector3(),player)<8).OrderBy(s=>Vector3.Distance(s.Position.ToVector3(),player)).FirstOrDefault();
             if(near==null)throw new InvalidOperationException("Stand beside the generator or switchboard that powers "+open.Site+".");
             Commission(book,actor,near.Position);
             return "Station back in service. Well done.";

@@ -9,7 +9,7 @@ import numpy as np
 from scipy import ndimage as ndi
 from scipy import spatial
 from PIL import Image
-import instruments
+import instruments, decals
 
 # Base coat, metal under it, coat roughness, readiness to chip and rust.  Colours are sRGB.
 PAINT = {  # name: (coat, coat_rough, coat_metal, chip, rust, bare_colour)
@@ -30,15 +30,34 @@ PAINT = {  # name: (coat, coat_rough, coat_metal, chip, rust, bare_colour)
     'Ivory':    ((.800,.755,.620), .42, 0.0, 0.15, 0.05),
     'Rubber':   ((.125,.123,.120), .78, 0.0, 0.00, 0.00),
     'Concrete': ((.470,.455,.425), .93, 0.0, 0.00, 0.00),
+    'Porcelain':((.300,.135,.085), .12, 0.0, 0.00, 0.00),
+    'CastYellow':((.640,.440,.120), .50, 0.0, .80, 0.85),
+    'Black':    ((.105,.106,.108), .42, 0.0, .85, 0.75),
+    'Alloy':    ((.600,.600,.590), .44, .95, 0.00, 0.10),
     'CellGlass':((.020,.030,.060), .10, 0.0, 0.00, 0.00),
     'Cell':     ((.045,.085,.200), .13, 0.35, 0.00, 0.00),
 }
+# Factory finish: today's colours for the same parts. The shape and its texture layout stay the same.
+FRESH = {'Enamel': ((.655,.680,.675), .40, 0.0), 'Iron': ((.165,.170,.178), .46, 0.10), 'Safety': ((.905,.655,.060), .34, 0.0), 'Vermilion': ((.700,.085,.060), .32, 0.0),
+         'Toggle': ((.720,.060,.045), .28, 0.0), 'Steel': ((.800,.800,.795), .27, 1.0), 'Pewter': ((.740,.735,.715), .32, 1.0), 'Almond': ((.800,.785,.735), .27, 0.0),
+         'Slate': ((.330,.385,.420), .28, 0.10), 'Galv': ((.780,.790,.800), .27, 1.0), 'Oxide': ((.600,.585,.560), .40, .95), 'Ivory': ((.890,.875,.810), .34, 0.0),
+         'Rubber': ((.060,.060,.062), .62, 0.0), 'Copper': ((.900,.560,.400), .24, 1.0), 'Concrete': ((.600,.595,.575), .88, 0.0), 'Plastic': ((.115,.118,.122), .44, 0.0),
+         'CastYellow': ((.880,.600,.045), .36, 0.0), 'Black': ((.055,.056,.060), .34, 0.0), 'Porcelain': ((.330,.140,.085), .08, 0.0), 'Alloy': ((.740,.740,.735), .36, 1.0)}
+ROUGHCAST = ('CastYellow', 'Alloy')
+REWORKED = ('HG30', 'HS6', 'HT8', 'HL1', 'HL2', 'HL3', 'HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'HX9', 'HB6', 'HP9', 'HP2', 'HM07')      # Built to the second standard: causes for every stain, painted marks and finer texels.
+# Stories the geometry cannot tell: (what, centre in Sculta mm, reach in mm, strength).
+SPOTS = {'HX9': [('hand', (0, -440, 700), 230, .8), ('hand', (-567, -380, 1060), 130, .8), ('hand', (388, -380, 700), 130, .8), ('hand', (1343, -380, 640), 130, .8), ('soot', (800, -400, 855), 190, .75), ('oil', (0, -300, 200), 200, .6)],
+         'HB6': [('hand', (318, -420, 1690), 110, .7), ('hand', (-203, -350, 354), 120, .7), ('hand', (203, -350, 774), 120, .7), ('soot', (-203, -300, 1320), 200, .5)],
+         'HP2': [('hand', (-60, -330, 60), 170, .8), ('hand', (280, -140, 120), 100, .8), ('soot', (-60, -170, -200), 130, .6)], 'HP9': [('hand', (-105, -150, 0), 170, .5), ('soot', (105, -140, 45), 110, .8)], 'HM07': [('hand', (-144, -120, -88), 70, .8)],
+         'HF4': [('soot', (0, -390, 800), 330, .5), ('soot', (268, 220, 1940), 150, .6), ('hand', (334, -370, 540), 90, .6), ('hand', (334, -370, 1180), 90, .6), ('oil', (-418, -30, 800), 120, .5)],
+         'HC5': [('hand', (426, -190, 650), 110, .5)], 'HH7': [('hand', (457, 30, 1500), 150, .4), ('hand', (385, -188, 752), 80, .4)],
+         'HG30': [('soot', (100, 300, 1960), 330, .9), ('soot', (100, 300, 1480), 260, .5), ('oil', (-600, -200, 520), 380, .7), ('oil', (-1080, -250, 400), 260, .8), ('oil', (-930, -300, 420), 230, .8), ('hand', (1090, -400, 950), 150, .8), ('hand', (1330, -370, 960), 110, .7)]}
 GLOW = ('Signal', 'Lamp')
 PLAIN = {  # Unweathered instrument materials: linear colour, metal, roughness, glow
     'Dial': ((1, 1, 1), 0, .62, (0, 0, 0)), 'Glass': ((1, 1, 1), 0, .05, (0, 0, 0)), 'Needle': ((.012, .011, .010), 0, .45, (0, 0, 0)),
     'NeedleLight': ((.78, .16, .03), 0, .5, (0, 0, 0)), 'Disc': ((.72, .73, .75), 1, .28, (0, 0, 0)),
     'DialT': ((1, 1, 1), 0, .62, (0, 0, 0)), 'NeedleRed': ((.42, .02, .012), 0, .45, (0, 0, 0)), 'LitBlue': ((.02, .10, .24), 0, .25, (.12, .55, 1.)),
-    'Flame': ((.30, .09, .01), 0, .6, (1., .36, .04)), 'FlameCore': ((.10, .16, .35), 0, .6, (.45, .70, 1.)),
+    'Screen': ((.004, .005, .006), 0, .10, (0, 0, 0)), 'Flame': ((.30, .09, .01), 0, .6, (1., .36, .04)), 'FlameCore': ((.10, .16, .35), 0, .6, (.45, .70, 1.)),
     'LitGreen': ((.02, .17, .04), 0, .25, (.10, 1., .22)), 'LitAmber': ((.30, .13, .01), 0, .25, (1., .42, .03)),
     'LitRed': ((.24, .015, .01), 0, .25, (1., .05, .025)), 'LitWhite': ((.36, .35, .30), 0, .25, (1., .88, .66)),
 }
@@ -162,8 +181,24 @@ def occlusion(P, N, tris, kind):
         ao *= 1-k*np.clip((o-.16)/.60, 0, 1)
     return np.clip(ao, 0, 1)
 
-def bake(src, out, size=2048, kind='floor'):
+def ndi_max(mark, P, cell=.02):
+    """Spreads a marking a little past its own edge, so chips do not outline the letters."""
+    if not mark.any(): return mark
+    lo = P.min(0)-cell; dim = np.ceil((P.max(0)-lo)/cell).astype(int)+2; i = ((P-lo)/cell).astype(int); V = np.zeros(dim, np.float32)
+    np.maximum.at(V, (i[:, 0], i[:, 1], i[:, 2]), mark.astype(np.float32)); V = ndi.uniform_filter(ndi.maximum_filter(V, 3), 3)
+    return ndi.map_coordinates(V, ((P-lo)/cell-.5).T, order=1, mode='nearest')
+
+def runs(P, N, source, cell=.006, reach=.24):
+    """How much rusty water passes each point: carry the source straight down through a coarse volume, a little weaker each step."""
+    Q = P+N*cell*.8; lo = Q.min(0)-cell*2; dim = np.ceil((Q.max(0)-lo)/cell).astype(int)+3; i = ((Q-lo)/cell).astype(int); V = np.zeros(dim, np.float32)
+    np.maximum.at(V, (i[:, 0], i[:, 1], i[:, 2]), np.clip(source, 0, 1).astype(np.float32)); k = np.exp(-cell/reach)
+    for y in range(dim[1]-2, -1, -1): V[:, y] = np.maximum(V[:, y], V[:, y+1]*k)
+    V = ndi.gaussian_filter1d(ndi.gaussian_filter1d(V, .6, axis=0), .6, axis=2)
+    return np.clip(ndi.map_coordinates(V, ((Q-lo)/cell-.5).T, order=1, mode='nearest'), 0, 1)
+
+def bake(src, out, size=2048, kind='floor', fresh=False):
     t0 = time.time(); name = os.path.splitext(os.path.basename(src))[0]; parts = load(src)
+    modern = name == 'TH3'; fresh |= modern      # Only ever made new, so it owns its mesh.
     baked, plain = instruments.build(name); parts += baked
     solid = [p for p in parts if p[1] not in GLOW]; glow = [p for p in parts if p[1] in GLOW]
     alltris = np.concatenate([p[2][p[4]] for p in parts])
@@ -179,13 +214,15 @@ def bake(src, out, size=2048, kind='floor'):
             swap = d[1] > d[0]
             charts.append((pi, f, u, v, mn, swap, sharp)); dims.append(d[::-1] if swap else d)
     pad = 2; dims = np.array(dims); share = np.ones(len(charts))
-    if name in ('HC5', 'HH7', 'HF4'):      # Hidden and inward faces get coarse texels so that the visible skin gets fine ones.
+    if name in ('HC5', 'HH7', 'HF4') or name in REWORKED:      # Hidden and inward faces get coarse texels so that the visible skin gets fine ones.
         mid0 = (alltris.reshape(-1, 3).min(0)+alltris.reshape(-1, 3).max(0))/2; q = []; n0 = []; own = []; area = []
         for i, c in enumerate(charts):
             t = solid[c[0]][2][c[1]]; g = np.cross(t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]); L = np.linalg.norm(g, axis=1)
             q.append(t.mean(1)); n0.append(g/(L[:, None]+1e-20)); own.append(np.full(len(t), i)); area.append(L+1e-12)
         q = np.concatenate(q); n0 = np.concatenate(n0); own = np.concatenate(own); area = np.concatenate(area); o = occlusion(q, n0, alltris, kind)
         out_ = ((q-mid0)*n0).sum(1) > 0; seen = np.bincount(own, o*area*np.where(out_, 1, .3))/np.bincount(own, area); share = np.where(seen > .5, 1, np.where(seen > .28, .6, .3))
+        if name in REWORKED and kind == 'floor': share = share*np.where(np.bincount(own, n0[:, 1]*area)/np.bincount(own, area) < -.7, .35, 1)      # Undersides
+        share = share*np.where(np.array([solid[c[0]][1] == 'Cell' for c in charts]), 2, 1)      # Fine printing on the solar cells
     scale, at = pack(dims*share[:, None], size, pad); each = scale*share; grads = np.full((size, size), scale, np.float32)
     pos = np.zeros((size, size, 3), np.float32); nrm = np.zeros_like(pos); idx = np.full((size, size), -1, np.int32)
     cvx = np.full((size, size), 1., np.float32); ccv = cvx.copy()
@@ -230,15 +267,21 @@ def bake(src, out, size=2048, kind='floor'):
     ao = occlusion(P, N, alltris, kind)
     # ---- weathering, all in model space so it crosses seams without a break
     # Household units saw a gentler life than plant machinery, and no two wear in the same places.
-    home = name in ('HC5', 'HH7', 'HF4', 'HV2', 'TH1'); calm = .125 if home else 0
+    home = name in ('HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'TH3'); calm = .125 if home else 0
     nz = Noise(5 if not home else 20+sum(map(ord, name))); up = N[:, 1]; flat = np.abs(up); span = P[:, 1]-alltris[..., 1].min(); height = np.ptp(alltris[..., 1])
     big = nz(P, 2.3, 4, 0); mid = nz(P, 11, 4, 1); fine = nz(P, 70, 3, 2); grain = nz(P, 330, 2, 0)
     tall = P*np.array([1, .045, 1]); run = nz(tall, 26, 4, 1)*(1-ss(flat, .3, .75))
     low = 1-ss(span, .02, .32*max(height, .6)) if kind == 'floor' else np.zeros(len(P))
     col = np.zeros((len(P), 3), np.float32); rough = np.zeros(len(P)); metal = np.zeros(len(P)); chipk = np.zeros(len(P)); rustk = np.zeros(len(P))
     for m in set(mats):
-        s = mats == m; c, r, me, ch, ru = PAINT[m]; col[s] = c; rough[s] = r; metal[s] = me; chipk[s] = ch; rustk[s] = ru
+        s = mats == m; c, r, me, ch, ru = PAINT[m]
+        if fresh: (c, r, me), ch, ru = FRESH.get(m, (c, r, me)), 0, 0
+        col[s] = c; rough[s] = r; metal[s] = me; chipk[s] = ch; rustk[s] = ru
+    if fresh and name not in ('HM07', 'HB6'):      # Pale badges would vanish on today's light cabinets. The meter's and the battery's sit on black.
+        col[np.array(['Badge' in p[0] for p in solid])[idx[M]]] = (.075, .080, .088)
     paint = chipk > .3
+    mark = np.zeros(len(P))
+    if name in REWORKED: mark = decals.paint(name, P, N, col, np.isin(mats, ('Enamel', 'Black', 'Iron', 'Almond', 'Slate', 'CastYellow', 'Safety', 'Cell')), fresh)
     # Hot-dip zinc freezes into flat crystals that each catch the light differently.
     zinc = mats == 'Galv'
     if zinc.any():
@@ -246,13 +289,17 @@ def bake(src, out, size=2048, kind='floor'):
         k = spatial.cKDTree(cells*sp+lo).query(q)[1]; tone = np.random.default_rng(4).random(26000)[k]
         col[zinc] *= (.97+.06*tone)[:, None]; rough[zinc] += (tone-.5)*.26
     # Sun-faded, uneven coat with fine handling scratches.
-    fade = ((.965+.05*mid+.06*(big-.5)) if home else (.90+.20*mid+.10*(big-.5)))[:, None]; col = col*fade
-    sun = ss(up, .2, .9)*.16*(chipk > 0); col = lerp(col, col.mean(1)[:, None]*.5+col*.5+.05, sun)
-    scr = np.maximum.reduce([ss(nz(P*np.array(a), 120, 2, k), .86, .93) for k, a in enumerate([(1, .05, 1), (.05, 1, 1), (1, 1, .05)])])*ss(mid, .45, .75)*(.35 if home else 1)
+    keep = 0 if fresh else 1
+    fade = (.985+.02*mid)[:, None] if fresh else ((.965+.05*mid+.06*(big-.5)) if home else (.90+.20*mid+.10*(big-.5)))[:, None]; col = col*fade
+    sun = ss(up, .2, .9)*.16*(chipk > 0)*keep; col = lerp(col, col.mean(1)[:, None]*.5+col*.5+.05, sun)
+    scr = np.maximum.reduce([ss(nz(P*np.array(a), 120, 2, k), .86, .93) for k, a in enumerate([(1, .05, 1), (.05, 1, 1), (1, 1, .05)])])*ss(mid, .45, .75)*(.35 if home else .22 if name in REWORKED else 1)*keep
     # Bare metal shows where edges get knocked, wider where the noise says so.
     reach = .0015+.011*ss(mid*.6+fine*.4, .42, .85)*(.5+big)
     if home: reach = .0008+(reach-.0015)*.42
     worn = (1-ss(dv, reach*.55, reach))*ss(fine*.55+mid*.45, .30, .52)
+    again = name in REWORKED
+    if again:      # Coats fail where water sits or metal gets knocked: near edges and seams, on ledges, close to the ground.
+        need = np.clip(np.maximum.reduce([1-ss(dv, .004, .040), (1-ss(dc, .003, .035))*.9, ss(up, .7, .95)*.55, low*.55]), 0, 1); calm = calm+.085*(1-need)-.005*need+.045*ss(ndi_max(mark, P), .1, .6)      # Lettering wears, but stays readable.
     patch = ss(mid*.55+fine*.30+big*.35+low*.16+(1-ao)*.06, .80+calm, .825+calm)
     chip = np.clip(np.maximum(worn, patch), 0, 1)*np.clip(chipk*1.05, 0, 1)*(chipk > 0)
     # Rust starts in the exposed metal, spreads under the coat edge and bleeds down.
@@ -261,8 +308,11 @@ def bake(src, out, size=2048, kind='floor'):
     rust = np.clip(chip*ss(big*.5+fine*.5+low*.35, .34, .56)+rustk*ss(seam*.55+low*.42+mid*.35+big*.18, .74, 1.0)*(.55+.45*fine), 0, 1)*np.clip(rustk*1.4, 0, 1)
     if home:      # Young damage: a bright rim of bare steel between the paint and the rust.
         core = ss(mid*.55+fine*.30+big*.35+low*.16+(1-ao)*.06, .85+calm, .90+calm); rust = np.where(chipk > .3, rust*np.clip(core+.75*ss(seam, .7, 1)*fine, 0, 1), rust)
-    rust[mats == 'Oxide'] = .55+.45*mid[mats == 'Oxide']
+    rust[mats == 'Oxide'] = (.55+.45*mid[mats == 'Oxide'])*keep
     bleed = np.clip(ss(run, .56, .86)*(.35+.65*ss(big+low*.3, .4, .7))*np.clip(rustk, 0, 1)*.50+around*.45*np.clip(rustk, 0, 1), 0, .75)*(1-chip)*(.45 if home else 1)
+    if again and not fresh:      # Streaks start at real rust and thin out on the way down.
+        thin = ss(nz(P*np.array([1, .02, 1]), 95, 3, 2), .38, .72); fall = runs(P, N, np.where(np.isin(mats, ('Rubber', 'Plastic', 'Copper', 'Alloy')), 0, np.clip(rust+chip*.4, 0, 1)))
+        bleed = np.clip(bleed*.30+fall*(.25+.75*thin)*(1-ss(flat, .35, .8))*.78, 0, .8)*(1-chip)
     steel = np.array([.76, .75, .73]); r1 = np.array([.330, .195, .130]); r2 = np.array([.500, .310, .190]); r3 = np.array([.190, .130, .105])
     bare = chip*(1-rust)
     if home: steel = steel*.80
@@ -271,24 +321,35 @@ def bake(src, out, size=2048, kind='floor'):
     col = lerp(col, tint, rust); metal = metal*(1-rust*.85); rough = rough*(1-rust)+rust*(.82+.14*grain)
     col = lerp(col, col*.45+tint*.62, bleed); rough = rough*(1-bleed*.5)+bleed*.42; metal *= 1-bleed*.5
     s = scr*(1-rust)*paint; col = lerp(col, col*1.35+.05, s*.5); rough -= s*.06
+    for what, at, reach_, k in ([] if fresh else SPOTS.get(name, [])):
+        c = np.array([at[0], at[2], -at[1]])/1000; d = np.linalg.norm((P-c)*np.array([1, .45 if what == 'oil' else 1, 1]), axis=1)/(reach_/1000)
+        s = np.clip((1-d)*1.5, 0, 1)*k*ss(mid*.5+fine*.2+big*.3+(1-d)*.35, .38, .72)
+        if what == 'soot': col = lerp(col, np.tile([.035, .033, .031], (len(P), 1)), s); rough = rough*(1-s)+s*.95; metal *= 1-s
+        elif what == 'oil': col = lerp(col, col*np.array([.20, .16, .12]), s); rough = rough*(1-s)+s*.20; metal *= 1-s*.6
+        else: s = s*(chipk > 0)*ss(fine, .3, .6); col = lerp(col, np.tile(steel*.62, (len(P), 1)), s*.55); metal = metal*(1-s*.55)+s*.5; rough = rough*(1-s)+s*.30
     # Oil and soot settle in crevices, dust on ledges and near the ground.
     cav = np.clip(ss(1-ao, .30, .90)*0.60+(1-ss(dc, .001, .012))*.45*(.5+mid), 0, .85); clean = np.where(np.isin(mats, ('Cell', 'CellGlass')), .25, np.where(mats == 'Ivory', .55, np.where(zinc, .45, 1.)))
-    cav *= clean; col = lerp(col, col*np.array([.42, .38, .34]), cav); rough = rough*(1-cav*.5)+cav*.40; metal *= 1-cav*.45
-    drip = ss(run, .5, .8)*(.09 if home else .20)*clean*(1-ss(flat, .3, .7)); col = lerp(col, col*np.array([.62, .57, .50]), drip)
-    dust = np.clip(ss(up, .55, .95)*(.12+.38*ss(big*.6+mid*.4, .45, .8))+low*.22*(.4+mid), 0, .6)*np.where(np.isin(mats, ('Cell', 'CellGlass')), .30, np.where(zinc, .35, 1.))
+    cav *= clean*(.22 if fresh else 1); col = lerp(col, col*np.array([.42, .38, .34]), cav); rough = rough*(1-cav*.5)+cav*.40; metal *= 1-cav*.45
+    drip = keep*ss(run, .5, .8)*(.09 if home else .20)*clean*(1-ss(flat, .3, .7)); col = lerp(col, col*np.array([.62, .57, .50]), drip)
+    dust = np.clip(ss(up, .55, .95)*(.12+.38*ss(big*.6+mid*.4, .45, .8))+low*.22*(.4+mid), 0, .6)*np.where(np.isin(mats, ('Cell', 'CellGlass')), .30, np.where(zinc, .35, 1.))*(.10 if fresh else 1)
     col = lerp(col, np.tile(np.array([.50, .455, .39]), (len(P), 1))*(.85+.3*fine)[:, None], dust); rough = rough*(1-dust)+dust*.93; metal *= 1-dust*.8
-    rough = np.clip(rough+(grain-.5)*.10+(mid-.5)*.10, .05, 1); col = np.clip(col*(.955+.09*grain)[:, None], 0, 1)
+    k = .035 if fresh else .10; rough = np.clip(rough+(grain-.5)*k+(mid-.5)*k, .05, 1); col = np.clip(col*(1-k*.45+k*.9*grain)[:, None], 0, 1)
     # Relief in metres: coat thickness, pitting, orange peel.
     dent = (nz(P, 5.5, 2, 1)-.5)*.0035*np.isin(mats, ('Almond', 'Slate', 'Galv')) if home else 0      # Thin sheet never stays perfectly flat.
-    relief = (dent-.00030*chip+.00034*rust*(fine*.6+grain*.8)+.00005*fine*paint+.00003*grain+.00012*(mats == 'Concrete')*(grain+fine*2))
+    relief = (dent-.00030*chip+.00034*rust*(fine*.6+grain*.8)+.00005*fine*paint+.00003*grain+(.00016*(grain-.5)+.00022*(fine-.5))*np.isin(mats, ROUGHCAST)*(1-chip*.5)+.00012*(mats == 'Concrete')*(grain+fine*2))
     A = np.zeros((size, size, 3), np.float32); S = np.zeros_like(A); H = np.zeros((size, size), np.float32)
     A[M] = col; S[M] = np.stack([np.clip(metal, 0, 1), ao*.85+.15, 1-rough], 1); H[M] = relief
     ed = ndi.binary_erosion(M, iterations=1); gx = np.zeros_like(H); gy = np.zeros_like(H)
     gx[:, 1:-1] = (H[:, 2:]-H[:, :-2])*.5; gy[1:-1] = (H[2:]-H[:-2])*.5; gx *= grads; gy *= grads; gx[~ed] = 0; gy[~ed] = 0
     nn = np.stack([-gx, -gy, np.ones_like(gx)], 2); nn /= np.linalg.norm(nn, axis=2)[..., None]
     near = ndi.distance_transform_edt(~M, return_distances=False, return_indices=True); A = A[near[0], near[1]]; S = S[near[0], near[1]]
-    save = lambda a, n, q, sz: Image.fromarray((np.clip(a[::-1], 0, 1)*255+.5).astype(np.uint8)).resize((sz, sz), Image.LANCZOS).save(os.path.join(out, name+n), quality=q, subsampling=0)
+    tag = '_new' if fresh and not modern else ''
+    save = lambda a, n, q, sz: Image.fromarray((np.clip(a[::-1], 0, 1)*255+.5).astype(np.uint8)).resize((sz, sz), Image.LANCZOS).save(os.path.join(out, name+tag+n), quality=q, subsampling=0)
     save(A, '_albedo.jpg', 90, size); save(S[..., [2, 0, 1]]*np.array([-1, 1, 1])+np.array([1, 0, 0]), '_surface.jpg', 90, size//2); save(nn*.5+.5, '_normal.jpg', 88, size)
+    if tag:      # Shares the worn model's mesh, so the layout has to match the one that ships.
+        probe = os.path.join(out, name+'_probe.glb'); write(probe, made, glow, plain); same = open(probe, 'rb').read() == open(os.path.join(out, name+'.glb'), 'rb').read(); os.remove(probe)
+        if not same: raise SystemExit(name+': the shipped mesh differs. Bake the worn finish first.')
+        print(name, 'new done %.0fs' % (time.time()-t0)); return
     write(os.path.join(out, name+'.glb'), made, glow, plain)
     print(name, 'done %.0fs' % (time.time()-t0), 'KB', [os.path.getsize(os.path.join(out, name+e))//1024 for e in ('.glb', '_albedo.jpg', '_normal.jpg', '_surface.jpg')], flush=True)
 
@@ -327,4 +388,4 @@ def write(path, made, glow, plain):
     open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(t)+len(blob))+struct.pack('<II', len(t), 0x4E4F534A)+t+struct.pack('<II', len(blob), 0x004E4942)+blob)
 
 if __name__ == '__main__':
-    bake(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2048, sys.argv[4] if len(sys.argv) > 4 else 'floor')
+    bake(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2048, sys.argv[4] if len(sys.argv) > 4 else 'floor', sys.argv[-1] == 'new')

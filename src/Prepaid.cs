@@ -37,21 +37,32 @@ namespace Handyman {
         public int Withdraw(string actor,int wanted){
             var a=For(actor);
             int all=(int)Math.Min(20000,a.Balance/Unit),take=Math.Min(wanted,all); // One stack at a time.
+            Require(a.Owed==0,"Your last Dukes are still on their way. Try again in a moment.");
             Require(take>0,"There are no whole Dukes to take out.");
             a.Balance-=take*Unit;
+            // Kept until the player's game says they arrived, so a lost connection never eats them.
+            int was=a.Slip;
+            do a.Slip=slips.Next(1,9000000);while(a.Slip==was);
+            a.Owed=take;
             return take;
+        }
+        static readonly Random slips=new Random();
+        public bool Arrived(string actor,int slip){
+            var a=For(actor);
+            if(a.Owed==0 || a.Slip!=slip)return false;
+            a.Owed=0;return true;
         }
         // Turns paid-up customers back on.
         public bool Resume(){
             bool any=false;
-            foreach(var c in open.Values)if(c.Unpaid && people[c.CustomerId].Balance>=Unit){
-                c.Unpaid=false;flipped.Add(c.MeterId);any=true;
+            foreach(var c in open.Values)if(c.Unpaid && people[c.CustomerId].Balance>=Math.Max(Unit,c.Due)){
+                c.Unpaid=false;c.Due=0;flipped.Add(c.MeterId);any=true;
                 Notify(c.CustomerId,"Your power is back on.");
             }
             return any;
         }
-        void Unpaid(ServiceAgreement c){
-            c.Unpaid=true;flipped.Add(c.MeterId);
+        void Unpaid(ServiceAgreement c,long charge){
+            c.Unpaid=true;c.Due=charge;flipped.Add(c.MeterId);
             Notify(c.CustomerId,"You ran out of Dukes, so your power at "+c.MeterId+" is off. Add Dukes at the meter to turn it back on.");
             Notify(c.OwnerId,"The customer at "+c.MeterId+" ran out of Dukes. Their line is off until they pay.");
         }

@@ -34,6 +34,7 @@
 [lab] extra sources clear an overload | 3201 of 4800 W | solar 600, battery 1200, generators 1401 W | batteries 95% | metered 64000 unbilled 0
 [lab] ok extra sources clear an overload
 [lab] ok separately wired generator serves its own line
+[lab] ok a separately wired solar array leaves the plant working
 [lab] generator rejoins | 101 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | metered 2000 unbilled 0
 [lab] ok generator rejoins
 [lab] East | pooled | 101 of 4800 W | solar 600, battery 0, generators 0 W | batteries 95% | 3/3 sources on | fuel 470 | 0 empty, 0 missing.
@@ -48,10 +49,10 @@
 [lab] ok ledger before power after restart
 [lab] ok battery and fuel persisted
 [lab] ok plant registration persisted
-[lab] pooled after restart | 2001 of 4800 W | solar 600, battery 1200, generators 201 W | batteries 95% | metered 100000 unbilled 0
+[lab] pooled after restart | 2001 of 4800 W | solar 600, battery 1200, generators 201 W | batteries 94% | metered 100000 unbilled 0
 [lab] ok pooled after restart
 [lab] ok dispatch order after restart
-[lab] night on battery | 81 of 4200 W | solar 0, battery 81, generators 0 W | batteries 95% | metered 4000 unbilled 0
+[lab] night on battery | 81 of 4200 W | solar 0, battery 81, generators 0 W | batteries 94% | metered 4000 unbilled 0
 [lab] ok night on battery
 [lab] ok no fuel burned while the battery holds
 [lab] PASS

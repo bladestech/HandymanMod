@@ -16,7 +16,7 @@ namespace Handyman {
             internal double Depth;
             internal Vector3i? Hole; // The gap nearest to the vent.
         }
-        sealed class State {internal double Level,Resting,Cap=1,Good,Wait=60;internal bool Raised;internal bool Running;internal int Watts,Starved;}
+        sealed class State {internal double Level,Resting,Cap=1,Good,Wait=60;internal bool Raised;internal bool Running,Vented;internal float Aired;internal int Watts,Starved;}
         static readonly Dictionary<string,Space> spaces=new Dictionary<string,Space>(); // By vent position.
         static readonly Dictionary<ClimatePart,State> states=new Dictionary<ClimatePart,State>();
         static readonly Dictionary<ClimatePart,int> ways=new Dictionary<ClimatePart,int>();
@@ -32,7 +32,7 @@ namespace Handyman {
                 string kind;
                 if(b!=null && b.Properties.Values.TryGetValue("HmClimate",out kind))Kinds[b.blockID]=kind;
             }
-            if(Kinds.Count!=ClimateMath.Kinds.Length)throw new Exception("Missing climate equipment");
+            if(Kinds.Values.Distinct().Count()!=ClimateMath.Kinds.Length)throw new Exception("Missing climate equipment");
             ClimateMath.Shelter=Air.Rule();felt.Clear();Drawn.Clear();
         }
         static string Key(ClimatePart p){return p.X+","+p.Y+","+p.Z;}
@@ -64,11 +64,37 @@ namespace Handyman {
         // Building shapes already say which sides are watertight. What holds water holds air.
         static bool Seals(World w,Vector3i p,BlockValue v,BlockFace face){
             if(v.isair)return false;
-            var block=v.Block;
-            var made=block as BlockCompositeTileEntity;
-            if(block is BlockPoweredDoor || made!=null && made.CompositeData!=null && made.CompositeData.HasFeature<TEFeatureDoor>())
-                return block.IsMovementBlocked(w,p,v,face);
+            if(IsDoor(v))return v.Block.IsMovementBlocked(w,p,v,face);
             return (v.rotatedWaterFlowMask&BlockFaceFlags.FromBlockFace(face))!=0;
+        }
+        static bool IsDoor(BlockValue v){
+            var made=v.Block as BlockCompositeTileEntity;
+            return v.Block is BlockPoweredDoor || made!=null && made.CompositeData!=null && made.CompositeData.HasFeature<TEFeatureDoor>();
+        }
+        // True when a unit has open air of its own nearby, whether or not a door is open. Without this, opening the
+        // door of a house lets its air out under the porch, and a unit standing there would count as indoors.
+        // A broken window or two is not enough.
+        internal static bool Vented(World w,Vector3i start){
+            const int Far=12,Most=1500,Enough=3;
+            if(w.IsOpenSkyAbove(start.x,start.y,start.z))return true;
+            var open=new Queue<Vector3i>();var seen=new HashSet<Vector3i>{start};
+            open.Enqueue(start);
+            var sky=new HashSet<Vector2i>(); // By column, so one hole in a roof counts once.
+            while(open.Count>0){
+                var p=open.Dequeue();
+                var here=w.GetBlock(p);
+                for(int i=0;i<6;i++){
+                    var q=p+steps[i];
+                    if(seen.Contains(q) || q.y<1 || q.y>254 || Math.Abs(q.x-start.x)+Math.Abs(q.y-start.y)+Math.Abs(q.z-start.z)>Far || w.GetChunkFromWorldPos(q)==null)continue;
+                    var there=w.GetBlock(q);
+                    if(IsDoor(there) || Seals(w,p,here,faces[i]) || Seals(w,q,there,BlockFaceFlags.OppositeFace(faces[i])))continue;
+                    seen.Add(q);
+                    if(w.IsOpenSkyAbove(q.x,q.y,q.z)){sky.Add(new Vector2i(q.x,q.z));if(sky.Count>=Enough)return true;continue;}
+                    if(seen.Count>=Most)return false;
+                    open.Enqueue(q);
+                }
+            }
+            return false;
         }
         // Null when part of the room is not loaded, so the last known shape stays in use.
         internal static Space Explore(World w,Vector3i start){
@@ -187,7 +213,19 @@ namespace Handyman {
                 p.Room=s.Id;p.Heat=heat;p.Cells=s.Cells.Count;p.Walls=s.Walls;p.Gaps=s.Gaps;p.Depth=s.Depth;
             }
         }
-        static bool Indoors(Vector3i p){foreach(var s in spaces.Values)if(s.Cells.Contains(p))return true;return false;}
+        static bool Indoors(ClimatePart unit){
+            var p=At(unit);
+            var w=GameManager.Instance.World;var known=Of(unit);
+            // Looked at again every few seconds, in case somebody builds around it. With part of the surroundings
+            // not loaded, the last answer stands, and a unit never seen is trusted.
+            bool stale=known.Aired==0 || Time.time<known.Aired || Time.time-known.Aired>3;
+            if(stale && Loaded(w,p,12)){known.Vented=Vented(w,p);known.Aired=Math.Max(Time.time,.01f);}
+            return known.Aired!=0 && !known.Vented;
+        }
+        static bool Loaded(World w,Vector3i p,int far){
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)if(w.GetChunkFromWorldPos(p+new Vector3i(x*far,0,z*far))==null)return false;
+            return true;
+        }
         internal static ClimatePart VentFor(UtilityBook b,Vector3 at){
             var p=Vector3i.FromVector3Rounded(new Vector3(Mathf.Floor(at.x),Mathf.Floor(at.y+1.2f),Mathf.Floor(at.z)));
             foreach(var s in spaces)if(s.Value.Cells.Contains(p)){
@@ -217,7 +255,7 @@ namespace Handyman {
             var node=Node(p);
             if(node==null || node.Parent==null)return "Needs a power wire";
             if(HandymanMod.Book!=null && HandymanMod.Book.ThermostatFor(p)==null)return "Not linked. Use the Duct Tool";
-            if(!p.Is(ClimateMath.Furnace) && Indoors(At(p)))return "Move it outdoors";
+            if(!p.Is(ClimateMath.Furnace) && Indoors(p))return "Move it outdoors";
             if(p.Is(ClimateMath.Furnace) && p.Fuel<=0)return "Out of gasoline";
             if(Of(p).Resting>0)return "Not enough power, trying again soon";
             return node.IsPowered?null:"No power";
@@ -270,15 +308,19 @@ namespace Handyman {
                     s.Resting=Math.Max(0,s.Resting-seconds);
                     var node=Node(p);
                     // A furnace needs fuel and an outdoor unit needs open air. Power is judged once it is asked for.
-                    bool ready=node!=null && node.Parent!=null && s.Resting<=0 && (p.Is(ClimateMath.Furnace)?p.Fuel>0:!Indoors(At(p)));
+                    bool ready=node!=null && node.Parent!=null && s.Resting<=0 && (p.Is(ClimateMath.Furnace)?p.Fuel>0:!Indoors(p));
                     return new ClimateUnit{Kind=p.Kind,Ready=ready,Cap=s.Cap};
                 }).ToArray();
                 int way=ClimateMath.Plan(t.Mode,t.Target,Way(t),served,units);
                 ways[t]=way;
                 double push=0;
                 bool fire=units.Any(u=>u.Kind==ClimateMath.Furnace && u.Level>0);
-                int most=units.Length==0?0:units.Max(u=>u.Watts);
-                for(int i=0;i<units.Length;i++)push+=Drive(machines[i],units[i],seconds,units[i].Watts>=most,fire && units[i].Kind!=ClimateMath.Furnace);
+                // Of the units on one supply that want power and do not have it, the one asking for most steps back.
+                // A heat pump ignores those already running, or a second one would wait forever. A furnace keeps its claim against them.
+                var roots=machines.Select(p=>{var n=Node(p);return n==null?null:n.GetRoot();}).ToArray();
+                var met=units.Select((u,i)=>{var n=Node(machines[i]);return n!=null && n.IsPowered && n.RequiredPower>=u.Watts;}).ToArray();
+                Func<int,bool> most=i=>!units.Where((u,k)=>roots[k]==roots[i] && u.Level>0 && u.Watts>units[i].Watts && (!met[k] || units[i].Kind==ClimateMath.Furnace)).Any();
+                for(int i=0;i<units.Length;i++)push+=Drive(machines[i],units[i],seconds,most(i),fire && units[i].Kind!=ClimateMath.Furnace);
                 var share=ClimateMath.Share(push,t.Target,served);
                 for(int i=0;i<served.Length;i++)gain[served[i].Id]+=share[i]*(1-served[i].Loss);
             }
@@ -287,12 +329,13 @@ namespace Handyman {
             foreach(var v in b.Climate)if(v.Is(ClimateMath.Vent) && v.Room!=null)v.Heat=rooms[v.Room].Heat;
             if(rooms.Count>0)HandymanMod.Changed=true;
         }
+        static bool Waits(PowerItem node,ClimateUnit u){return node!=null && u.Level>0 && node.RequiredPower>=u.Watts && !node.IsPowered;}
         // Asks the circuit for the unit's power and returns the heat it really delivers.
         static double Drive(ClimatePart p,ClimateUnit u,double seconds,bool hungriest=true,bool backed=false){
             var s=Of(p);
             var node=Node(p);
             bool on=node!=null && node.IsPowered && u.Level>0 && node.RequiredPower>=u.Watts;
-            if(node!=null && u.Level>0 && node.RequiredPower>=u.Watts && !node.IsPowered){
+            if(Waits(node,u)){
                 // Asked for a few seconds without an answer: the hungriest unit steps back so the others can run.
                 // If all of them rested and returned together, a weak supply would never heat anything.
                 if(++s.Starved>=4){
@@ -395,7 +438,7 @@ namespace Handyman {
             b.Match(actor,from,to,out source,out child);
             if(child.Link==Key(source)){
                 if(child.Break==0)return "Already connected.";
-                child.Break=0;return "Duct repaired.";
+                b.Mend(child);return "Duct repaired.";
             }
             if(child.Is(ClimateMath.Vent) && source.Is(ClimateMath.Thermostat)){b.Join(source,child,null,0,0);return "Vent linked. Now click the unit, and its duct runs by itself.";}
             if(!child.Is(ClimateMath.Vent)){
@@ -415,7 +458,9 @@ namespace Handyman {
             var end=Behind(w,child);
             var shut=new HashSet<Vector3i>(b.Climate.SelectMany(p=>Tall(p.Kind)?new[]{At(p),At(p)+Vector3i.up}:new[]{At(p)}));
             int indoors=0;
-            var path=DuctRoute.Find(Of(start),Of(end),source.Is(ClimateMath.Furnace)?0:-1,c=>Price(w,new Vector3i(c.X,c.Y,c.Z),shut));
+            // Ducts from the same unit share a trunk for as long as that is no detour.
+            var trunk=new HashSet<Cell>(source.Is(ClimateMath.Vent)?new Cell[0]:b.Climate.Where(p=>p!=child && p.Is(ClimateMath.Vent) && p.Link==Key(source) && p.Path!=null).SelectMany(p=>DuctRoute.Cells(DuctRoute.Read(p.Path))));
+            var path=DuctRoute.Find(Of(start),Of(end),source.Is(ClimateMath.Furnace)?0:-1,c=>{double p=Price(w,new Vector3i(c.X,c.Y,c.Z),shut);return p>0 && trunk.Contains(c)?1:p;});
             if(path==null)return null;
             foreach(var c in path)if(!w.IsOpenSkyAbove(c.X,c.Y,c.Z))indoors++;
             b.Join(source,child,DuctRoute.Write(DuctRoute.Corners(path)),indoors,path.Count-indoors);
@@ -425,7 +470,12 @@ namespace Handyman {
         internal static void Blast(Vector3 at,float radius){
             Tear(c=>(new Vector3(c.X+.5f,c.Y+.5f,c.Z+.5f)-at).sqrMagnitude<=radius*radius);
         }
-        internal static void Smashed(Vector3i p){Tear(c=>c.X==p.x && c.Z==p.z && (c.Y==p.y || c.Y==p.y-1));}
+        // All at once, because a falling building smashes hundreds of blocks and every duct is checked each time.
+        internal static void Smashed(IEnumerable<Vector3i> all){
+            var hit=new HashSet<Cell>();
+            foreach(var p in all){hit.Add(Of(p));hit.Add(Of(p+Vector3i.down));}
+            if(hit.Count>0)Tear(hit.Contains);
+        }
         static void Tear(Func<Cell,bool> hit){
             var b=HandymanMod.Book;
             if(b==null || !Hazards.On || b.Climate.Count==0)return;
@@ -435,16 +485,21 @@ namespace Handyman {
             }
         }
         // Along a ceiling is best. Through a wall costs more, and other machines and doors are kept clear.
+        static bool Solid(World w,Vector3i p){var v=w.GetBlock(p);return !v.isair && v.rotatedWaterFlowMask!=0;}
         static double Price(World w,Vector3i p,HashSet<Vector3i> shut){
             if(p.y<2 || p.y>253 || shut.Contains(p) || w.GetChunkFromWorldPos(p)==null)return -1;
             var v=w.GetBlock(p);
             if(v.isair){
-                if(w.IsOpenSkyAbove(p.x,p.y,p.z))return 3;
-                return w.GetBlock(p+Vector3i.up).isair?2.4:1;
+                // Best under a ceiling and along a wall, then along a wall or floor. Hanging in the open costs most.
+                bool side=false;
+                for(int i=2;i<6 && !side;i++)side=Solid(w,p+steps[i]);
+                if(w.IsOpenSkyAbove(p.x,p.y,p.z))return side || Solid(w,p+Vector3i.down)?3:5;
+                if(!w.GetBlock(p+Vector3i.up).isair)return side?1.4:1.6;
+                return side || Solid(w,p+Vector3i.down)?2.8:4;
             }
             if(v.Block==null)return -1;
             if(v.Block.HasTileEntity || v.ischild)return 30;
-            return v.Block.shape!=null && v.Block.shape.IsTerrain()?9:4;
+            return v.Block.shape!=null && v.Block.shape.IsTerrain()?11:5.5;
         }
         // Ducts and control wires near a player, for their game to draw.
         internal static readonly Dictionary<int,string> Drawn=new Dictionary<int,string>();

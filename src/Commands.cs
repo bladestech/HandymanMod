@@ -11,15 +11,15 @@ namespace Handyman {
         static void Postfix(Vector3i __2,BlockValue __3,PlatformUserIdentifierAbs __4){
             var b=HandymanMod.Book;
             Climate.Placed(__2,__3,__4);
-            if(b!=null && __3.type==HandymanMod.MeterBlock && !__3.ischild){
-                b.Placed(HandymanMod.Key(__2),__4==null?null:__4.CombinedString);
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.MeterBlock && !__3.ischild){
+                b.Placed(HandymanMod.Key(__2),__4==null?null:b.Placer(__4.CombinedString));
                 HandymanMod.Flush();
             }
-            if(b!=null && __3.type==HandymanMod.PanelBlock && !__3.ischild){
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.PanelBlock && !__3.ischild){
                 b.RecordOwner(__2.x,__2.y,__2.z,__4==null?null:__4.CombinedString);
                 HandymanMod.Changed=true;
             }
-            if(b!=null && __3.type==HandymanMod.TransferBlock && !__3.ischild){
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.TransferBlock && !__3.ischild){
                 b.PlaceTransfer(__2.x,__2.y,__2.z,__4==null?null:__4.CombinedString);
                 HandymanMod.Changed=true;
             }
@@ -29,12 +29,12 @@ namespace Handyman {
     static class Remove {
         static void Prefix(Vector3i __2,BlockValue __3){
             var b=HandymanMod.Book;
-            if(b!=null && __3.type==HandymanMod.MeterBlock && !__3.ischild){
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.MeterBlock && !__3.ischild){
                 b.Removed(HandymanMod.Key(__2));
                 HandymanMod.Flush();
             }
-            if(b!=null && __3.type==HandymanMod.TransferBlock && !__3.ischild && b.RemoveTransfer(__2.x,__2.y,__2.z))HandymanMod.Changed=true;
-            if(b!=null && __3.type==HandymanMod.PanelBlock && !__3.ischild){
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.TransferBlock && !__3.ischild && b.RemoveTransfer(__2.x,__2.y,__2.z))HandymanMod.Changed=true;
+            if(b!=null && HandymanMod.Worn(__3.type)==HandymanMod.PanelBlock && !__3.ischild){
                 string at=HandymanMod.Key(__2);
                 b.ForgetOwner(__2.x,__2.y,__2.z);
                 b.DropBreakers(l=>l.Panel==at);
@@ -64,7 +64,7 @@ namespace Handyman {
                 if(d>best)continue;
                 var p=new Vector3i(i,j,k);
                 var found=w.GetBlock(p);
-                if(bank?!HandymanMod.PlantBlock(found.type):found.type!=HandymanMod.MeterBlock)continue;
+                if(bank?!HandymanMod.PlantBlock(found.type):HandymanMod.Worn(found.type)!=HandymanMod.MeterBlock)continue;
                 // Solar banks span several blocks. Their circuit sits at the parent.
                 result=found.ischild?found.Block.multiBlockPos.GetParentPos(p,found):p;best=d;
             }
@@ -96,6 +96,7 @@ namespace Handyman {
             public virtual void Show(string page){Send("Open a switchboard or meter to see its screen.");}
             public virtual string Name {get{return "Player "+Number;}}
             public virtual void Toast(string message){Send(message);} // On screen rather than in chat.
+            public virtual void Give(Dictionary<string,string> payout){}
         }
         // The player hosting the game from their own client has no network connection to it.
         internal sealed class Host:Participant {
@@ -107,6 +108,7 @@ namespace Handyman {
             public override string Name {get{return player.EntityName;}}
             public override Participant Find(int n){return n==Number?this:Lookup(n);}
             public override void Send(string text){GameManager.ShowTooltip(player,"Handyman | "+text,false,false,0);}
+            public override void Give(Dictionary<string,string> d){XUiC_Console.Receive(false,"note",Vector3i.zero,d);}
             public override void Show(string page){XUiC_Console.Receive(true,page,Vector3i.zero,Panel.Page(HandymanMod.Book,this,page,Vector3i.zero,0,null,false));}
         }
         static Participant Lookup(int n){
@@ -119,6 +121,7 @@ namespace Handyman {
         internal sealed class Connected:Participant {
             readonly ClientInfo who;
             public Connected(ClientInfo client){who=client;}
+            public override void Give(Dictionary<string,string> d){who.SendPackage(NetPackageManager.GetPackage<NetPackageHmPanel>().Setup(false,"note",Vector3i.zero,d));}
             public override int Number {get{return who.entityId;}}
             public override PlatformUserIdentifierAbs Id {get{return who.InternalId;}}
             public override Vector3 Position(){
@@ -166,33 +169,33 @@ namespace Handyman {
                     result="Your player number is "+who.Number+". "+(a.Company??"Personal")+" | "+UtilityBook.Credits(a.Balance)+" Dukes paid in.";
                 }else if(op=="bind" && args.Length==3){
                     var p=Near(who,true);
-                    b.Company(actor,who.Name);
+                    PlantOperations.Found(b,Crew.Seat(b,Crew.At(b,p),actor),who.Name);
                     PlantOperations.Register(b,GameManager.Instance.World,p,who.Id,args[2]);
                     HandymanMod.Flush();
                     result="Registered "+HandymanMod.Key(p)+" at "+args[2]+".";
                 }else if(op=="unbind"){
                     var p=Near(who,true);
-                    b.Bridge(actor,p.x,p.y,p.z);
+                    b.Bridge(Crew.Seat(b,Crew.At(b,p),actor),p.x,p.y,p.z);
                     HandymanMod.Flush();
                     result="Unregistered "+HandymanMod.Key(p)+".";
                 }else if(op=="plants"){
-                    var names=b.Units.Where(u=>u.Owner==actor).Select(u=>u.Name).Distinct().Take(10).ToArray();
+                    var names=b.Units.Where(u=>b.Works(u.Owner,actor)).Select(u=>u.Name).Distinct().Take(10).ToArray();
                     result=names.Length==0?"Stand by your industrial generator and use /hm bind <plant>.":"Your plants | "+String.Join(", ",names)+". Use /hm plant <name>.";
                 }else if(op=="bank" && args.Length==4){
-                    result=PlantOperations.Bank(b,actor,args[2],Number(args[3]));
+                    result=PlantOperations.Bank(b,Crew.Named(b,actor,args[2]),args[2],Number(args[3]));
                 }else if(op=="plan" && args.Length>=4){
-                    result=PlantOperations.Plan(b,actor,args[2],args.Skip(3).ToArray());
+                    result=PlantOperations.Plan(b,Crew.Named(b,actor,args[2]),args[2],args.Skip(3).ToArray());
                 }else if(op=="plant" && args.Length==3){
-                    result=PlantOperations.Summary(b,actor,args[2]);
+                    result=PlantOperations.Summary(b,Crew.Named(b,actor,args[2]),args[2]);
                 }else if(op=="inspect"){
                     var world=GameManager.Instance.World;
-                    result=StationWork.Inspect(b,actor,world,who.Position());
+                    result=StationWork.Inspect(b,b.Placer(actor),world,who.Position());
                     HandymanMod.Flush();
                 }else if(op=="commission"){
-                    result=StationWork.Commission(b,actor,Near(who,true));
+                    result=StationWork.Commission(b,b.Placer(actor),Near(who,true));
                     HandymanMod.Flush();
                 }else if(op=="site"){
-                    result=StationWork.Status(b,actor,args.Length==3?Number(args[2]):1);
+                    result=StationWork.Status(b,b.Placer(actor),args.Length==3?Number(args[2]):1);
                 }else if(op=="survey"){
                     var world=GameManager.Instance.World;
                     result=Reports.Survey(world,who.Position());

@@ -43,7 +43,7 @@ public class Lab:IModApi {
             Y=File.Exists(marker)?int.Parse(File.ReadAllText(marker)):Enumerable.Range(X-3,24).SelectMany(x=>Enumerable.Range(Z-4,20).Select(z=>(int)w.GetHeight(x,z))).Max()+2;
             door=new Vector3i(X+2,Y,Z-1);dial=new Vector3i(X+4,Y+1,Z+2);ventA=new Vector3i(X,Y+2,Z+2);ventB=new Vector3i(X,Y+2,Z+8);
             ac=new Vector3i(X+8,Y,Z);pump=new Vector3i(X+8,Y,Z+3);gas=new Vector3i(X+4,Y,Z+9);gen=new Vector3i(X+12,Y,Z+6);
-            if(!File.Exists(marker)){First();File.WriteAllText(marker,Y.ToString());}else Second();
+            if(!File.Exists(marker)){First();Porch();Review();File.WriteAllText(marker,Y.ToString());}else Second();
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         w=null;Application.Quit();
@@ -164,7 +164,13 @@ public class Lab:IModApi {
         for(;storm<400 && falling.Count==0;storm++){sky.stormState=0;Hazards.Tick();sky.stormState=2;Hazards.Tick();}
         Check(falling.Count==1,"a storm catches the long line after "+storm+" tries");
         Hazards.Tick();Check(Node(far).Parent==Node(two),"it falls during the storm, not at once");
-        falling[0]=new KeyValuePair<float,PowerItem>(0,((KeyValuePair<float,PowerItem>)falling[0]).Value);
+        var due=falling[0].GetType().GetField("at",BindingFlags.NonPublic|BindingFlags.Instance);
+        // Rewired before it fell: the new line is not the one the storm loosened.
+        Wire(one,far);due.SetValue(falling[0],0f);Hazards.Tick();
+        Check(falling.Count==0 && Node(far).Parent==Node(one),"a replaced line stays up");
+        Wire(two,far);
+        for(storm=0;storm<400 && falling.Count==0;storm++){sky.stormState=0;Hazards.Tick();sky.stormState=2;Hazards.Tick();}
+        due.SetValue(falling[0],0f);
         Hazards.Tick();sky.stormState=0;Hazards.Tick();
         Check(Node(far).Parent==null && Node(two).Parent==Node(one),"only the long span falls");
         w.SetBlock(far,BlockValue.Air,true,true);
@@ -325,6 +331,70 @@ public class Lab:IModApi {
             }
         }
         Book.SeasonShift=0;
+    }
+    void Porch(){
+        var roof=new Vector3i(X+2,Y+3,Z+2);
+        // A porch over the front door and the heat pump. Opening the door must not make the pump an indoor unit.
+        var porch=new List<Vector3i>();
+        for(int x=X-1;x<=X+9;x++)for(int z=Z-5;z<=Z+4;z++)if(x>X+5 || z<Z-1){porch.Add(new Vector3i(x,Y+3,z));if(x<X+7 || z<Z-1)porch.Add(new Vector3i(x,Y-1,z));}
+        foreach(var p in porch)Put(p,"concreteShapes:cube");
+        Open(true);Look();
+        Check(Climate.Explore(w,ventA).Cells.Contains(pump),"the open door joins the porch to the room");
+        Check(Climate.Snag(Part(pump))!="Move it outdoors","a heat pump on the porch keeps running with the door open: "+(Climate.Snag(Part(pump))??"running"));
+        Check(!Climate.Vented(w,new Vector3i(X+2,Y+1,Z+2)),"a unit in the room itself is still indoors");
+        Open(false);
+        w.SetBlock(roof,BlockValue.Air,true,true);Check(!Climate.Vented(w,new Vector3i(X+4,Y,Z+3)),"and one hole in the roof does not change that");
+        Put(roof,"concreteShapes:cube");
+        foreach(var p in porch)w.SetBlock(p,BlockValue.Air,true,true);
+        Look();
+    }
+    // Cases from the 0.4.0 code review.
+    void Review(){
+        WeatherManager.forceTemperature=30;
+        // A shed without a vent is still indoors.
+        var shed=new Vector3i(X+13,Y,Z+1);var built=new List<Vector3i>();
+        for(int x=-1;x<=1;x++)for(int y=-1;y<=2;y++)for(int z=-1;z<=1;z++)if(x!=0 || z!=0 || y<0 || y>1){var p=shed+new Vector3i(x,y,z);built.Add(p);}
+        Machine(shed,"hmHeatPump");Tool(dial,shed);
+        var weak=new Vector3i(X+16,Y,Z+3);Machine(weak,"hmIndustrialGenerator");Wire(weak,shed);Climate.Ease(Part(shed));
+        Check(Climate.Snag(Part(shed))!="Move it outdoors","a heat pump under the sky is fine");
+        foreach(var p in built)Put(p,"concreteShapes:cube");
+        Climate.Ease(Part(shed));Check(!Climate.Vented(w,shed) && Climate.Snag(Part(shed))=="Move it outdoors","a sealed shed without a vent counts as indoors");
+        foreach(var p in built)if(p.y>=Y)w.SetBlock(p,BlockValue.Air,true,true);
+        Climate.Ease(Part(shed));
+        // Two heat pumps on two supplies. The one with power must not keep the other from asking for less.
+        var g=(PowerGenerator)Node(gen);g.OutputPerStack=600;g.SetSlots(g.Stacks.Select(s=>new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,6,6),1)).ToArray());g.CurrentFuel=g.MaxFuel;g.IsOn=true;
+        var small=(PowerGenerator)Node(weak);small.OutputPerStack=300;
+        small.SetSlots(small.Stacks.Select((s,i)=>i==0?new ItemStack(new ItemValue(ItemClass.GetItem("smallEngine").type,1,1),1):ItemStack.Empty.Clone()).ToArray());
+        small.CurrentFuel=small.MaxFuel;small.IsOn=true;
+        Press(owner,dial,"target:80");double tank=Part(gas).Fuel;Part(gas).Fuel=0;
+        foreach(var p in new[]{pump,shed})Climate.Ease(Part(p));
+        int both=0;
+        for(int i=0;i<240;i++){
+            if(i%5==0)Look();
+            Part(ventA).Heat=Part(ventB).Heat=55; // Kept cold, so both are always wanted.
+            Climate.Step(w,Book,1);
+            for(int n=0;n<3;n++){g.Update();small.Update();}
+            if(Climate.Running(Part(pump)) && Climate.Running(Part(shed)))both++;
+        }
+        Check(both>60,"a second heat pump on a weak "+small.MaxOutput+" W supply runs gently beside the first, "+both+" s of 240, "+(Climate.Snag(Part(shed))??"running"));
+        // One torn duct in a room with two vents.
+        var spare=new Vector3i(X,Y+2,Z);Machine(spare,"hmVent");Tool(pump,spare);Look();
+        Part(spare).Break=2;
+        Check(Note("Room 1").Contains("roken"),"a broken duct shows even if the room has another vent: "+Note("Room 1"));
+        Part(spare).Break=0;Part(ventA).Break=2;Check(Note("Room 1").Contains("roken"),"whichever vent it is");
+        Part(ventA).Break=0;
+        // A collapse smashes hundreds of blocks in one go.
+        var many=Enumerable.Range(0,500).Select(i=>new Vector3i(X+i%25,Y+i/25%8,Z+i/200)).ToArray();
+        var clock=System.Diagnostics.Stopwatch.StartNew();Climate.Smashed(many);long ms=clock.ElapsedMilliseconds;
+        Check(ms<500 && Part(ventA).Break>0,"500 smashed blocks are handled together in "+ms+" ms");
+        Climate.Smashed(new Vector3i[0]);
+        foreach(var v in new[]{ventA,ventB,spare})if(Part(v)!=null)Part(v).Break=0;
+        foreach(var p in new[]{spare,shed,weak}){w.SetBlockRPC(p,BlockValue.Air);Climate.Gone(p);}
+        foreach(var p in built)w.SetBlock(p,BlockValue.Air,true,true);
+        Press(owner,dial,"target:70");Look();
+        Check(Book.Climate.Count==5,"the test equipment is gone again");
+        Part(gas).Fuel=tank;Part(ventA).Heat=66.5;HandymanMod.Flush();
+        WeatherManager.forceTemperature=-100;
     }
     void Second(){
         WeatherManager.forceTemperature=30;

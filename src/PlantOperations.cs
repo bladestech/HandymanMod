@@ -8,11 +8,11 @@ namespace Handyman {
     public static class PlantOperations {
         public static void Register(UtilityBook book,World world,Vector3i pos,PlatformUserIdentifierAbs actor,string name) {
             var tile=world.GetTileEntity(pos) as TileEntityPowerSource;
-            if(tile==null || actor==null || OwnerOf(tile)!=actor.CombinedString)
+            string owner=tile==null?null:OwnerOf(tile);
+            if(actor==null || !Crew.Runs(book,owner,actor.CombinedString))
                 throw new InvalidOperationException("Only the owner of this power source can register it.");
             var node=PowerManager.Instance.GetPowerItemByWorldPos(pos) as PowerSource;
             if(node==null || !HandymanMod.PlantBlock(world.GetBlock(pos).type))throw new InvalidOperationException("Only Handyman plant equipment can be registered.");
-            string owner=actor.CombinedString;
             var board=Board(book,owner,name);
             if(PlantPool.IsBoard(node)){
                 if(board!=null)throw new InvalidOperationException("This plant already has a switchboard.");
@@ -21,6 +21,10 @@ namespace Handyman {
             book.RegisterUnit(owner,name,pos.x,pos.y,pos.z);
             PlantPool.Invalidate();
             if(PlantPool.IsBoard(node))node.IsOn=true;
+        }
+        // Names the company after its owner, whoever is doing the work.
+        internal static void Found(UtilityBook b,string owner,string player){
+            if(b.For(owner).Company==null)b.Company(owner,Crew.Name(owner)=="Offline player"?player:Crew.Name(owner));
         }
         static PowerGenerator Board(UtilityBook book,string owner,string name){
             return book.Plant(owner,name).Select(Resolve).FirstOrDefault(PlantPool.IsBoard) as PowerGenerator;
@@ -49,8 +53,9 @@ namespace Handyman {
         static float Gap(PlantUnit a,PlantUnit b){return (At(a)-At(b)).ToVector3().sqrMagnitude;}
         // A wire pulled between two plant machines, in either direction.
         public static string Connect(UtilityBook b,World world,PlatformUserIdentifierAbs actor,string player,Vector3i one,Vector3i two){
-            string me=actor.CombinedString;
-            var a=Mine(one,me);var c=Mine(two,me);
+            var a=Mine(b,one,actor.CombinedString);var c=Mine(b,two,actor.CombinedString);
+            string me=OwnerOf((TileEntityPowerSource)a.TileEntity);
+            if(OwnerOf((TileEntityPowerSource)c.TileEntity)!=me)throw new InvalidOperationException("Those machines belong to different owners.");
             bool boardA=PlantPool.IsBoard(a),boardC=PlantPool.IsBoard(c);
             if(boardA && boardC)throw new InvalidOperationException("Two switchboards cannot feed each other. Wire each machine to one of them.");
             if(Vector3.Distance(one.ToVector3(),two.ToVector3())>PlantPool.Range)throw new InvalidOperationException("That wire is too long. The limit is "+PlantPool.Range+" m.");
@@ -64,7 +69,7 @@ namespace Handyman {
             if(add.Parent!=null || add.Children.Count>0)throw new InvalidOperationException("That machine has its own wires to other things. Cut those first.");
             var home=unit(hub);
             if(home==null){
-                b.Company(me,player);
+                Found(b,me,player);
                 Register(b,world,hub.Position,actor,b.NewPlant(me));
                 home=unit(hub);
             }
@@ -79,11 +84,11 @@ namespace Handyman {
             unit(add).Wire=wire;
             return null;
         }
-        static PowerSource Mine(Vector3i p,string actor){
+        static PowerSource Mine(UtilityBook b,Vector3i p,string actor){
             var s=PowerManager.Instance.GetPowerItemByWorldPos(p) as PowerSource;
             var tile=s==null?null:s.TileEntity as TileEntityPowerSource;
             if(tile==null || !HandymanMod.PlantBlock(s.BlockID))throw new InvalidOperationException("That machine cannot join a plant.");
-            if(OwnerOf(tile)!=actor)throw new InvalidOperationException("Both machines must be yours.");
+            if(!Crew.Runs(b,OwnerOf(tile),actor))throw new InvalidOperationException("Both machines must be yours.");
             return s;
         }
         internal static string OwnerOf(TileEntityPowerSource tile){
@@ -179,11 +184,19 @@ namespace Handyman {
 
     [HarmonyPatch(typeof(TileEntityPowerSource),"SetOwner")]
     static class OwnerSet {
+        static bool Ours(TileEntityPowerSource t,PlatformUserIdentifierAbs who){
+            return HandymanMod.Book!=null && who!=null && t.GetChunk()!=null && HandymanMod.PlantBlock(t.GetChunk().GetBlock(t.localChunkPos).type);
+        }
+        // What a crew member builds belongs to the company from the start.
+        static void Prefix(TileEntityPowerSource __instance,ref PlatformUserIdentifierAbs __0){
+            if(!Ours(__instance,__0))return;
+            string boss=HandymanMod.Book.Boss(__0.CombinedString);
+            if(boss!=null)__0=PlatformUserIdentifierAbs.FromCombinedString(boss,false)??__0;
+        }
         static void Postfix(TileEntityPowerSource __instance,PlatformUserIdentifierAbs __0){
+            if(!Ours(__instance,__0))return;
             var b=HandymanMod.Book;
-            if(b==null || __0==null || __instance.GetChunk()==null)return;
             var p=__instance.ToWorldPos();
-            if(!HandymanMod.PlantBlock(__instance.GetChunk().GetBlock(__instance.localChunkPos).type))return;
             b.RecordOwner(p.x,p.y,p.z,__0.CombinedString);
             HandymanMod.Changed=true;
         }

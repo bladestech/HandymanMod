@@ -34,6 +34,7 @@ namespace Handyman {
         List<Hand> hands;
         Transform[] lamps;
         Renderer[] lenses;
+        LiveScreen screen;
         Transform fine,active,engine,fan,crank,cap,disc;
         Vector3 engineRest;
         Transform[] switches; // Breaker handles, in wiring order.
@@ -61,6 +62,7 @@ namespace Handyman {
             if(fine!=null)foreach(Transform t in fine){
                 if(t.name.StartsWith("Move_Flame",StringComparison.Ordinal)){tongues.Add(t);continue;}
                 if(t.name.StartsWith("Lit_",StringComparison.Ordinal))found.Add(t);
+                if(t.name=="Move_Screen"){screen=new LiveScreen(t.GetComponentInChildren<Renderer>(true));continue;}
                 if(!t.name.StartsWith("Move_",StringComparison.Ordinal) || t==disc)continue;
                 string key=t.name.Substring(5);
                 // Sweeps match the printed scales in art/dials.py.
@@ -76,6 +78,7 @@ namespace Handyman {
             lenses=new Renderer[lamps.Length];
             for(int i=0;i<lamps.Length;i++)lenses[i]=lamps[i].GetComponentInChildren<Renderer>(true);
         }
+        void OnDestroy(){if(screen!=null)screen.Close();}
         void OnEnable(){shown=-1;look=0;revs=0;}
         void Update(){
             if(Time.time>=look){
@@ -111,6 +114,7 @@ namespace Handyman {
             GridReading r;
             if(!Placed || !Latest.TryGetValue(At,out r))r=new GridReading();
             if(Lab){Demand();Poll();}
+            if(screen!=null)screen.Show(r,Placed && Latest.ContainsKey(At));
             bool running=Working;
             if(fans.Length>0)Spin(running,r.A,dt);
             if(flames.Length>0)Burn(running,r.A,dt);
@@ -130,6 +134,7 @@ namespace Handyman {
             shown=r.Lamps;
             for(int i=0;i<lenses.Length;i++){
                 var m=lenses[i].sharedMaterial;
+                if(m==null)continue;
                 string key=m.name.Substring(2);
                 bool lit=key.EndsWith("On",StringComparison.Ordinal),want=(shown>>i&1)!=0;
                 if(lit!=want)lenses[i].sharedMaterial=GridModels.materials[want?key+"On":key.Substring(0,key.Length-2)];

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -15,6 +16,10 @@ public class ModelsLab : IModApi {
         ModEvents.GameStartDone.RegisterHandler(Start);
         ModEvents.GameUpdate.RegisterHandler(Update);
     }
+    // Worn machines, their factory-new twins and the smart thermostat.
+    static readonly string[] all=names.Concat(names.Select(n=>n+"New")).Concat(new[]{"hmSmartThermostat"}).ToArray();
+    static string tag="";
+    static string Worn(string id){return id.EndsWith("New",StringComparison.Ordinal)?id.Substring(0,id.Length-3):id;}
     static void Check(bool ok,string msg){if(!ok)throw new Exception(msg);Debug.Log("[lab] ok "+msg);}
     void Start(ref ModEvents.SGameStartDoneData d){next=Time.realtimeSinceStartup+2;ready=true;}
     static Transform Prefab(string name){return ((BlockShapeModelEntity)Block.GetBlockValue(name).Block.shape).getPrefab();}
@@ -22,7 +27,7 @@ public class ModelsLab : IModApi {
         if(!ready || Time.realtimeSinceStartup<next)return;
         ready=false;
         try{
-            foreach(var n in names){
+            if(!thrown)foreach(var n in all){
                 var p=Prefab(n);
                 Check(p.name.StartsWith("hm:") && p.GetComponent<BoxCollider>()!=null && p.CompareTag("T_Block"),n+" collider "+p.GetComponent<BoxCollider>().center+" size "+p.GetComponent<BoxCollider>().size);
                 Check(p.GetComponentsInChildren<MeshRenderer>(true).Length==0,n+" stays light on a server");
@@ -30,12 +35,33 @@ public class ModelsLab : IModApi {
             if(SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null){
                 var flags=BindingFlags.NonPublic|BindingFlags.Static;
                 typeof(GridModels).GetField("ForceVisuals",flags).SetValue(null,true);
-                ((System.Collections.IDictionary)typeof(GridModels).GetField("cache",flags).GetValue(null)).Clear();
+                QualitySettings.globalTextureMipmapLimit=0;
+                if(!thrown){((System.Collections.IDictionary)typeof(GridModels).GetField("cache",flags).GetValue(null)).Clear();Throw();thrown=true;ready=true;next=Time.realtimeSinceStartup+1;return;}
+                Kept();
                 Photos();
             }
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         Application.Quit();
+    }
+    // The game's pool destroys discarded models, and used to take the materials every other machine shares.
+    static bool thrown;
+    static Material[] shared;
+    static void Throw(){
+        shared=all.SelectMany(n=>Prefab(n).GetComponentsInChildren<Renderer>(true)).SelectMany(r=>r.sharedMaterials).Where(m=>m!=null).Distinct().ToArray();
+        Check(shared.Length>40,"machines share "+shared.Length+" materials");
+        var end=typeof(GameObjectPool).GetMethod("DestroyObject",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance);
+        foreach(var n in all)end.Invoke(GameObjectPool.Instance,new object[]{UnityEngine.Object.Instantiate(Prefab(n)).gameObject});
+        // Proof that the pool really does this: a material of nobody's in particular must go.
+        var box=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        lost=new Material(box.GetComponent<Renderer>().sharedMaterial){name="lost"};box.GetComponent<Renderer>().sharedMaterial=lost;
+        end.Invoke(GameObjectPool.Instance,new object[]{box});
+    }
+    static Material lost;
+    static void Kept(){
+        Check(lost==null,"the game destroys materials with a discarded model");
+        Check(shared.All(m=>m!=null),"a discarded machine leaves the shared materials alone");
+        Check(all.All(n=>Prefab(n).GetComponentsInChildren<Renderer>(true).All(r=>r.sharedMaterials.Length>0 && r.sharedMaterials.All(m=>m!=null))),"the next machine placed keeps its look");
     }
     void Photos(){
         // A dedicated server runs at the lowest quality level, which discards the top texture mips.
@@ -61,17 +87,19 @@ public class ModelsLab : IModApi {
         sky.Apply(true);
         RenderSettings.defaultReflectionMode=UnityEngine.Rendering.DefaultReflectionMode.Custom;RenderSettings.customReflection=sky;
         float x=0;
-        foreach(var n in names){
+        Ducts(ref x);
+        foreach(var id in all){
+            string n=Worn(id);tag=n==id?"":"_new";
             var clock=System.Diagnostics.Stopwatch.StartNew();
-            var p=Prefab(n);
+            var p=Prefab(id);
             var go=UnityEngine.Object.Instantiate(p);
-            Debug.Log("[lab] "+n+" built in "+clock.ElapsedMilliseconds+" ms, "+go.GetComponentsInChildren<MeshFilter>(true).Sum(f=>f.sharedMesh==null?0:f.sharedMesh.vertexCount)+" vertices, "+go.GetComponentsInChildren<MeshRenderer>(true).Length+" draws");
+            Debug.Log("[lab] "+id+" built in "+clock.ElapsedMilliseconds+" ms, "+go.GetComponentsInChildren<MeshFilter>(true).Sum(f=>f.sharedMesh==null?0:f.sharedMesh.vertexCount)+" vertices, "+go.GetComponentsInChildren<MeshRenderer>(true).Length+" draws");
             go.position=new Vector3(x+=60,900,0);
             var active=go.Find("Activated");
             if(active!=null)active.gameObject.SetActive(true);
             foreach(var r in go.GetComponentsInChildren<ParticleSystem>(true)){Debug.Log("[lab] "+n+" particles "+r.name+" at "+go.InverseTransformPoint(r.transform.position));r.gameObject.SetActive(false);}
             var motion=go.GetComponent<GridMotion>();
-            if(motion!=null)Pose(motion,n);
+            if(motion!=null)Pose(motion,n,x);
             if(n=="hmFurnace"){var fire=go.GetComponentsInChildren<MeshRenderer>(true).First(r=>r.sharedMaterial.name=="hmFlame");Debug.Log("[lab] flames use "+fire.sharedMaterial.shader.name);}
             foreach(var l in go.GetComponentsInChildren<LightLOD>(true)){
                 foreach(var t in l.RefIlluminatedMaterials)t.GetComponent<Renderer>().material.SetColor("_EmissionColor",l.GetComponent<Light>().color*1.3f);
@@ -91,9 +119,12 @@ public class ModelsLab : IModApi {
                 foreach(var g in old.GetComponentsInChildren<LODGroup>())g.ForceLOD(0);
             }
             if(n=="hmSwitchboard" || n=="hmIndustrialGenerator" || n=="hmGridBattery")Shot(new Bounds(b.center+new Vector3(b.extents.x*-.25f,b.extents.y*.35f,b.extents.z),Vector3.one*.62f),n+"_close",new Vector3(-.45f,.22f,1));
+            if(n=="hmSwitchboard")Shot(new Bounds(new Vector3(x,900+.05f,.4f),Vector3.one*.40f),n+"_bus",new Vector3(-.25f,.12f,1));
+            if(n=="hmAirConditioner")Shot(new Bounds(new Vector3(x+.43f*-1,900-.1f,.2f),Vector3.one*.42f),n+"_side",new Vector3(-1,.25f,.75f));
             if(n=="hmSwitchboard")Shot(new Bounds(new Vector3(x,900+.78f,.42f),Vector3.one*.40f),n+"_dials",new Vector3(-.25f,.08f,1));
             if(n=="hmIndustrialGenerator")Shot(new Bounds(new Vector3(x-1.09f,900+.80f,.4f),Vector3.one*.24f),n+"_dials",new Vector3(-.25f,.08f,1));
             if(n=="hmTransferSwitch")Shot(new Bounds(new Vector3(x,900.0f,-.3f),Vector3.one*.40f),n+"_close",new Vector3(-.55f,.22f,1));
+            if(n=="hmSmartThermostat")Shot(new Bounds(new Vector3(x,900,-.42f),Vector3.one*.17f),n+"_close",new Vector3(-.3f,.15f,1));
             if(n=="hmBreakerPanel")Shot(new Bounds(new Vector3(x,900.02f,-.35f),Vector3.one*.36f),n+"_close",new Vector3(-.5f,.25f,1));
             if(n=="hmTransmissionPole")Shot(new Bounds(new Vector3(x,900+5.9f,0),Vector3.one*1.5f),n+"_close",new Vector3(-.6f,.15f,1));
             if(n=="hmServiceMeter")Shot(new Bounds(new Vector3(x,900.05f,-.35f),Vector3.one*.17f),n+"_dials",new Vector3(-.3f,.18f,1));
@@ -104,11 +135,52 @@ public class ModelsLab : IModApi {
             Shot(b,n,n=="hmHighBayLight"?new Vector3(.7f,-.55f,1):new Vector3(-.62f,.48f,1));
         }
     }
+    // Every kind of turn along both axes, a trunk with branches under a ceiling, and a vent with its duct behind it.
+    void Ducts(ref float x){
+        tag="";
+        for(int turn=0;turn<2;turn++){
+            int o=(int)(x+=60);
+            Func<int,int,int,string> c=(a,y,z)=>turn==0?(o+a)+","+(900+y)+","+z:(o+z)+","+(900+y)+","+-a;
+            Net(null,"D"+c(0,0,0)+";"+c(0,2,0)+";"+c(3,2,0)+";"+c(3,1,0)+";"+c(3,1,2)+";"+c(3,3,2)+";"+c(1,3,2)+";"+c(1,3,0)+"|"+c(1,3,-1));
+            Shot(Around(),"duct_turns"+turn,new Vector3(-.7f,.35f,-1));
+            Shot(new Bounds(DuctMesh.Mid(DuctRoute.Read(c(3,2,0))[0])+Vector3.down*.4f,Vector3.one*.8f),"duct_elbow"+turn,new Vector3(-.6f,.5f,-1));
+        }
+        int n=(int)(x+=60);
+        Func<int,int,string> k=(a,z)=>(n+a)+",902,"+z;
+        string start=n+",900,0;"+n+",902,0;";
+        Net(q=>1,"D"+start+k(9,0)+";"+k(9,2)+"|"+k(9,3),"D"+start+k(3,0)+";"+k(3,3)+"|"+k(3,4),"D"+start+k(6,0)+";"+k(6,-3)+"|"+k(6,-4),"D"+k(3,3)+";"+k(0,3)+"|"+k(-1,3));
+        Shot(Around(),"duct_network",new Vector3(-.5f,.5f,-1));
+        Shot(new Bounds(DuctMesh.Mid(DuctRoute.Read(k(3,0))[0]),Vector3.one*1.1f),"duct_branch",new Vector3(-.5f,-.35f,-1));
+        x+=60;
+        var vent=UnityEngine.Object.Instantiate(Prefab("hmVent"));vent.position=new Vector3((int)x+.5f,900.5f,.5f);
+        foreach(var t in vent.GetComponentsInChildren<Transform>(true))t.gameObject.layer=31;
+        var b=vent.GetComponentsInChildren<MeshRenderer>().Select(r=>r.bounds).Aggregate((p,q)=>{p.Encapsulate(q);return p;});
+        // The wall is on the far side of its cell and the grille faces the other way.
+        string far=(int)x+",";
+        Net(null,"D"+far+"898,-1;"+far+"900,-1|"+far+"900,0");
+        float depth=Around().max.z;
+        Debug.Log("[lab] duct reaches "+depth.ToString("0.000")+" m into the vent");
+        Check(depth>.004f && depth<.06f,"the duct ends inside the vent's backing");
+        Shot(new Bounds(b.center,Vector3.one*.5f),"duct_vent",new Vector3(-.35f,.12f,1));
+        Shot(new Bounds(b.center+new Vector3(0,-.4f,-.5f),Vector3.one),"duct_behind",new Vector3(-1,.3f,-.7f));
+    }
+    readonly List<MeshRenderer> ducts=new List<MeshRenderer>();
+    Bounds Around(){return ducts.Select(r=>r.bounds).Aggregate((a,c)=>{a.Encapsulate(c);return a;});}
+    void Net(Func<Cell,int> holds,params string[] lines){
+        ducts.Clear();
+        var plan=DuctNet.Plan(lines.Select(l=>{int cut=l.IndexOf('|');return new DuctNet.Line{Key=l,Cells=DuctRoute.Cells(DuctRoute.Read(l.Substring(1,cut-1))),Vent=DuctRoute.Read(l.Substring(cut+1))[0]};}));
+        foreach(var part in plan.Values.SelectMany(p=>p)){
+            var made=DuctMesh.Make(part,holds);
+            var go=new GameObject("duct"){layer=31};go.transform.position=made.At;
+            go.AddComponent<MeshFilter>().sharedMesh=made.Mesh;
+            var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=GridModels.Duct();ducts.Add(r);
+        }
+    }
     // Give the instruments a plausible reading and let every movement settle.
-    static void Pose(GridMotion m,string n){
+    static void Pose(GridMotion m,string n,float x){
         var f=BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;var type=typeof(GridMotion);
         type.GetField("Lab",f).SetValue(null,true);
-        var at=new Vector3i(1,1,Array.IndexOf(names,n));
+        var at=new Vector3i(1,1,(int)x);
         var latest=(System.Collections.Generic.Dictionary<Vector3i,GridReading>)type.GetField("Latest",f).GetValue(null);
         latest[at]=new GridReading{A=.62f,B=.74f,C=.45f,Watts=900,Kwh=347.2f,Lamps=n=="hmSwitchboard"?1|2|8|64|128|256|2048|1<<19|1<<21:n=="hmBreakerPanel"?0x1F7|3<<9|1<<19:n=="hmTransferSwitch"?1|2:n=="hmGridBattery"?15:n=="hmServiceMeter"?1:1|2|4};
         type.GetField("At",f).SetValue(m,at);type.GetField("Placed",f).SetValue(m,true);
@@ -124,7 +196,7 @@ public class ModelsLab : IModApi {
         cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
         var tex=new Texture2D(1000,780,TextureFormat.RGB24,false);
         tex.ReadPixels(new Rect(0,0,1000,780),0,0);tex.Apply();
-        File.WriteAllBytes(Path.Combine(dir,name+".png"),ImageConversion.EncodeToPNG(tex));
+        File.WriteAllBytes(Path.Combine(dir,name+tag+".png"),ImageConversion.EncodeToPNG(tex));
         cam.gameObject.SetActive(false);
     }
 }

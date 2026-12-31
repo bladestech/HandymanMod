@@ -33,8 +33,7 @@ namespace Handyman {
         static string Who(UtilityBook b,string id){
             string company=b.For(id).Company;
             if(company!=null)return company;
-            foreach(var p in Commands.Online())if(p.Id.CombinedString==id)return p.Name;
-            return "Offline player";
+            return Crew.Name(id);
         }
 
         internal static Dictionary<string,string> Handle(UtilityBook b,Commands.Participant who,string page,Vector3i pos,int sheet,string act){
@@ -43,7 +42,8 @@ namespace Handyman {
             taken=0;takenItem="ammoGasCan";
             if(b!=null && !String.IsNullOrEmpty(act))try{
                 said=Act(b,who,pos,act);
-                if(page=="duct")HandymanMod.Changed=true; // Saved with the next regular save. Nothing here is money.
+                // The action decides, not the page a client claims. Ducts wait for the next regular save. Money never does.
+                if(Later.Contains(act.Split(':')[0]))HandymanMod.Changed=true;
                 else{HandymanMod.Flush();PlantPool.Invalidate();}
                 b=HandymanMod.Book;
                 if(b==null)taken=0; // The save failed, so nothing may change hands.
@@ -51,8 +51,28 @@ namespace Handyman {
             catch(ArgumentException e){said=e.Message;ok=false;}
             catch(Exception e){Debug.LogError("[Handyman] Panel error "+e);said="That did not work. The server log has the details.";ok=false;}
             var d=Page(b,who,page,pos,sheet,said,ok);
-            if(taken!=0){d["take"]=taken.ToString();d["take_item"]=takenItem;}
+            if(taken!=0){d["take"]=taken.ToString();d["take_item"]=takenItem;if(taken<0)d["slip"]=b.For(who.Id.CombinedString).Slip.ToString();}
+            if(act!=null && Packs(act))d["settled"]="1";
             return d;
+        }
+        static readonly HashSet<string> Later=new HashSet<string>{"link","cut","fix","got"};
+        // Requests that say how much the player is carrying. Their game sends one at a time.
+        internal static bool Packs(string act){return act.StartsWith("pay:",StringComparison.Ordinal) || act.StartsWith("fuel:",StringComparison.Ordinal);}
+        // Dukes that left an account but never reached the player go out again. Their game knows the number and takes each payout once.
+        static readonly Dictionary<string,float> sent=new Dictionary<string,float>();
+        internal static void Forget(){sent.Clear();}
+        internal static void Repay(UtilityBook b,IEnumerable<Commands.Participant> online){
+            foreach(var p in online){
+                if(!p.Ready || p.Id==null)continue;
+                string id=p.Id.CombinedString;var a=b.Accounts.FirstOrDefault(x=>x.Player==id);
+                if(a==null || a.Owed==0){sent.Remove(id);continue;}
+                float last;
+                // The first answer is given time to come back before anything is sent again.
+                if(!sent.TryGetValue(id,out last)){sent[id]=Time.realtimeSinceStartup;continue;}
+                if(Time.realtimeSinceStartup-last<8 && Time.realtimeSinceStartup>=last)continue;
+                sent[id]=Time.realtimeSinceStartup;
+                p.Give(new Dictionary<string,string>{{"take",(-a.Owed).ToString()},{"take_item","casinoCoin"},{"slip",a.Slip.ToString()}});
+            }
         }
         static void Close(Commands.Participant who,Vector3i pos){
             if(Vector3.Distance(who.Position(),pos.ToVector3()+Vector3.one*.5f)>12)throw new InvalidOperationException("Move closer to the machine.");
@@ -75,7 +95,7 @@ namespace Handyman {
         }
         static bool Mine(PowerSource s,string actor){
             var t=s.TileEntity as TileEntityPowerSource;
-            return t!=null && PlantOperations.OwnerOf(t)==actor;
+            return t!=null && Crew.Runs(HandymanMod.Book,PlantOperations.OwnerOf(t),actor);
         }
         static PlantUnit Unit(UtilityBook b,Vector3i p){return b.Units.FirstOrDefault(u=>u.At(p.x,p.y,p.z));}
 
@@ -96,10 +116,14 @@ namespace Handyman {
                 taken=-got;takenItem="casinoCoin";
                 return "Took out "+N(got)+" Dukes.";
             }
-            if(op=="station")return StationWork.Next(b,actor,who.Name,GameManager.Instance.World,who.Position());
+            if(op=="got"){b.Arrived(actor,Whole(arg));return "";}
+            if(op=="invite" || op=="join" || op=="decline" || op=="leave" || op=="dismiss")return Crew.Act(b,who,op,arg);
+            if(op=="station")return StationWork.Next(b,b.Placer(actor),who.Name,GameManager.Instance.World,who.Position());
             if(op=="end"){
-                var c=b.Get(actor,Whole(arg));
-                b.Cancel(actor,c.Number);
+                var c=b.Contracts.FirstOrDefault(n=>n.Number==Whole(arg));
+                string side=c==null || c.CustomerId==actor || c.OwnerId==actor?actor:Crew.Seller(c.OwnerId,actor);
+                b.Cancel(side,Whole(arg));
+                if(side!=actor)b.Notify(side,"A server admin ended agreement #"+c.Number+" at "+c.MeterId+".");
                 return c.TotalDeliveredWattTicks==0?"Agreement ended.":UtilityBook.ShutOff?"Agreement ended. The line is off.":"Agreement ended. The line stays live until you disconnect it.";
             }
             if(op=="accept"){
@@ -113,7 +137,7 @@ namespace Handyman {
                 return op=="wire"?Transfer.Connect(b,pos,Point(arg),actor):Transfer.Cut(b,pos,actor);
             if(op=="tmode" || op=="treserve" || op=="torder" || op=="tswap")return Transfer.Act(b,pos,actor,op,arg);
             if(op=="wire" || op=="unwire"){
-                if(op=="unwire"){int off=b.Cut(actor,pos.x,pos.y,pos.z);return off==1?"Wire removed.":"Wire removed, along with "+(off-1)+(off==2?" machine":" machines")+" wired through it.";}
+                if(op=="unwire"){int off=b.Cut(Crew.Seat(b,Crew.At(b,pos),actor),pos.x,pos.y,pos.z);return off==1?"Wire removed.":"Wire removed, along with "+(off-1)+(off==2?" machine":" machines")+" wired through it.";}
                 string note=PlantOperations.Connect(b,GameManager.Instance.World,who.Id,who.Name,Point(arg),pos);
                 if(note!=null)return note;
                 var fresh=Unit(b,pos);
@@ -129,7 +153,7 @@ namespace Handyman {
                 if(op=="fix"){
                     var torn=here.Is(ClimateMath.Vent) && Breakers.Friend(here.Owner,actor)?b.Torn(here):null;
                     if(torn==null)return "";
-                    torn.Break=0;return "Duct repaired.";
+                    b.Mend(torn);return "Duct repaired.";
                 }
                 if(op=="cut"){
                     if(!Breakers.Friend(here.Owner,actor))throw new InvalidOperationException("Only the owner can do that.");
@@ -157,24 +181,27 @@ namespace Handyman {
             if(op=="offer"){
                 var p=arg.Split(',');
                 if(p.Length!=2)throw new InvalidOperationException("Pick a customer first.");
-                b.Company(actor,who.Name);
+                string seller=Crew.Seller(b.Installer(HandymanMod.Key(pos)),actor);
+                if(b.Installer(HandymanMod.Key(pos))!=seller)throw new InvalidOperationException("Only the owner of this meter can sell its power.");
+                PlantOperations.Found(b,seller,who.Name);
                 if(Whole(p[0])==0){
-                    b.Offer(actor,null,HandymanMod.Key(pos),Whole(p[1]));
+                    b.Offer(seller,null,HandymanMod.Key(pos),Whole(p[1]));
                     return "For sale. Anyone can sign up at this meter."+(UtilityBook.ShutOff?" The line turns on when they do.":"");
                 }
                 var target=who.Find(Whole(p[0]));
                 if(target==null || target.Id==null)throw new InvalidOperationException("That player went offline.");
-                var c=b.Offer(actor,target.Id.CombinedString,HandymanMod.Key(pos),Whole(p[1]));
-                target.Send((b.For(actor).Company??who.Name)+" offers you power, about "+Hourly(c.MicroCreditsPerWattTick)+" Dukes an hour at 500 W. Open the meter or type /hm to answer.");
+                var c=b.Offer(seller,target.Id.CombinedString,HandymanMod.Key(pos),Whole(p[1]));
+                target.Send((b.For(seller).Company??who.Name)+" offers you power, about "+Hourly(c.MicroCreditsPerWattTick)+" Dukes an hour at 500 W. Open the meter or type /hm to answer.");
                 return "Offer sent to "+target.Name+".";
             }
             if(op=="gate"){
                 bool open=arg=="1";
-                b.SwitchMeter(actor,HandymanMod.Key(pos),open);
+                b.SwitchMeter(Crew.Seat(b,b.Installer(HandymanMod.Key(pos)),actor),HandymanMod.Key(pos),open);
                 return open?"This line is on. Whatever it feeds runs on you.":"This line is off.";
             }
             if(op=="start"){
-                b.Company(actor,who.Name);
+                Source(pos,actor);
+                PlantOperations.Found(b,Crew.Seat(b,Crew.At(b,pos),actor),who.Name);
                 PlantOperations.Register(b,world,pos,who.Id,arg.Trim());
                 return arg.Trim()+" is ready. Add your machines on the right.";
             }
@@ -192,32 +219,35 @@ namespace Handyman {
                 if(bits.Length<3)throw new InvalidOperationException("Unknown line.");
                 var at=Point(bits[0]+","+bits[1]+","+bits[2]);
                 var child=PowerManager.Instance.GetPowerItemByWorldPos(at);
-                if(child==null || child.Parent!=panel)throw new InvalidOperationException("That line is no longer wired here.");
                 string home=HandymanMod.Key(pos),line=HandymanMod.Key(at),rest=bits.Length>3?bits[3].Trim():"";
+                // A transfer switch resting on its other supply still has its line and breaker here.
+                var resting=b.TransferAt(line);
+                if(child==null || child.Parent!=panel && (resting==null || resting.Parked!=home))throw new InvalidOperationException("That line is no longer wired here.");
                 if(op=="name"){b.NameLine(home,line,rest);return "Line renamed.";}
                 if(op=="limit"){
                     int watts=Whole(rest);
                     b.LimitLine(home,line,watts);
-                    return watts==0?Breakers.Label(child)+" has no limit now.":Breakers.Label(child)+" trips above "+N(watts)+" W.";
+                    return watts==0?Named(b,panel,child)+" has no limit now.":Named(b,panel,child)+" trips above "+N(watts)+" W.";
                 }
-                var old=Breakers.Of(child);
+                var old=b.BreakerAt(home,line);
                 bool on=old!=null && old.Open,reset=old!=null && old.Tripped;
                 b.SwitchLine(home,line,on);
                 if(!reset)b.TellCustomer(line,on?"is switched on again.":"was switched off by the supplier. You are not billed while it is off.",actor);
                 panel.SendHasLocalChangesToRoot();
-                return Breakers.Label(child)+(reset?" reset. It trips again if the load is still too high.":on?" is on.":" is off.");
+                return Named(b,panel,child)+(reset?" reset. It trips again if the load is still too high.":on?" is on.":" is off.");
             }
             if(op=="add" || op=="drop" || op=="run"){
                 var home=Unit(b,pos);
-                if(home==null || home.Owner!=actor || !PlantPool.IsBoard(PlantOperations.Resolve(home)))throw new InvalidOperationException("Set up this switchboard first.");
+                if(home==null || !Crew.Runs(b,home.Owner,actor) || !PlantPool.IsBoard(PlantOperations.Resolve(home)))throw new InvalidOperationException("Set up this switchboard first.");
                 var at=Point(arg);
                 if(op=="drop"){
                     var u=Unit(b,at);
-                    if(u==null || u.Name!=home.Name)throw new InvalidOperationException("That machine is not part of this plant.");
-                    b.Bridge(actor,at.x,at.y,at.z);
+                    if(u==null || u.Owner!=home.Owner || u.Name!=home.Name)throw new InvalidOperationException("That machine is not part of this plant.");
+                    b.Bridge(home.Owner,at.x,at.y,at.z);
                     return "Removed from "+home.Name+".";
                 }
                 var s=Source(at,actor);
+                if(PlantOperations.OwnerOf((TileEntityPowerSource)s.TileEntity)!=home.Owner)throw new InvalidOperationException("That machine belongs to someone else.");
                 if(op=="add"){
                     // Run the wire from the nearest machine that is already connected.
                     var close=b.Plant(home.Owner,home.Name).Where(u=>PlantOperations.Resolve(u)!=null).OrderBy(u=>(PlantOperations.At(u)-at).ToVector3().sqrMagnitude).First();
@@ -229,6 +259,11 @@ namespace Handyman {
                 return (op=="add"?"Added to "+home.Name+".":"Started.")+(snag==null?"":" It still "+snag+".");
             }
             throw new InvalidOperationException("Unknown button.");
+        }
+        static string Named(UtilityBook b,PowerItem panel,PowerItem child){
+            if(child.Parent==panel)return Breakers.Label(child);
+            var k=b.BreakerAt(HandymanMod.Key(panel.Position),HandymanMod.Key(child.Position));
+            return k!=null && !String.IsNullOrEmpty(k.Name)?k.Name:"Transfer switch";
         }
         // What stops a machine from working, in the words a player would use.
         static string Snag(PowerSource s){
@@ -244,7 +279,7 @@ namespace Handyman {
             d["page"]=page;d["sheet"]=sheet.ToString();
             if(said!=null){d["said"]=said;d["said_rgb"]=ok?Good:Bad;}
             if(b==null){d["title"]="ACCOUNTS OFFLINE";d["next"]="The server paused all accounts. An administrator should check the log.";return d;}
-            if(page=="duct" || page=="wire"){d["ok"]=ok?"true":"";return d;}
+            if(page=="duct" || page=="wire" || page=="note"){d["ok"]=ok?"true":"";return d;}
             string actor=who.Id.CombinedString;
             var me=b.For(actor);
             d["me"]=me.Company??who.Name;
@@ -254,6 +289,7 @@ namespace Handyman {
             else if(page=="transfer")Transfer.Show(b,actor,pos,id=>Who(b,id),d);
             else if(page=="climate")Air(b,actor,pos,sheet,d);
             else if(page=="meter")Meter(b,who,actor,pos,d);
+            else if(page=="crew")Sheet(d,Crew.Show(b,actor,d),sheet);
             else Company(b,actor,sheet,d);
             return d;
         }
@@ -277,11 +313,12 @@ namespace Handyman {
             Bar(d,"cell",f.Cell,f.CellMax,f.CellCount==0?"No battery racks":f.Size==0?"No Grid Cells fitted":N(100*f.Left/f.Size)+"% charged"+(f.Cell>0?", lasts "+Span(f.Stored/f.Cell):f.Charging>0 && f.Room>0?", full in "+Span(f.Room/f.Charging):""));
             Bar(d,"gen",f.Fuel,f.FuelMax,f.FuelCount==0?"No generators":f.Tank==0?"Out of fuel":"Fuel "+N(100*f.Tank/f.TankMax)+"%"+(f.Fuel>0?", lasts "+Span(f.Joules/f.Fuel):f.Used>0?", good for "+Span(f.Joules/f.Used):", standing by"));
             if(!Mine(board,actor)){d["next"]="This plant belongs to "+(unit==null?"someone else":Who(b,unit.Owner))+". You can look, but not touch.";return;}
-            d["mine"]="true";
+            d["mine"]="true";Acting(b,unit==null?null:unit.Owner,actor,d);
             d["main_do"]="main";
             d["main_btn"]=board.IsOn?"MAIN OFF":"MAIN ON";
             if(unit==null){
-                int n=b.Units.Where(u=>u.Owner==actor).Select(u=>u.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()+1;
+                string boss=PlantOperations.OwnerOf((TileEntityPowerSource)board.TileEntity);
+                int n=b.Units.Where(u=>u.Owner==boss).Select(u=>u.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()+1;
                 d["setup"]="This switchboard joins every machine you wire to it into one supply.";
                 d["setup_head"]="NAME THIS PLANT";d["setup_btn"]="START PLANT";d["setup_do"]="start";d["setup_name"]="Plant-"+n;
                 d["next"]="Keep the suggested name or type your own.";
@@ -307,7 +344,7 @@ namespace Handyman {
             int joined=list.Count;
             // Suggest machines standing nearby, so nobody has to type coordinates or commands.
             foreach(var s in PowerManager.Instance.PowerSources){
-                if(!HandymanMod.PlantBlock(s.BlockID) || PlantPool.IsBoard(s) || !Mine(s,actor) || !PlantPool.InRange(board,s) || Unit(b,s.Position)!=null)continue;
+                if(!HandymanMod.PlantBlock(s.BlockID) || PlantPool.IsBoard(s) || !(s.TileEntity is TileEntityPowerSource) || PlantOperations.OwnerOf((TileEntityPowerSource)s.TileEntity)!=unit.Owner || !PlantPool.InRange(board,s) || Unit(b,s.Position)!=null)continue;
                 list.Add(new[]{s is PowerSolarPanel?"Solar array":s is PowerGenerator?"Generator":"Battery rack",N(Vector3.Distance(board.Position.ToVector3(),s.Position.ToVector3()))+" m away, not connected",New,"ADD","add:"+HandymanMod.Key(s.Position),Icon(s)});
             }
             Sheet(d,list,sheet);
@@ -324,6 +361,10 @@ namespace Handyman {
                 f.FuelCount==0?"Tip: a generator covers long, dark days.":
                 f.Tank>0 && f.Tank<.15*f.TankMax?"Fuel is low. Top up the generators.":"Running smoothly.";
         }
+        // Says so when somebody works another company's equipment.
+        static void Acting(UtilityBook b,string owner,string actor,Dictionary<string,string> d){
+            if(owner!=null && owner!=actor && Crew.Runs(b,owner,actor))d["title"]=d["title"]+(b.Boss(actor)==owner?" (CREW)":" (ADMIN)");
+        }
         static int Loads(PowerItem i,int depth=0){
             int n=1;
             if(depth<100)foreach(var c in i.Children)n+=Loads(c,depth+1);
@@ -337,6 +378,7 @@ namespace Handyman {
             var unit=Unit(b,pos);
             d["title"]=unit==null?"BREAKER PANEL":unit.Name.ToUpperInvariant()+" BREAKERS";
             if(mine)d["mine"]="true";
+            Acting(b,Breakers.OwnerOf(b,panel),actor,d);
             int total=0,tripped=0,starved=0;
             for(int i=0;i<Math.Min(9,panel.Children.Count);i++){
                 var c=panel.Children[i];
@@ -377,15 +419,21 @@ namespace Handyman {
             foreach(var t in b.Transfers.Where(t=>t.Parked==HandymanMod.Key(pos)).Take(9-used)){
                 string key="l"+used++,at=t.X+","+t.Y+","+t.Z;
                 var k=b.BreakerAt(HandymanMod.Key(pos),at);
+                bool trip=k!=null && k.Tripped,off=k!=null && k.Open;int limit=k==null?0:k.Limit;
+                if(trip)tripped++;
                 d[key+"_on"]="true";d[key]=k!=null && !String.IsNullOrEmpty(k.Name)?k.Name:"Transfer switch";
-                d[key+"_note"]="Resting on its other supply";d[key+"_rgb"]=Idle;
+                d[key+"_note"]=trip?"TRIPPED, over "+N(limit)+" W":off?"Switched off":"Resting on its other supply";d[key+"_rgb"]=trip?Bad:Idle;
+                d[key+"_wired_on"]="true";d[key+"_load"]="0 W";d[key+"_max"]=limit==0?"No limit":N(limit)+" W";d[key+"_fill"]="0";
+                if(!mine)continue;
+                d[key+"_can_on"]="true";d[key+"_btn"]=trip?"RESET":off?"TURN ON":"TURN OFF";d[key+"_do"]="flip:"+at;
+                d[key+"_less_do"]="limit:"+at+","+BreakerMath.Next(limit,-1);d[key+"_more_do"]="limit:"+at+","+BreakerMath.Next(limit,1);d[key+"_at"]=at;
             }
             for(int i=used;i<9;i++){
                 d["l"+i+"_on"]="true";d["l"+i]="Spare";d["l"+i+"_note"]="Run a wire from here to use it";d["l"+i+"_rgb"]=Idle;
             }
             d["lines_total"]=N(total)+" W on "+panel.Children.Count+(panel.Children.Count==1?" line":" lines");
             d["next"]=!mine?"These breakers belong to "+(Breakers.OwnerOf(b,panel)==null?"someone else":Who(b,Breakers.OwnerOf(b,panel)))+". You can look, but not touch.":
-                panel.Children.Count==0?"Run a wire from here to a light, a device or another panel. Each wire gets its own breaker.":
+                panel.Children.Count==0 && !b.Transfers.Any(t=>t.Parked==HandymanMod.Key(pos))?"Run a wire from here to a light, a device or another panel. Each wire gets its own breaker.":
                 tripped>0?"Turn something off on the tripped line, or raise its limit. Then press RESET.":
                 !fed?(wall?"No power is reaching this panel.":"The main breaker is off."):
                 starved>0?"The supply is too small for everything. Turn a line off, or add power.":
@@ -445,13 +493,15 @@ namespace Handyman {
             }
             int room=0;string few=null,leak=null;
             foreach(var g in home.Where(p=>p.Is(ClimateMath.Vent)).GroupBy(p=>p.Room??p.X+"/"+p.Y+"/"+p.Z)){
-                var v=g.First();
+                // Only vents with air count. One broken duct in a room must not hide behind a whole one.
+                var fed=g.Where(b.Served).ToArray();var v=fed.FirstOrDefault()??g.First();
+                bool torn=g.Any(p=>b.Torn(p)!=null);
                 vents+=g.Count();
-                string fault=b.Torn(v)!=null?"Duct broken. Click it with the Duct Tool":!b.Served(v)?"No duct from a unit yet. Use the Duct Tool":Climate.RoomFault(v),colour=Good,detail;
+                string fault=torn && fed.Length==0?"Duct broken. Click it with the Duct Tool":!b.Served(v)?"No duct from a unit yet. Use the Duct Tool":Climate.RoomFault(v),colour=Good,detail;
                 if(v.Room==null || !b.Served(v)){detail=fault??"Measuring the room";colour=fault==null || fault.StartsWith("Meas")?Idle:Bad;if(colour==Bad)wrong++;}
                 else{
                     detail=(near!=null && near.Room==v.Room?"Here: ":"")+F(v.Heat)+", "+N(v.Cells)+" m\u00b3, "+(v.Depth>=1?"underground, ":"")+(v.Gaps==0?"sealed":v.Gaps+(v.Gaps==1?" gap":" gaps")+" to the outside");
-                    double lost=g.Average(p=>b.LossTo(p));
+                    double lost=fed.Average(p=>b.LossTo(p));
                     if(lost>=.03)detail+=", duct loses "+N(100*lost)+"%";
                     if(v.Gaps>0){
                         colour=Warn;gaps+=v.Gaps;
@@ -460,9 +510,10 @@ namespace Handyman {
                     }
                     else if(t!=null && way!=0){
                         int need=ClimateMath.VentsNeeded(v.Walls,0,Climate.Shell(v),t.Target);
-                        if(need>g.Count()){colour=Warn;few=few??"Room "+(room+1)+" needs "+need+" vents to hold "+F(t.Target)+" in this weather.";}
+                        if(need>fed.Length){colour=Warn;few=few??"Room "+(room+1)+" needs "+need+" vents to hold "+F(t.Target)+" in this weather.";}
                     }
                 }
+                if(torn && fed.Length>0){detail="Duct broken to "+(g.Count()-fed.Length==1?"one vent":g.Count()-fed.Length+" vents")+". Click it with the Duct Tool";colour=Bad;wrong++;}
                 list.Add(new[]{"Room "+ ++room+(g.Count()>1?", "+g.Count()+" vents":""),detail,colour,"","","hm_vent"});
             }
             Sheet(d,list,sheet);
@@ -522,7 +573,7 @@ namespace Handyman {
         static void Meter(UtilityBook b,Commands.Participant who,string actor,Vector3i pos,Dictionary<string,string> d){
             var node=PowerManager.Instance.GetPowerItemByWorldPos(pos);
             d["title"]="SERVICE METER";
-            if(node==null || node.BlockID!=HandymanMod.MeterBlock){d["next"]="This meter has no circuit yet. Run a wire to it from your plant.";return;}
+            if(node==null || HandymanMod.Worn(node.BlockID)!=HandymanMod.MeterBlock){d["next"]="This meter has no circuit yet. Run a wire to it from your plant.";return;}
             int watts,net;
             string why=SourceTick.Measure(node,out watts,out net),key=HandymanMod.Key(pos);
             d["output"]=Part(net/3000.0);
@@ -531,28 +582,32 @@ namespace Handyman {
             d["total"]=Kwh(HandymanMod.Total(pos)).ToString("N2",CultureInfo.InvariantCulture)+" kWh";
             string installer=b.Installer(key);
             var c=b.OpenAt(key);
-            bool selling=installer==actor,buying=c!=null && c.CustomerId==actor;
+            bool buying=c!=null && c.CustomerId==actor,admin=!buying && installer!=actor && Crew.Seller(installer,actor)!=actor;
+            bool selling=installer==actor || admin,crew=!selling && Crew.Runs(b,installer,actor);
             if(selling)d["mine"]="true";
-            if(selling || buying)d["trace"]=Reports.Trace(node);
+            if(selling || crew)Acting(b,installer,actor,d);
+            if(selling || buying || crew)d["trace"]=Reports.Trace(node);
             d["owner"]=installer==null?"Unknown installer":Who(b,installer);
             if(c==null){
                 d["deal"]="NO CUSTOMER";d["deal_rgb"]=Idle;
-                if(!selling){d["next"]="This line is not sold to anyone. Ask "+d["owner"]+" for an offer.";return;}
+                if(!selling && !crew){d["next"]="This line is not sold to anyone. Ask "+d["owner"]+" for an offer.";return;}
                 d["offer_on"]="true";
                 bool shut=b.Closed(key);
                 if(UtilityBook.ShutOff){d["gate_on"]="true";d["gate_do"]=shut?"gate:1":"gate:0";d["gate_btn"]=shut?"TURN LINE ON":"TURN LINE OFF";}
                 d["gate_note"]=shut?"This line is off":"This line is on, and nobody pays for it";
+                if(crew){d["next"]="You can switch this line. Only the company's owner sets prices.";return;}
+                d["sell_on"]="true";
                 int n=1;
                 d["p0"]="Anyone";d["p0_id"]="0";
-                foreach(var p in Commands.Online())if(p.Id.CombinedString!=actor && n<16){d["p"+n]=p.Name;d["p"+n+"_id"]=p.Number.ToString();n++;}
+                foreach(var p in Commands.Online())if(p.Id.CombinedString!=installer && n<16){d["p"+n]=p.Name;d["p"+n+"_id"]=p.Number.ToString();n++;}
                 d["people"]=n.ToString();
                 d["next"]="Set a price and put this line up for sale. Customers sign up here at the meter.";
                 return;
             }
             bool live=c.Status==ServiceAgreementStatus.Accepted;
-            if(c.Public && !selling)buying=true; // Anyone but the seller may take it.
+            if(c.Public && installer!=actor && !crew)buying=true; // Anyone but the seller may take it.
             d["deal"]=c.Unpaid?"OFF, NOT PAID":live?"SELLING POWER":c.Public?"FOR SALE":"OFFER WAITING";d["deal_rgb"]=c.Unpaid?Bad:live?Good:Warn;
-            if(!selling && !buying){d["next"]="This line already has a customer.";return;}
+            if(!selling && !buying){d["next"]=crew?c.Public?"This line is up for sale.":"This line has an agreement. Only the owner can change it.":"This line already has a customer.";return;}
             if(buying && live && !c.Unpaid)d["deal"]="BUYING POWER";
             d["deal_on"]="true";
             d["customer"]=c.Public?"Anyone":buying?"You":Who(b,c.CustomerId);
@@ -560,7 +615,7 @@ namespace Handyman {
             d["now"]=live?N(net*c.MicroCreditsPerWattTick/Hour/UtilityBook.Unit)+" Dukes an hour right now"+(buying && net>0 && !c.Unpaid?", lasts "+Span(Afford(b,c)/net):""):"Not billing yet";
             d["paid"]=(c.TotalMicroCredits/(double)UtilityBook.Unit).ToString("N2",CultureInfo.InvariantCulture)+" Dukes for "+Kwh(c.TotalDeliveredWattTicks).ToString("N2",CultureInfo.InvariantCulture)+" kWh";
             d["cap"]=c.LimitMicroCredits>0?"Stops at "+N(c.LimitMicroCredits/(double)UtilityBook.Unit)+" Dukes":"No spending limit";
-            if(!(c.Public && buying)){d["end_btn"]=live?"END AGREEMENT":buying?"DECLINE":"STOP SELLING";d["end_do"]="!end:"+c.Number;d["end_on"]="true";}
+            if(!(c.Public && buying) || admin){d["end_btn"]=live?"END AGREEMENT":buying && !admin?"DECLINE":"STOP SELLING";d["end_do"]="!end:"+c.Number;d["end_on"]="true";}
             if(buying)d["pay_on"]="true";
             bool broke=UtilityBook.ShutOff && b.For(actor).Balance<UtilityBook.Unit;
             if(buying && !live){d["accept_on"]="true";d["accept_do"]="accept:"+c.Number;d["next"]=broke?"Add some Dukes first. You only pay for the power you use.":"Set a spending limit if you want one, then sign up.";}
@@ -602,8 +657,9 @@ namespace Handyman {
                 if(!goals[i] && first<0)first=i;
                 d["g"+i+"_rgb"]=goals[i]?Good:first==i?Warn:Idle;
             }
+            if(me.Asked!=null && me.Boss==null)d["crew_btn"]="CREW (1)";else d["crew_btn"]="CREW";
             d["goals"]=goals.Count(g=>g)+" of "+Goals+" done";
-            d["next"]=first<0?"Every job is done. The county runs on you.":"Next job: "+help[first];
+            d["next"]=me.Asked!=null && me.Boss==null?b.For(me.Asked).Company+" invites you to join its crew. Press CREW to answer.":me.Boss!=null?"You are on the crew of "+b.For(me.Boss).Company+". Plant machines and meters you place belong to it.":first<0?"Every job is done. The county runs on you.":"Next job: "+help[first];
 
             var list=new List<string[]>();
             foreach(var c in b.Contracts.Where(c=>c.OwnerId==actor || c.CustomerId==actor).OrderBy(c=>c.Status==ServiceAgreementStatus.Cancelled).ThenByDescending(c=>c.Number)){

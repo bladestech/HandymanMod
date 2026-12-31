@@ -153,9 +153,14 @@ public class Lab:IModApi {
         Load(Kitchen,600);Tick(BreakerMath.Delay+3);Check(Tripped(Kitchen),"trips after a restart");
         var lamp=Node(Lamp);lamp.RemoveSelfFromParent();Breakers.Prune(Book);
         Check(Book.BreakerAt(Key(Shed),Key(Lamp))==null,"unwired line is forgotten");
+        HandymanMod.Flush();
         var log=Debug.unityLogger.logEnabled;Debug.unityLogger.logEnabled=false;
         HandymanMod.Pause(new Exception("lab"));Debug.unityLogger.logEnabled=log;
         Load(Shop,310);Tick(50);
-        Check(!Lit(Kitchen) && Lit(Shop),"a tripped line stays off if accounting is suspended");
+        Check(!Lit(Kitchen) && !Lit(Shop) && !Lit(Meter),"a sold line is off while nothing can be billed");
+        Check(Lit(Yard) && Lit(Spare),"lines nobody pays for stay on");
+        Check(HandymanMod.Recover() && Book!=null,"accounting returns once the save works");
+        long paid=Paid();Tick(100);
+        Check(!Lit(Kitchen) && Tripped(Kitchen) && Lit(Shop) && Paid()-paid==311*100,"the customer has power again and pays for it, "+(Paid()-paid));
     }
 }

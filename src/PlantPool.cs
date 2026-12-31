@@ -27,7 +27,7 @@ namespace Handyman {
 
         internal static void Reset(){boards.Clear();owned.Clear();due=0;}
         internal static void Invalidate(){due=0;}
-        internal static bool IsBoard(PowerItem s){return s!=null && s.BlockID==HandymanMod.SwitchBlock && s is PowerGenerator;}
+        internal static bool IsBoard(PowerItem s){return s!=null && HandymanMod.Worn(s.BlockID)==HandymanMod.SwitchBlock && s is PowerGenerator;}
         // A source with its own wires keeps working exactly as vanilla.
         static bool Free(PowerSource s){return s.Parent==null && s.Children.Count==0;}
         internal static bool Owns(PowerSource s){return owned.ContainsKey(s) && Free(s);}
@@ -116,9 +116,11 @@ namespace Handyman {
         }
         // Free sunlight first, then stored energy, then fuel.
         static void Settle(Site site,int demand){
-            var solar=site.members.Where(m=>m.node is PowerSolarPanel).ToArray();
-            var cells=site.members.Where(m=>m.node is PowerBatteryBank).ToArray();
-            var engines=site.members.Where(m=>m.node is PowerGenerator).ToArray();
+            // A machine with its own wires runs alone, and its reading is not the plant's to touch.
+            var free=site.members.Where(m=>Free(m.node)).ToArray();
+            var solar=free.Where(m=>m.node is PowerSolarPanel).ToArray();
+            var cells=free.Where(m=>m.node is PowerBatteryBank).ToArray();
+            var engines=free.Where(m=>m.node is PowerGenerator).ToArray();
             int spare=solar.Sum(m=>m.capacity)-demand;
             demand=Draw(solar,demand);
             demand=Draw(cells,demand);

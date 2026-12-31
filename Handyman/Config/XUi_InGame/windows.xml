@@ -322,6 +322,7 @@
 <simplebutton depth="7" name="end" pos="296,-274" width="250" height="44" caption="{hm_end_btn}" font_size="24" visible="{hm_end_on}"/>
 </rect>
 <rect name="offerCard" pos="464,-116" width="564" height="330" depth="2" visible="{hm_offer_on}">
+<rect name="sellPart" pos="0,0" width="564" height="240" depth="2" visible="{hm_sell_on}">
 <label depth="6" pos="18,-19" width="120" height="26" text="Customer" font_size="20" color="168,164,150" justify="left" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="whoBack" pos="140,-14" width="36" height="34" caption="-" font_size="26"/>
 <label depth="6" pos="184,-18" width="236" height="28" text="{hm_who}" font_size="24" color="235,226,200" justify="center" overflow="ShrinkContent"/>
@@ -332,6 +333,7 @@
 <simplebutton depth="7" name="rateNext" pos="428,-76" width="36" height="34" caption="+" font_size="26"/>
 <label depth="6" pos="140,-114" width="324" height="22" text="{hm_rate_note}" font_size="18" color="168,164,150" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="offer" pos="140,-186" width="324" height="46" caption="PUT UP FOR SALE" font_size="24"/>
+</rect>
 <label depth="6" pos="18,-252" width="528" height="24" text="{hm_gate_note}" font_size="18" color="168,164,150" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="gate" pos="140,-280" width="324" height="38" caption="{hm_gate_btn}" font_size="20" visible="{hm_gate_on}"/>
 </rect>
@@ -543,6 +545,7 @@
 <label depth="6" pos="70,-452" width="60" height="26" text="{hm_sum}" font_size="22" color="248,185,73" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="cashNext" pos="134,-446" width="38" height="34" caption="+" font_size="24"/>
 <simplebutton depth="7" name="rename" pos="184,-446" width="112" height="34" caption="RENAME" font_size="18"/>
+<simplebutton depth="7" name="crew" pos="916,-60" width="112" height="32" caption="{hm_crew_btn}" font_size="18"/>
 <simplebutton depth="7" name="payIn" pos="28,-490" width="130" height="44" caption="PAY IN" font_size="21"/>
 <simplebutton depth="7" name="payOut" pos="166,-490" width="130" height="44" caption="TAKE OUT" font_size="21"/>
 <sprite depth="1" pos="324,-66" width="330" height="484" sprite="menu_empty" color="[darkGrey]" type="sliced"/>
@@ -618,6 +621,82 @@
 <label depth="6" pos="60,-7" width="194" height="26" text="{hm_r5}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
 <label depth="6" pos="60,-34" width="194" height="22" text="{hm_r5_note}" font_size="18" color="{hm_r5_rgb}" justify="left" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="r5" pos="262,-14" width="90" height="34" caption="{hm_r5_btn}" font_size="20" visible="{hm_r5_can}"/>
+</rect>
+<rect name="pager" pos="0,0" depth="2" visible="{hm_sheets_on}">
+<simplebutton depth="7" name="sheetBack" pos="860,-500" width="40" height="30" caption="&lt;" font_size="22"/>
+<label depth="6" pos="904,-504" width="80" height="24" text="{hm_sheets}" font_size="20" color="235,226,200" justify="center" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="sheetNext" pos="988,-500" width="40" height="30" caption="&gt;" font_size="22"/>
+</rect>
+</rect>
+<rect name="crewPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_crew_on}">
+<sprite depth="2" pos="12,-66" width="440" height="484" sprite="hm_plate" color="255,255,255"/>
+<label depth="6" pos="32,-90" width="400" height="34" text="{hm_crew_head}" font_size="28" color="248,185,73" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="40,-138" width="384" height="136" text="{hm_crew_text}" font_size="20" color="235,226,200" justify="center" overflow="ClampContent"/>
+<simplebutton depth="7" name="crewYes" pos="52,-284" width="170" height="44" caption="{hm_crewYes_btn}" font_size="22" visible="{hm_crewYes_on}"/>
+<simplebutton depth="7" name="crewNo" pos="242,-284" width="170" height="44" caption="{hm_crewNo_btn}" font_size="22" visible="{hm_crewNo_on}"/>
+<rect name="inviteCard" pos="28,-350" width="408" height="120" depth="2" visible="{hm_invite_on}">
+<sprite depth="4" pos="0,0" width="408" height="120" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="0,0" width="408" height="120" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<simplebutton depth="7" name="inviteBack" pos="14,-14" width="36" height="36" caption="-" font_size="26"/>
+<label depth="7" pos="56,-20" width="296" height="28" text="{hm_who}" font_size="24" color="235,226,200" justify="center" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="inviteNext" pos="358,-14" width="36" height="36" caption="+" font_size="26"/>
+<simplebutton depth="7" name="invite" pos="104,-64" width="200" height="44" caption="INVITE" font_size="22"/>
+</rect>
+<simplebutton depth="7" name="crewBack" pos="152,-496" width="160" height="38" caption="BACK" font_size="20"/>
+<label depth="6" pos="466,-66" width="300" height="26" text="{hm_list}" font_size="22" color="248,185,73" justify="left" overflow="ShrinkContent"/>
+<rect name="r0row" pos="466,-96" width="562" height="62" depth="2" visible="{hm_r0_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r0_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r0_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r0}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r0_note}" font_size="18" color="{hm_r0_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r0" pos="462,-14" width="90" height="34" caption="{hm_r0_btn}" font_size="20" visible="{hm_r0_can}"/>
+</rect>
+<rect name="r1row" pos="466,-162" width="562" height="62" depth="2" visible="{hm_r1_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r1_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r1_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r1}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r1_note}" font_size="18" color="{hm_r1_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r1" pos="462,-14" width="90" height="34" caption="{hm_r1_btn}" font_size="20" visible="{hm_r1_can}"/>
+</rect>
+<rect name="r2row" pos="466,-228" width="562" height="62" depth="2" visible="{hm_r2_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r2_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r2_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r2}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r2_note}" font_size="18" color="{hm_r2_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r2" pos="462,-14" width="90" height="34" caption="{hm_r2_btn}" font_size="20" visible="{hm_r2_can}"/>
+</rect>
+<rect name="r3row" pos="466,-294" width="562" height="62" depth="2" visible="{hm_r3_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r3_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r3_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r3}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r3_note}" font_size="18" color="{hm_r3_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r3" pos="462,-14" width="90" height="34" caption="{hm_r3_btn}" font_size="20" visible="{hm_r3_can}"/>
+</rect>
+<rect name="r4row" pos="466,-360" width="562" height="62" depth="2" visible="{hm_r4_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r4_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r4_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r4}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r4_note}" font_size="18" color="{hm_r4_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r4" pos="462,-14" width="90" height="34" caption="{hm_r4_btn}" font_size="20" visible="{hm_r4_can}"/>
+</rect>
+<rect name="r5row" pos="466,-426" width="562" height="62" depth="2" visible="{hm_r5_on}">
+<sprite depth="1" pos="0,0" width="562" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
+<sprite depth="2" pos="0,0" width="562" height="62" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<sprite depth="4" pos="0,0" width="5" height="62" sprite="menu_empty" color="{hm_r5_rgb}" type="sliced"/>
+<sprite depth="5" pos="14,-13" width="36" height="36" sprite="{hm_r5_icon}" color="255,255,255"/>
+<label depth="6" pos="60,-7" width="394" height="26" text="{hm_r5}" font_size="22" color="235,226,200" justify="left" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-34" width="394" height="22" text="{hm_r5_note}" font_size="18" color="{hm_r5_rgb}" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="r5" pos="462,-14" width="90" height="34" caption="{hm_r5_btn}" font_size="20" visible="{hm_r5_can}"/>
 </rect>
 <rect name="pager" pos="0,0" depth="2" visible="{hm_sheets_on}">
 <simplebutton depth="7" name="sheetBack" pos="860,-500" width="40" height="30" caption="&lt;" font_size="22"/>

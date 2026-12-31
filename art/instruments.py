@@ -119,14 +119,15 @@ def build(name):
         for i, c in enumerate(['White', 'White', 'White', 'Green', 'Amber', 'Red']): k.lamp(i, c, -240+i*96, -396, 1045, 17)
         k.add('Dial', 'Dial', card(576, 62, (3, 1, 1, .125)), 0, -391.5, 982)
         for i, (x, z) in enumerate(BOARD): k.lamp(6+i, 'Green', x+82, -393, z+92, 14)
-        k.add('Dial', 'Dial', card(380, 95, (3, 1.25, 1, .25)), 955, -379.5, 560)
+        k.add('Dial', 'Dial', card(300, 75, (3, 1.25, 1, .25)), 955, -379.5, 440)
+        k.add('Glass', 'Glass', card(628, 300, (0, 0, 1, 1)), 0, -379, 350)
     if name == 'HG30':
         for i, (key, cell) in enumerate([('Output', 4), ('Rpm', 5), ('Tank', 6)]): k.gauge(key, cell, 938+i*152, -381, 1352, 71, 24, metal='Steel', col='NeedleLight')
         for i, c in enumerate(['Green', 'White', 'White', 'Amber', 'Red']): k.lamp(i, c, 950+i*70, -386, 1222, 15)
         k.add('Dial', 'Dial', card(350, 44, (3, 1.125, 1, .125)), 1090, -382.5, 1172)
         k.add('Dial', 'Dial', card(300, 75, (3, 1.5, 1, .25)), 1090, -371.5, 505)
     if name == 'HB6':
-        k.gauge('Battery', 1, -240, -422, 1650, 98, 26, True, 10, 'Steel')
+        k.gauge('Battery', 1, -240, -415, 1650, 98, 26, True, 10, 'Steel')
         for i, c in enumerate(['Red', 'Amber', 'Green', 'Green', 'Green']): k.add('Lit_%d' % i, 'Lit'+c, prism([(-19, -54), (19, -54), (19, 54), (-19, 54)], 0, 8), -60+i*66, -426, 1680)
     if name == 'HP9':
         k.gauge('Output', 4, 0, -132, 272, 74, 24, metal='Steel', col='NeedleLight')
@@ -140,7 +141,7 @@ def build(name):
         # A lamp and a name beside each end of the lever's travel, then faults at the selector.
         strip = lambda x0, w: (1+x0/1024, 2/8, w/1024, 1/8)
         for i, (c, z, x0) in enumerate((('Green', 66, 0), ('White', -206, 256))):
-            k.lamp(i, c, 110, -153, z, 19); k.add('Dial', 'DialT', card2(84, 42, strip(x0, 256)), 182, -153, z)
+            k.lamp(i, c, 110, -153, z, 19); k.add('Dial', 'DialT', card2(84, 42, strip(x0, 256)), 182, -154.5, z)
         k.lamp(2, 'Amber', 148, -153, 6, 11)
         k.add('Dial', 'DialT', card2(168, 42, strip(512, 512)), 136, -153, 300)
         k.add('Dial', 'Dial', card(150, 75, (3, 1.25, 1, .25)), 140, -153, 200)
@@ -157,7 +158,7 @@ def build(name):
         k.add('Move_Disc', 'Needle', lay(mark), 0, y-10, disc, True)
         for i in range(5): k.add('Move_Register%d' % i, 'Needle', needle(9.5, 3, 2.2), (i-2)*158/1024*214, y-27, z+(512-300)/1024*214, True)
         k.add('Glass', 'Glass', lathe([(109, 18), (109, 88), (106, 97), (98, 103), (60, 107), (0, 108)], 56), 0, y, z)
-        k.lamp(0, 'Green', 88, -133, -138, 10)
+        k.lamp(0, 'Green', 88, -134.5, -138, 10)
     side = lambda m: (np.c_[m[0][:, 2], m[0][:, 1], -m[0][:, 0]], np.c_[m[1][:, 2], m[1][:, 1], -m[1][:, 0]], *m[2:])
     legend = lambda row, w, h, x, y, z: k.add('Dial', 'DialT', card2(w, h, (1, row/8, 1, 1/8)), x, y, z)
     if name == 'HC5':
@@ -165,7 +166,7 @@ def build(name):
         legend(0, 198, 25, 256, -439, 716)
         for i in range(4): k.turn('FanBlades', 'Plastic', blade(58, 336, 150, 250, 34, 19, 60, 7, i*90), 0, 0, 762, True)
         k.turn('Top', 'Almond', holed(434, 356, 74), 0, 0, 858, True)
-        k.add('Dial', 'DialT', card2(200, 100, (1, .5, .5, .25)), -262, -441, 745); k.add('Dial', 'DialT', side(card2(170, 85, (1.5, .75, .5, .25))), 425.5, -190, 300)
+        k.add('Dial', 'DialT', card2(200, 100, (1, .5, .5, .25)), -262, -441, 745); k.add('Dial', 'DialT', side(card2(170, 85, (1.5, .75, .5, .25))), 424, -282, 176)
     if name == 'HH7':
         for i, c in enumerate(['Green', 'White', 'Red']): k.lamp(i, c, 385, -194, 1500-i*62, 15)
         legend(3, 104, 13, 385, -190.5, 1560)
@@ -176,7 +177,7 @@ def build(name):
         k.gauge('Tank', 6, -170, -368, 1220, 88, 24, metal='Steel', col='NeedleLight')
         for i, c in enumerate(['Green', 'White', 'Red']): k.lamp(i, c, 80+i*70, -374, 1180, 15)
         legend(0, 210, 26, 150, -370, 1132)
-        k.add('Dial', 'DialT', card2(190, 95, (1, .75, .5, .25)), 150, -370, 1272); k.add('Dial', 'DialT', side(card2(190, 95, (1.5, .75, .5, .25))), 391.5, -160, 1180)
+        k.add('Dial', 'DialT', card2(190, 95, (1, .75, .5, .25)), 150, -370, 1272); k.add('Dial', 'DialT', side(card2(190, 95, (1.5, .75, .5, .25))), 392, -160, 1180)
         rng = np.random.default_rng(4)
         for i in range(13):
             hh = 142+rng.integers(-18, 19)
@@ -192,12 +193,18 @@ def build(name):
         k.add('Move_Set', 'NeedleRed', prism([(-7, 62), (7, 62), (2, 88), (-2, 88)], 0, 1.4), 0, y-6, z, True)
         k.add('Move_Temp', 'Needle', needle(84, 24, 5.4), 0, y-9, z, True)
         k.add('Glass', 'Glass', lathe([(r, 14), (r*.75, 17), (r*.4, 19), (0, 20)], 56), 0, y, z)
-        for i, c in enumerate(['Amber', 'Blue']): k.lamp(i, c, -62+i*124, -88, -132, 11)
-        legend(1, 88, 11, 0, -87.5, -132)
+        for i, c in enumerate(['Amber', 'Blue']): k.lamp(i, c, -62+i*124, -91, -132, 11)
+        legend(1, 88, 11, 0, -90.5, -132)
+    if name == 'TH3':
+        y = -34; r = 104
+        k.bake('Ring', 'Steel', lathe([(121, -26), (123, -8), (123, 14), (121, 19), (116, 22), (111, 21), (108, 17), (106, 12)], 160), 0, y, 0)
+        k.bake('Rim', 'CellGlass', lathe([(107, 12), (r-3, 15), (r-3, 6)], 160), 0, y, 0)
+        V, N, F, _ = card2(2*r-6, 2*r-6, (0, 0, 1, 1), True); k.add('Move_Screen', 'Screen', (V, N, F, V[:, :2]/(2*r-6)+.5), 0, y-14, 0, True)
+        k.add('Glass', 'Glass', lathe([(r, 15), (r*.8, 19), (r*.45, 22), (0, 23)], 96), 0, y, 0)
     return k.baked, k.plain
 
 # Parts that move as one, with the pivot in Sculta millimetres.
-ENGINE = 'Block Sump Heads Covers CoverNuts Injectors FuelRail Doors DoorBolts Ports Manifold Riser Muffler Stack AirPipe AirBox AirBands AirFeet OilFilters Bell Stator Ribs JBox Eye'.split()
+ENGINE = 'Block Deck PanRail BlockRibs Bosses Plugs Sump SumpBolts SumpPlug Doors RearDoors DoorRims DoorBolts Heads HeadBolts Covers CoverRibs CoverNuts Pump PumpNuts Injectors InjectorNuts FuelRail OilFilters FilterHead FilterRims Starter StarterEnd Dipstick Mounts Ports PortFlanges PortBolts Manifold Turbine TurboFoot TurboCore Compressor Charge Riser RiserFlange Muffler MufflerBands Stack AirPipe AirClamps AirBox AirLid AirBands AirFeet Charger Bracket Bell BellBolts Stator Ribs EndBell AltFeet JBox JLid JBolts Eye'.split()
 MOVING = {'HG30': {'Move_Fan': (['FanHub', 'FanBlades', 'Pulley2'], (-1262, 0, 940)), 'Move_Crank': (['Pulley'], (-1215, 0, 720)),
                    'Move_Engine': (ENGINE, (-560, 0, 450)), 'Move_Cap': (['RainCap'], (100, 372, 1924))},
           'HX9': {'Move_Switch%d' % i: (['Handle%d' % i], (x, -385, z)) for i, (x, z) in enumerate(BOARD)},

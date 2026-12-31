@@ -23,8 +23,9 @@
 [Handyman] A storm brought down the line from 1721,112,1811 to 1726,112,1811
 [lab] ok a fallen line is reported
 [lab] ok and reconnected
-[lab] ok a storm catches the long line after 7 tries
+[lab] ok a storm catches the long line after 10 tries
 [lab] ok it falls during the storm, not at once
+[lab] ok a replaced line stays up
 [Handyman] A storm brought down the line from 1726,112,1811 to 1693,112,1811
 [lab] ok only the long span falls
 [lab] tool > Link removed.
@@ -87,7 +88,7 @@
 [lab] ok a long outage turns the house cold 22.1
 [lab] ok units start again by themselves
 [lab] ok the furnace covers a weak supply of 120 W: Not enough power, trying again soon
-[lab] ok a 300 W supply cools the home to 71.8
+[lab] ok a 300 W supply cools the home to 71.2
 [lab] ok only people inside feel it
 [lab] ok a player indoors feels the room
 [lab] ok never worse than shelter alone
@@ -154,13 +155,30 @@
 [lab] tool > Duct run, 9 m, 7% lost on the way.
 [lab] ok removed equipment is forgotten
 [lab] ok a vent outdoors says so
+[lab] ok door is real
+[lab] ok the open door joins the porch to the room
+[lab] ok a heat pump on the porch keeps running with the door open: No power
+[lab] ok a unit in the room itself is still indoors
+[lab] ok door is real
+[lab] ok and one hole in the roof does not change that
+[lab] tool > Linked.
+[lab] ok a heat pump under the sky is fine
+[lab] ok a sealed shed without a vent counts as indoors
+[lab] target:80 > Holding 80°F.
+[lab] ok a second heat pump on a weak 150 W supply runs gently beside the first, 202 s of 240, running
+[lab] tool > Duct run, 14 m, 6% lost on the way.
+[lab] ok a broken duct shows even if the room has another vent: Duct broken to one vent. Click it with the Duct Tool
+[lab] ok whichever vent it is
+[lab] ok 500 smashed blocks are handled together in 0 ms
+[lab] target:70 > Holding 70°F.
+[lab] ok the test equipment is gone again
 [lab] PASS
 [Handyman] Meters ready
 [lab] ok equipment and fuel survive a restart
 [lab] ok links and ducts survive a restart
 [lab] ok rooms keep their warmth over a restart 66.2
 [lab] ok wiring survives
-[lab] ok climate control carries on after a restart 69.6
-[lab] measuring a 75 cell room takes 0.069 ms
-[lab] one climate step takes 0.012 ms
+[lab] ok climate control carries on after a restart 70.8
+[lab] measuring a 75 cell room takes 0.068 ms
+[lab] one climate step takes 0.014 ms
 [lab] PASS

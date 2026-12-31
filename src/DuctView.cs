@@ -9,7 +9,6 @@ namespace Handyman {
     // Draws ductwork on clients: galvanized sections with collars at every joint, and the thin control wires
     // while a duct tool is in hand. Nothing here has a collider or touches the world.
     public sealed class DuctView:MonoBehaviour {
-        internal const float Wide=.21f,High=.15f,Section=1.2f,Lift=.28f; // Half sizes. Lift hangs ducts under the ceiling.
         static DuctView live;
         static string wanted="";
         static float tool; // Time until which a duct tool counts as held.
@@ -24,7 +23,7 @@ namespace Handyman {
         readonly HashSet<string> rough=new HashSet<string>(); // Cables drawn before both machines had loaded.
         LineRenderer aim;
         bool shown;
-        float retry;
+        float retry,look;
 
         internal static void Clear(){wired.Clear();wanted="";picked=null;tool=0;if(live!=null){Destroy(live.gameObject);live=null;}}
         internal static void Set(string text){
@@ -41,34 +40,26 @@ namespace Handyman {
         internal static bool Any(Func<string,bool> test){return wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries).Any(test);}
         // The tool reports in while it is held.
         internal static void Holding(Vector3i? from){tool=Time.time+.3f;picked=from;if(live==null)Set(wanted);}
-        static Vector3 Mid(Cell c){return new Vector3(c.X+.5f,c.Y+.5f+Lift,c.Z+.5f);}
         static Vector3 Mid(Vector3i c){return new Vector3(c.x+.5f,c.y+.5f,c.z+.5f);}
         static Vector3i At(string key){var c=DuctRoute.Read(key);return c.Count==0?Vector3i.zero:new Vector3i(c[0].X,c[0].Y,c[0].Z);}
 
         void Build(){
             var lines=wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries);
-            var keep=new HashSet<string>(lines.Where(l=>l[0]=='D' || l[0]=='B'));
-            foreach(var k in made.Keys.Where(k=>!keep.Contains(k)).ToArray()){Drop(made[k]);made.Remove(k);}
-            foreach(var k in keep){
-                if(made.ContainsKey(k))continue;
-                int cut=k.IndexOf('|');
-                int slash=k.IndexOf('/'),torn=0;
-                if(k[0]=='B')Int32.TryParse(k.Substring(1,slash-1),out torn);
-                var corners=DuctRoute.Read(k.Substring(k[0]=='B'?slash+1:1,cut-(k[0]=='B'?slash+1:1)));
-                if(corners.Count==0)continue;
+            // What a duct looks like depends on its neighbours, so each one is redrawn when its own part of the plan changes.
+            var plan=DuctNet.Plan(lines.Where(l=>l[0]=='D' || l[0]=='B').Distinct().Select(Read));
+            var keep=new HashSet<string>();
+            foreach(var k in plan){
+                if(k.Value.Count==0)continue;
+                string name=k.Key+"#"+String.Join("/",k.Value.Select(p=>p.From+"-"+p.To+(p.Unit?"u":"")+(p.Joins?"j":"")+":"+String.Concat(p.Level.Select(n=>n.ToString()).ToArray())).ToArray());
+                keep.Add(name);
+                if(made.ContainsKey(name))continue;
                 var go=new GameObject("Duct");
                 go.transform.SetParent(transform,false);
-                var grille=Mid(At(k.Substring(cut+1)));
-                if(torn==0)Piece(go,corners.Select(Mid).ToList(),grille,0);
-                else{
-                    // The broken metre is gone and both ends sag.
-                    var cells=DuctRoute.Cells(corners);
-                    var head=cells.Take(torn-1).ToList();var tail=cells.Skip(torn).ToList();
-                    if(head.Count>1)Piece(go,DuctRoute.Corners(head).Select(Mid).ToList(),Mid(head[head.Count-1]),-1);
-                    if(tail.Count>1)Piece(go,DuctRoute.Corners(tail).Select(Mid).ToList(),grille,1);
-                }
-                made.Add(k,go);
+                bool torn=k.Key[0]=='B';
+                foreach(var part in k.Value)Piece(go,part,!torn?0:part.Boot?1:-1,name);
+                made.Add(name,go);
             }
+            foreach(var k in made.Keys.Where(k=>!keep.Contains(k)).ToArray()){Drop(made[k]);made.Remove(k);blind.Remove(k);}
             foreach(var w in wires)Drop(w);
             wires.Clear();
             Cable(lines.Where(l=>l[0]=='P').ToArray());
@@ -82,16 +73,35 @@ namespace Handyman {
                 wires.Add(line.gameObject);
             }
         }
+        readonly Dictionary<string,Cell> blind=new Dictionary<string,Cell>(); // Ducts whose hangers wait for the world to load.
+        static DuctNet.Line Read(string l){
+            int cut=l.IndexOf('|'),slash=l.IndexOf('/'),torn=0,from=1;
+            if(l[0]=='B'){Int32.TryParse(l.Substring(1,slash-1),out torn);from=slash+1;}
+            var vent=DuctRoute.Read(l.Substring(cut+1));
+            return new DuctNet.Line{Key=l,Cells=DuctRoute.Cells(DuctRoute.Read(l.Substring(from,cut-from))),Torn=torn,Vent=vent.Count>0?vent[0]:new Cell()};
+        }
+        // What a hanger could hold on to around this cell.
+        static int Holds(Cell c){
+            var w=GameManager.Instance.World;
+            var at=new Vector3i(c.X,c.Y,c.Z);
+            if(w==null || w.GetChunkFromWorldPos(at)==null)return -1;
+            if(!w.GetBlock(at).isair)return 0; // Inside a wall or floor.
+            var over=w.GetBlock(at+Vector3i.up);
+            if(!over.isair && (over.rotatedWaterFlowMask&BlockFaceFlags.FromBlockFace(BlockFace.Bottom))!=0)return 1;
+            var under=w.GetBlock(at+Vector3i.down);
+            return !under.isair && (under.rotatedWaterFlowMask&BlockFaceFlags.FromBlockFace(BlockFace.Top))!=0?2:0;
+        }
         // One stretch of duct. A torn end hangs down a little, pivoting on its far end.
-        static void Piece(GameObject parent,List<Vector3> way,Vector3 end,int torn){
-            var mesh=DuctMesh.Make(way,end);
+        void Piece(GameObject parent,DuctNet.Part part,int torn,string name){
+            var mesh=DuctMesh.Make(part,Holds);
+            if(mesh.Blind!=null)blind[name]=mesh.Blind.Value;
             var go=new GameObject("Piece");
             go.transform.SetParent(parent.transform,false);
             go.transform.localPosition=mesh.At;
             go.AddComponent<MeshFilter>().sharedMesh=mesh.Mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial=GridModels.Duct();
             if(torn==0)return;
-            Vector3 fixedEnd=torn<0?way[0]:end,loose=torn<0?end:way[0],along=loose-fixedEnd;
+            Vector3 fixedEnd=torn<0?mesh.First:mesh.Last,loose=torn<0?mesh.Last:mesh.First,along=loose-fixedEnd;
             var level=new Vector3(along.x,0,along.z);
             if(level.magnitude<1.5f)return;
             var tilt=Quaternion.AngleAxis(Mathf.Min(6,Mathf.Rad2Deg*.25f/level.magnitude),Vector3.Cross(Vector3.up,level.normalized));
@@ -146,6 +156,12 @@ namespace Handyman {
             // The game moves its origin on long trips. Everything here is placed in world coordinates.
             if(transform.position!=-Origin.position)transform.position=-Origin.position;
             if(rough.Count>0 && Time.time>=retry){retry=Time.time+2;Cable(wanted.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries).Where(l=>l[0]=='P').ToArray());}
+            if(blind.Count>0 && Time.time>=look){
+                look=Time.time+2;
+                var seen=blind.Where(k=>Holds(k.Value)>=0).Select(k=>k.Key).ToArray();
+                foreach(var k in seen){blind.Remove(k);GameObject g;if(made.TryGetValue(k,out g)){Drop(g);made.Remove(k);}}
+                if(seen.Length>0)Build();
+            }
             bool held=Time.time<tool;
             if(held!=shown){shown=held;foreach(var w in wires)if(w!=null)w.SetActive(held);}
             bool pulling=held && picked!=null;
@@ -163,29 +179,81 @@ namespace Handyman {
         }
     }
 
-    // One duct as a single mesh. Straight runs are cut into sections, bends are square boxes.
+    // One stretch of duct as a single mesh: straight sections with a collar at every joint, curved elbows,
+    // reducers where the trunk narrows, take-offs where a branch leaves, hangers, and the boxes at both ends.
     sealed class DuctMesh {
         internal Mesh Mesh;
-        internal Vector3 At;
+        internal Vector3 At,First,Last;
+        internal Cell? Blind; // A place that had not loaded, so its hangers are missing.
+        internal const float Lift=.28f; // Hangs ducts under the ceiling.
+        const float Section=1.2f,Strip=.14f; // The texture holds one panel, and a strip for collars along the bottom.
+        // What sticks out of the wall into the vent. Its black backing starts 4 mm out and ends at 64 mm, so the duct stops inside that.
+        const float Stop=.47f;
+        static readonly float[] wide={.21f,.25f,.29f,.33f},high={.15f,.16f,.17f,.18f}; // Half sizes.
         readonly List<Vector3> pos=new List<Vector3>(),nor=new List<Vector3>();
         readonly List<Vector2> uv=new List<Vector2>();
         readonly List<int> tri=new List<int>();
-        // The texture holds one panel, and a strip for collars along the bottom.
-        const float Strip=.14f;
+        internal static Vector3 Mid(Cell c){return new Vector3(c.X+.5f,c.Y+.5f+Lift,c.Z+.5f);}
+        static Vector3 Abs(Vector3 v){return new Vector3(Mathf.Abs(v.x),Mathf.Abs(v.y),Mathf.Abs(v.z));}
 
-        internal static DuctMesh Make(List<Vector3> way,Vector3 vent){
-            var m=new DuctMesh{At=way[0]};
-            var p=way.Select(v=>v-way[0]).ToList();
-            // The last stretch comes down behind the vent and out through the wall to it.
-            var end=p[p.Count-1];var grille=vent-way[0];
-            if(Mathf.Abs(end.y-grille.y)>.05f)p.Add(end=new Vector3(end.x,grille.y,end.z));
-            p.Add(grille);
-            for(int i=p.Count-1;i>0;i--)if((p[i]-p[i-1]).sqrMagnitude<.0004f)p.RemoveAt(i);
-            for(int i=0;i+1<p.Count;i++){
-                var d=(p[i+1]-p[i]).normalized;
-                float a=i==0?0:Reach(d,p[i]-p[i-1]),b=i+2==p.Count?.42f:Reach(d,p[i+2]-p[i+1]);
-                m.Run(p[i]+d*a,p[i+1]-d*b,d);
-                if(i+2<p.Count)m.Bend(p[i+1],d,(p[i+2]-p[i+1]).normalized);
+        // "holds" tells what a hanger can use in a cell: 1 a ceiling, 2 a floor, 0 nothing, -1 not loaded.
+        internal static DuctMesh Make(DuctNet.Part part,Func<Cell,int> holds){
+            var c=part.Cells;int end=part.To,all=c.Count-1;
+            var m=new DuctMesh{At=Mid(c[part.From]),First=Mid(c[part.From]),Last=Mid(c[end])};
+            var p=c.Select(q=>Mid(q)-m.At).ToArray();
+            var d=new Vector3[all];var r=new Vector3[all];var u=new Vector3[all];
+            for(int i=0;i<all;i++)d[i]=(p[i+1]-p[i]).normalized;
+            for(int i=0;i<all;i++){
+                if(Mathf.Abs(d[i].y)<.5f){u[i]=Vector3.up;r[i]=Vector3.Cross(Vector3.up,d[i]);continue;}
+                // An upright run turns its wide side the way the level run beside it has it, so the two fit.
+                u[i]=Vector3.forward;
+                for(int k=1;k<all;k++){
+                    if(i-k>=0 && Mathf.Abs(d[i-k].y)<.5f){u[i]=d[i-k];break;}
+                    if(i+k<all && Mathf.Abs(d[i+k].y)<.5f){u[i]=d[i+k];break;}
+                }
+                r[i]=Vector3.Cross(Vector3.up,u[i]);
+            }
+            Vector3 a=p[part.From];
+            if(part.From<end){
+                int f=part.From,l=part.Level[f];
+                // A low box on the roof of the unit. The tallest one ends 9 cm below the middle of the duct.
+                if(part.Unit)m.Box(p[f]+Vector3.up*.045f,new Vector3(Mathf.Max(.25f,wide[l]+.03f),.14f,Mathf.Max(.25f,wide[l]+.03f)),false);
+                if(part.Branch){
+                    // The take-off flares where it leaves the trunk.
+                    m.Tube(a,a+d[f]*.36f,r[f]*wide[l]*1.3f,u[f]*high[l]*.97f,r[f]*wide[l],u[f]*high[l],false);
+                    a+=d[f]*.36f;
+                }
+                int hung=0;
+                for(int j=f+1;j<end;j++){
+                    int l1=part.Level[j-1],l2=part.Level[j];
+                    if(d[j-1]==d[j]){
+                        if(l1!=l2){
+                            var b=p[j]+d[j]*.3f;var e=b+d[j]*.3f;
+                            m.Run(a,b,d[j],r[j],u[j],l1);
+                            m.Tube(b,e,r[j]*wide[l1],u[j]*high[l1],r[j]*wide[l2],u[j]*high[l2],false);
+                            a=e;hung++;
+                        }else if(++hung>=2 && Mathf.Abs(d[j].y)<.5f && m.Hang(c[j],p[j],d[j],r[j],l1,holds))hung=0;
+                        continue;
+                    }
+                    Vector3 s1=Abs(r[j-1])*wide[l1]+Abs(u[j-1])*high[l1],s2=Abs(r[j])*wide[l2]+Abs(u[j])*high[l2],across=Vector3.Cross(d[j-1],d[j]);
+                    float q1=Vector3.Dot(s1,Abs(d[j])),q2=Vector3.Dot(s2,Abs(d[j-1])),h1=Vector3.Dot(s1,Abs(across)),h2=Vector3.Dot(s2,Abs(across)),radius=Mathf.Max(q1,q2)+.06f;
+                    m.Run(a,p[j]-d[j-1]*radius,d[j-1],r[j-1],u[j-1],l1);
+                    m.Elbow(p[j],d[j-1],d[j],across,radius,q1,q2,h1,h2);
+                    a=p[j]+d[j]*radius;hung=1;
+                }
+            }
+            var way=new Vector3(part.Vent.X-c[end].X,part.Vent.Y-c[end].Y,part.Vent.Z-c[end].Z);
+            bool wall=Mathf.Abs(way.y)<.5f;
+            if(!part.Boot){if(part.From<end)m.Run(a,p[end]+d[end-1]*(part.Joins?0:.3f),d[end-1],r[end-1],u[end-1],part.Level[end-1]);}
+            else{
+                // The box behind the vent takes the duct from any side. A short neck goes on through the wall.
+                float half=Mathf.Max(.24f,(end>0?wide[part.Level[end-1]]:wide[0])+.02f),top=.185f,low=wall?Lift+.17f:.185f;
+                if(part.From<end){var last=d[end-1];m.Run(a,p[end]-last*((Mathf.Abs(last.y)<.5f?half:last.y>0?low:top)-.01f),last,r[end-1],u[end-1],part.Level[end-1]);}
+                m.Box(p[end]+Vector3.up*(top-low)/2,new Vector3(half,(top+low)/2,half),false);
+                if(Mathf.Abs(way.sqrMagnitude-1)<.01f){
+                    var from=p[end]+(wall?Vector3.down*Lift:Vector3.zero);var grille=p[end]+way+Vector3.down*Lift;
+                    m.Run(from+way*(wall?half-.01f:way.y>0?top-.01f:low-.01f),grille-way*Stop,way,wall?Vector3.Cross(Vector3.up,way):Vector3.right,wall?Vector3.up:Vector3.forward,0);
+                }
             }
             m.Mesh=new Mesh{name="hmDuct"};
             if(m.pos.Count>65535)m.Mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
@@ -193,40 +261,82 @@ namespace Handyman {
             m.Mesh.RecalculateTangents();m.Mesh.RecalculateBounds();
             return m;
         }
-        // How far a bend reaches along this run: half the size of the duct that crosses it.
-        static float Reach(Vector3 along,Vector3 other){
-            Vector3 r,u;Frame(along,out r,out u);
-            return Mathf.Abs(Vector3.Dot(other.normalized,r))>.5f?DuctView.Wide:Mathf.Abs(along.y)>.5f?DuctView.High:DuctView.Wide;
-        }
-        // Width lies flat on level runs. Upright runs keep their wide side facing north and south.
-        static void Frame(Vector3 d,out Vector3 right,out Vector3 up){
-            if(Mathf.Abs(d.y)>.5f){right=Vector3.right;up=Vector3.forward;return;}
-            up=Vector3.up;right=Vector3.Cross(up,d);
-        }
-        void Run(Vector3 a,Vector3 b,Vector3 d){
+        void Run(Vector3 a,Vector3 b,Vector3 d,Vector3 r,Vector3 u,int level){
             float length=Vector3.Dot(b-a,d);
             if(length<.02f)return;
-            Vector3 r,u;Frame(d,out r,out u);
-            int n=Mathf.Max(1,Mathf.RoundToInt(length/DuctView.Section));
+            Vector3 w=r*wide[level],h=u*high[level];
+            int n=Mathf.Max(1,Mathf.RoundToInt(length/Section));
             for(int i=0;i<n;i++){
-                Tube(a+d*(length*i/n),a+d*(length*(i+1)/n),r*DuctView.Wide,u*DuctView.High,false);
-                if(i>0)Collar(a+d*(length*i/n),d,r,u);
+                Tube(a+d*(length*i/n),a+d*(length*(i+1)/n),w,h,w,h,false);
+                if(i>0)Collar(a+d*(length*i/n),d,w,h);
             }
-            Collar(a+d*.02f,d,r,u);Collar(b-d*.02f,d,r,u);
+            if(length<.1f)return;
+            Collar(a+d*.02f,d,w,h);Collar(b-d*.02f,d,w,h);
         }
-        void Collar(Vector3 c,Vector3 d,Vector3 r,Vector3 u){
-            const float o=.022f,half=.018f;
-            Vector3 a=c-d*half,b=c+d*half,w=r*(DuctView.Wide+o),h=u*(DuctView.High+o);
-            Tube(a,b,w,h,true);
+        void Collar(Vector3 c,Vector3 d,Vector3 w,Vector3 h){
+            const float o=.018f,half=.016f;
+            Vector3 a=c-d*half,b=c+d*half;
+            w+=w.normalized*o;h+=h.normalized*o;
+            Tube(a,b,w,h,w,h,true);
             Cap(a,-d,w,h);Cap(b,d,w,h);
         }
-        void Tube(Vector3 a,Vector3 b,Vector3 w,Vector3 h,bool strip){
-            Side(a+w,b+w,h,w);Last(strip);Side(a-w,b-w,-h,-w);Last(strip);
-            Side(a+h,b+h,-w,h);Last(strip);Side(a-h,b-h,w,-h);Last(strip);
+        // Four sides from a to b, which may differ in size.
+        void Tube(Vector3 a,Vector3 b,Vector3 w,Vector3 h,Vector3 w2,Vector3 h2,bool strip){
+            foreach(int s in new[]{1,-1}){
+                Side(a+w*s-h,a+w*s+h,b+w2*s+h2,b+w2*s-h2,w*s,strip);
+                Side(a+h*s-w,a+h*s+w,b+h2*s+w2,b+h2*s-w2,h*s,strip);
+            }
         }
-        // A flat side from a to b, reaching "half" either way across, facing "face".
-        void Side(Vector3 a,Vector3 b,Vector3 half,Vector3 face){Quad(a-half,a+half,b+half,b-half,face.normalized);}
-        void Cap(Vector3 c,Vector3 face,Vector3 w,Vector3 h){Quad(c-w-h,c+w-h,c+w+h,c-w+h,face);Last(true);}
+        void Side(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 face,bool strip){
+            var n=Vector3.Cross(b-a,d-a).normalized;
+            if(Vector3.Dot(n,face)<0)n=-n;
+            Quad(a,b,c,d,n);
+            if(strip)Last4();
+        }
+        void Cap(Vector3 c,Vector3 face,Vector3 w,Vector3 h){Quad(c-w-h,c+w-h,c+w+h,c-w+h,face);Last4();}
+        // A quarter turn. Its size may change on the way, so any two ducts meet without a gap.
+        void Elbow(Vector3 corner,Vector3 d1,Vector3 d2,Vector3 across,float radius,float q1,float q2,float h1,float h2){
+            const int n=8;
+            var hub=corner-d1*radius+d2*radius;
+            for(int i=0;i<n;i++){
+                float t=i/(float)n,s=(i+1)/(float)n;
+                Vector3 o1=Out(t,d1,d2),o2=Out(s,d1,d2);
+                float qa=Mathf.Lerp(q1,q2,t),qb=Mathf.Lerp(q1,q2,s);
+                Vector3 ha=across*Mathf.Lerp(h1,h2,t),hb=across*Mathf.Lerp(h1,h2,s);
+                Vector3 oa=hub+o1*(radius+qa),ob=hub+o2*(radius+qb),ia=hub+o1*(radius-qa),ib=hub+o2*(radius-qb);
+                Quad(oa-ha,oa+ha,ob+hb,ob-hb,(o1+o2).normalized);Bow(o1,o2,t,s);
+                Quad(ia-ha,ia+ha,ib+hb,ib-hb,-(o1+o2).normalized);Bow(-o1,-o2,t,s);
+                Quad(ia+ha,oa+ha,ob+hb,ib+hb,across);Bow(across,across,t,s);
+                Quad(ia-ha,oa-ha,ob-hb,ib-hb,-across);Bow(-across,-across,t,s);
+            }
+        }
+        static Vector3 Out(float t,Vector3 d1,Vector3 d2){float a=t*Mathf.PI/2;return d1*Mathf.Sin(a)-d2*Mathf.Cos(a);}
+        // Rounds the shading of the last quad and spreads one panel over the whole bend.
+        void Bow(Vector3 n1,Vector3 n2,float t,float s){
+            int k=nor.Count-4;
+            nor[k]=nor[k+1]=n1;nor[k+2]=nor[k+3]=n2;
+            uv[k]=new Vector2(t,Strip);uv[k+1]=new Vector2(t,1);uv[k+2]=new Vector2(s,1);uv[k+3]=new Vector2(s,Strip);
+        }
+        // Two straps and a bar from the ceiling, or a stand on the floor.
+        bool Hang(Cell cell,Vector3 at,Vector3 d,Vector3 r,int level,Func<Cell,int> holds){
+            int on=holds==null?0:holds(cell);
+            if(on<0 && Blind==null)Blind=cell;
+            if(on<=0)return false;
+            float w=wide[level]+.012f,h=high[level]+.012f,top=on==1?.5f-Lift:h,low=on==1?-h:-.5f-Lift;
+            Vector3 flat=Abs(r),along=Abs(d);
+            foreach(int s in new[]{1,-1})Box(at+r*(w*s)+Vector3.up*(top+low)/2,flat*.006f+along*.018f+Vector3.up*(top-low)/2,true);
+            Box(at+Vector3.down*h,flat*(w+.02f)+along*.018f+Vector3.up*.009f,true);
+            if(on==2)Box(at+Vector3.up*h,flat*w+along*.018f+Vector3.up*.004f,true);
+            return true;
+        }
+        void Box(Vector3 c,Vector3 half,bool strip){
+            Vector3 x=Vector3.right*half.x,y=Vector3.up*half.y,z=Vector3.forward*half.z;
+            foreach(var f in new[]{new[]{x,y,z},new[]{y,z,x},new[]{z,x,y}})foreach(int s in new[]{1,-1}){
+                var m=c+f[0]*s;
+                Quad(m-f[1]-f[2],m+f[1]-f[2],m+f[1]+f[2],m-f[1]+f[2],f[0].normalized*s);
+                if(strip)Last4();
+            }
+        }
         void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n){
             int i=pos.Count;
             pos.Add(a);pos.Add(b);pos.Add(c);pos.Add(d);
@@ -236,19 +346,7 @@ namespace Handyman {
             bool turn=Vector3.Dot(Vector3.Cross(b-a,c-a),n)<0;
             tri.Add(i);tri.Add(turn?i+2:i+1);tri.Add(turn?i+1:i+2);tri.Add(i);tri.Add(turn?i+3:i+2);tri.Add(turn?i+2:i+3);
         }
-        void Last(bool strip){if(strip)for(int k=uv.Count-4;k<uv.Count;k++)uv[k]=new Vector2(uv[k].x,(uv[k].y-Strip)/(1-Strip)*Strip*.9f+.005f);}
-        // A box with its two open sides left out.
-        void Bend(Vector3 c,Vector3 into,Vector3 away){
-            Vector3 r,u;Frame(into,out r,out u);
-            float along=Reach(into,away);
-            Vector3 x=into*along,w=r*DuctView.Wide,h=u*DuctView.High;
-            foreach(var f in new[]{new[]{x,w,h},new[]{w,h,x},new[]{h,x,w}})foreach(int s in new[]{1,-1}){
-                var n=f[0].normalized*s;
-                if(Vector3.Dot(n,-into)>.9f || Vector3.Dot(n,away)>.9f)continue;
-                var m=c+f[0]*s;
-                Quad(m-f[1]-f[2],m+f[1]-f[2],m+f[1]+f[2],m-f[1]+f[2],n);
-            }
-        }
+        void Last4(){for(int k=uv.Count-4;k<uv.Count;k++)uv[k]=new Vector2(uv[k].x,(uv[k].y-Strip)/(1-Strip)*Strip*.9f+.005f);}
     }
 
     // Action1 picks and links, Action0 cuts, like the game's own wire tool.
@@ -285,6 +383,8 @@ namespace Handyman {
             if(picked==null || picked.Value==at){
                 picked=at;
                 if(vent && Torn(at)){XUiC_Console.Send("duct",at,"fix");return;}
+                // The break may be further up the run. Only the server knows how the vents are chained, and it says nothing if all is well.
+                if(vent && DuctView.Any(l=>l[0]=='B'))XUiC_Console.Send("duct",at,"fix");
                 Say(me,(kind==ClimateMath.Thermostat?"Thermostat":vent?"Vent":"Unit")+" picked. Now click what it connects to.");
                 return;
             }

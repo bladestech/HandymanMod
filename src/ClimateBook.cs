@@ -157,6 +157,11 @@ namespace Handyman {
         static void Loose(ClimatePart p){p.Link=p.Path=null;p.Inside=p.Outdoors=p.Break=0;}
         // Decides what a link between two machines means. The first is the one picked first.
         public void Match(string actor,ClimatePart a,ClimatePart b,out ClimatePart source,out ClimatePart child){
+            Pair(actor,a,b,out source,out child);
+            // The two clicked machines may stand for others behind them, and those have to be in reach as well.
+            Require(Apart(source,child)<=ClimateMath.Reach*ClimateMath.Reach,(source.Is(ClimateMath.Thermostat)?"That is over "+ClimateMath.Reach+" m from its thermostat.":"Too far. The limit is "+ClimateMath.Reach+" m."));
+        }
+        void Pair(string actor,ClimatePart a,ClimatePart b,out ClimatePart source,out ClimatePart child){
             Require(a!=null && b!=null,"That is not climate equipment.");
             Require(a.Owner==actor && b.Owner==actor,"Both machines must be yours.");
             Require(a!=b,"Pick a different machine.");
@@ -238,6 +243,18 @@ namespace Handyman {
             Loose(vent);
         }
         // Breaks every duct with a cell the caller picks. Returns the vents whose duct broke.
+        // Mending a trunk mends it for every duct of the same unit that shares the broken metre. A neighbour's duct crossing there is theirs to mend.
+        public void Mend(ClimatePart torn){
+            var way=DuctRoute.Cells(DuctRoute.Read(torn.Path));
+            int at=torn.Break-1;torn.Break=0;
+            var unit=Feed(torn);
+            if(at<0 || at>=way.Count || unit==null)return;
+            foreach(var p in Climate){
+                if(p.Break<=0 || p.Path==null || p.Owner!=torn.Owner || Feed(p)!=unit)continue;
+                var other=DuctRoute.Cells(DuctRoute.Read(p.Path));
+                if(p.Break<=other.Count && other[p.Break-1].Equals(way[at]))p.Break=0;
+            }
+        }
         public List<ClimatePart> Break(Func<Cell,bool> hit){
             var list=new List<ClimatePart>();
             foreach(var p in Climate){

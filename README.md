@@ -71,6 +71,12 @@ Some recipes consume the matching stock item plus parts. Every placed machine ha
 | Transmission Wire Tool | Start at the generator and connect to a relay or service meter. Try a short span before a 100 m run. Both endpoints must be available to the player during placement. |
 | Electricity Service Meter | Mounts on a wall. Have the future supplier place it. Connect supply to the meter and then wire the customer's loads downstream. Meter overhead is 1 W. |
 
+### Factory-new gear
+
+For modern builds and creative servers, every machine also comes without the rust: fresh paint, clean dials and bright metal. Look for names ending in "(New)" in the creative menu. A new machine works exactly like the worn one, and the two can be mixed in one plant. They have no recipes.
+
+The **Smart Thermostat TH-3** is in the creative menu too. Its round display shows the room's temperature and the target, with a ring that glows orange while heating and blue while cooling. It works like the TH-1.
+
 ### Combine sources in one plant
 
 1. Place a switchboard and build generators, solar arrays or battery banks within 40 m of it.
@@ -92,22 +98,35 @@ Every line leaving a switchboard or a breaker panel has its own breaker. Open th
 - A line that stays above its limit for about three seconds of power updates trips. Everything behind it goes dark and the other lines stay on. Short surges are ignored.
 - A tripped line stays off until someone presses RESET. It trips again if the load is still too high.
 - The owner gets a private message naming the line and its load. If the line fed a paying customer, the customer is told too. Nothing is billed while a breaker is off.
-- A switchboard answers to its owner only. The owner's allies can also work a wall panel.
+- A switchboard answers to its owner, their crew and the server's admins. The owner's allies can also work a wall panel.
 - If the supply itself is too small, the last lines go dark without tripping, and the screen says there is not enough power left.
 
 Breakers react to overloads only. The service meter handles customers who run out of Dukes.
+
+### Run a company together
+
+Press CREW on the COMPANY screen, pick a player who is online and press INVITE. They answer on their own CREW screen.
+
+- Plant machines and meters a crew member places belong to the company, and stay with it if they leave. What they built before joining stays theirs.
+- The crew can wire, switch and refuel all of the company's equipment, turn meter lines on and off, and report power station jobs for it.
+- Prices, agreements and Dukes stay with the owner.
+- Wall panels, transfer switches and climate equipment belong to whoever placed them. The owner and crew can all work them.
+- A player works for one company at a time. The owner can remove them, and they can leave whenever they like.
+- To build inside your land claim, a crew member also has to be your ally in the game's own player list.
+
+Server admins can work any company's equipment, set prices at its meters and end its agreements. They cannot take a company's Dukes. An admin is anyone with permission level 1 or 0 in the server's admin list, or the player hosting the game. To change that, set `HmAdminLevel` on `hmThermostat` in `Config/blocks.xml`. Use -1 to turn it off.
 
 ### Your own power first, the grid as backup
 
 A Transfer Switch HP-2 lets a house make its own power and buy only when it runs low.
 
 1. Hang the switch on a wall and wire your house, or its breaker panel, to it.
-2. With the stock wire tool, run one wire to the switch from your own switchboard and one from the service meter that sells you power. It works out which is HOME and which is GRID. A single stock generator, solar bank or battery bank also works as HOME.
+2. With the stock wire tool, run one wire to the switch from your own switchboard and one from the service meter that sells you power. It works out which is HOME and which is GRID. A single stock generator, solar bank or battery bank also works as HOME. You can wire from a meter that is free or that you pay for, and from equipment that is yours, your crew's or your ally's. Another customer's line and other people's machines are refused.
 3. Press E on it to see both supplies, what the grid cost today, and how long everything lasts.
 
 On AUTO it uses the sun, then batteries down to a reserve, then the grid. Generators run only when the grid is down. The reserve starts at 20% and is kept for that moment. The house returns to its own power when the batteries are 30 points above the reserve, or as soon as the sun can carry it. Press CHANGE to run generators before buying from the grid.
 
-- HOME and GRID hold the switch on one side until you press AUTO. A held switch does not move, even if that side goes dark.
+- HOME and GRID hold the switch on one side until you press AUTO. A held switch does not move, even if that side goes dark. If that side has no wire, the house stays off and nothing is bought.
 - When the grid fails, runs out of paid Dukes or has its breaker opened, batteries take over within a second. A generator needs about five seconds.
 - You are billed only while the house is on the grid.
 - The whole house moves at once. For partial backup, put only the important lines behind the switch.
@@ -126,11 +145,11 @@ Screens show how long things last at the present load: batteries until empty or 
 4. Press E on any of them. The screen shows every unit and room, what each one needs, and the watts in use. Set 50 to 90°F and a mode: auto, heat, cool or off.
 5. Fill a furnace from its screen while carrying gasoline and standing next to it.
 
-Ducts find their own way along ceilings and through walls, and everyone can see them. Every metre loses a little air, and duct under open sky loses about six times as much. Picking a thermostat and then a vent runs the duct from the nearest unit on that thermostat. Units on one thermostat share all its ducts. Ducts do not block movement.
+Ducts find their own way along ceilings and walls, and everyone can see them. Click a unit and then each vent, and the ducts share one trunk that gets narrower after every branch. Hangers hold ducts to the ceiling, or stands on the floor. Ducts linked in an older version get the new look by themselves. To give them a new route, cut the link and make it again. Every metre loses a little air, and duct under open sky loses about six times as much. Picking a thermostat and then a vent runs the duct from the nearest unit on that thermostat. Units on one thermostat share all its ducts. Ducts do not block movement.
 
-Explosions tear ducts, and a duct falls when the block it hangs from or runs through is smashed. Vents behind the break get no air. The screen says which room is affected. Click the vent with the Duct Tool to repair it.
+Explosions tear ducts, and a duct falls when the block it hangs from or runs through is smashed. Vents behind the break get no air. The screen says which room is affected. Click the vent with the Duct Tool to repair it. One click repairs every duct of the same unit that shares the break.
 
-Power use follows the weather, the size of the rooms and how leaky they are. An open door can more than double it. Without power a home slowly drifts back to the temperature outside. Above 25°F the heat pump runs first and a furnace helps when it falls behind. Below that the furnace runs first. On a small supply the units run gently: one ordinary 300 W generator bank can keep a cabin comfortable, it just takes longer. The owner's allies can use the controls too.
+Power use follows the weather, the size of the rooms and how leaky they are. An open door can more than double it. An air conditioner or heat pump may stand under a porch or eave, as long as open air is within about 12 m. Without power a home slowly drifts back to the temperature outside. Above 25°F the heat pump runs first and a furnace helps when it falls behind. Below that the furnace runs first. On a small supply the units run gently: one ordinary 300 W generator bank can keep a cabin comfortable, it just takes longer. The owner's allies can use the controls too.
 
 When a room has a gap, the thermostat screen says where the air escapes, for example "4 m south".
 
@@ -199,7 +218,7 @@ The initial survey found a quest generator at Electric Company in Navezgane. The
 
 Customers pay in advance. Dukes leave the pack when they are added and are spent as power is used. Suppliers take their earnings out on the company page. A new price starts at about 225 Dukes for an hour of real time at 500 W.
 
-When a balance runs out, the line behind the meter switches off. It comes back within seconds of paying. Both sides get a message, and the customer gets one earlier, at about half an hour left. When an agreement ends, the line stays off until someone signs up or the supplier turns it on at the meter.
+When a balance runs out, the line behind the meter switches off. It comes back within seconds of paying. Both sides get a message, and the customer gets one earlier, at about half an hour left. When an agreement ends, the line stays off until someone signs up or the supplier turns it on at the meter. The balance has to cover at least one update of the present load, so a heavy load needs more than one Duke to start again.
 
 Worlds from version 0.1.0 started everyone with 1,000 test credits. Those are not turned into Dukes, and balances start again at zero. The old account file is kept as `companies.xml.credits`. Agreements carry over, so customers need to add Dukes to keep their power on.
 
@@ -240,6 +259,8 @@ The server sends a private chat message when something needs attention. There is
 
 - The supplier hears when a customer accepts an offer.
 - Both parties hear when an agreement stops because of a spending limit, an empty balance or a removed meter. If either party cancels, the other is told. A customer is warned before their balance runs out, and both hear when the line switches off.
+- Dukes you take out are kept on record until your game confirms them. If the connection drops, they arrive when you come back.
+- If the server cannot save its books, sold lines switch off, because nothing can be billed. The server keeps retrying and turns them back on from the last good save. Lines nobody pays for stay on.
 - The owner of a registered bank is warned once when about 2,000 updates of fuel remain at the current load, and again if it runs dry. At the game's nominal 0.16 second interval that is a little over five minutes. A refill rearms the warning. A sudden jump in load can shorten or skip it.
 
 The vanilla grid runs while a player is present anywhere on the server. Expect electricity usage to continue if the customer leaves and somebody else is still playing. The server stores balances and agreements under the world save in Handyman/companies.xml and location counters in Handyman/meters.bin. Files include player identifiers and belong on the server. They use independent replacements with backups. Save both together with the world. The server periodically checkpoints changes and flushes on shutdown. A crash can lose recent readings.
@@ -266,7 +287,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.3.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.4.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

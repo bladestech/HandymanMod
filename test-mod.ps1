@@ -1,4 +1,4 @@
-param([switch]$Restart,[ValidateSet("Lab","Survey","Dynamic","Reset","Shared","Pool","Models","Screens","Plant","Breakers","Icons","Climate","Manager","Transfer")][string]$Suite="Lab",[ValidatePattern("^[a-zA-Z0-9_-]+$")][string]$Trial="alpha01",[ValidateRange(20000,60000)][int]$Port=27955,[switch]$NoBuild,[switch]$Graphics,[string]$Owner='Local_PlantOwner')
+param([switch]$Restart,[switch]$New,[ValidateSet("Lab","Survey","Dynamic","Reset","Shared","Pool","Models","Screens","Plant","Breakers","Icons","Climate","Manager","Transfer","Crew")][string]$Suite="Lab",[ValidatePattern("^[a-zA-Z0-9_-]+$")][string]$Trial="alpha01",[ValidateRange(20000,60000)][int]$Port=27955,[switch]$NoBuild,[switch]$Graphics,[string]$Owner='Local_PlantOwner')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $dir=Join-Path $PSScriptRoot "run\$Trial"
@@ -15,6 +15,15 @@ if(!$Restart){
         if($LASTEXITCODE){throw 'The manager could not prepare the server'}
     }else{Copy-Item Handyman "$dir\data\Mods\Handyman" -Recurse}
     $files=if($Suite -eq "Dynamic"){ @("/define:DYNAMIC","tests\Lab.cs","tests\Dynamic.cs","tests\UserFlow.cs") }else{ @("tests\$Suite.cs") }
+    if($New){
+        # The same test with every machine placed as its factory-new twin, and the smart thermostat on the wall.
+        $gear=([regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'<block name="(hm\w+)New"')|ForEach-Object {$_.Groups[1].Value}) -join '|'
+        $files=@($files|ForEach-Object {
+            if($_ -notlike '*.cs'){return $_}
+            $text=[IO.File]::ReadAllText("$PSScriptRoot\$_") -replace '"hmThermostat"','"hmSmartThermostat"' -replace "`"($gear)`"",'"$1New"'
+            $copy="$out\$(Split-Path $_ -Leaf)";[IO.File]::WriteAllText($copy,$text);$copy
+        })
+    }
     & $compiler /noconfig /nologo /nowarn:1701 /target:library /nostdlib "/r:$refs,$PSScriptRoot\Handyman\Handyman.dll,$managed\UnityEngine.ParticleSystemModule.dll,$managed\NGUI.dll" "/out:$out\Lab.dll" $files
     if($LASTEXITCODE){throw 'Build failed'}
     if($Suite -eq 'Icons'){Set-Content "$out\icons.txt" "$PSScriptRoot\run\art\icons"}

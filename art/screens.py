@@ -1,6 +1,6 @@
 """Writes the screen layout and its small icons. Usage: python art/screens.py <Config/XUi_InGame> <UIAtlas folder>
 
-One window holds seven pages. Names starting with hm_ are values the server sends (src/Panel.cs)
+One window holds eight pages. Names starting with hm_ are values the server sends (src/Panel.cs)
 or that src/Console.cs works out. Coordinates run right and down from the window's top left.
 """
 import sys, math
@@ -158,9 +158,11 @@ button('accept', 18, 274, 250, 44, '=SIGN UP', 24, 'accept_on')
 button('end', 296, 274, 250, 44, 'end_btn', 24, 'end_on')
 end()
 rect('offerCard', 464, 116, 564, 330, 'offer_on')
+rect('sellPart', 0, 0, 564, 240, 'sell_on')
 step(14, 'Customer', 'whoBack', 'who', 'whoNext')
 step(76, 'Price', 'rateBack', 'rate', 'rateNext', 'rate_note')
 button('offer', 140, 186, 324, 46, '=PUT UP FOR SALE', 24)
+end()
 text(18, 252, 528, 24, 'gate_note', 18, DIM, 'center')
 button('gate', 140, 280, 324, 38, 'gate_btn', 20, 'gate_on')
 end()
@@ -265,6 +267,7 @@ button('cashBack', 28, 446, 38, 34, '=-', 24)
 text(70, 452, 60, 26, 'sum', 22, AMBER, 'center')
 button('cashNext', 134, 446, 38, 34, '=+', 24)
 button('rename', 184, 446, 112, 34, '=RENAME', 18)
+button('crew', 916, 60, 112, 32, 'crew_btn', 18)
 button('payIn', 28, 490, 130, 44, '=PAY IN', 21)
 button('payOut', 166, 490, 130, 44, '=TAKE OUT', 21)
 box(324, 66, 330, 484)
@@ -277,6 +280,26 @@ for i in range(7):
 button('station', 552, 476, 90, 34, '=REPORT', 18)
 text(666, 66, 250, 26, 'list', 22, AMBER)
 rows(666, 96, 362)
+pager(860, 500)
+end()
+
+# Crew: who may build and run things for the company
+rect('crewPage', 0, 0, W, H, 'crew_on')
+pic(12, 66, 440, 484, 'hm_plate', depth=2)
+text(32, 90, 400, 34, 'crew_head', 28, AMBER, 'center')
+wrap(40, 138, 384, 136, 'crew_text', 20, CREAM, 'center')
+button('crewYes', 52, 284, 170, 44, 'crewYes_btn', 22, 'crewYes_on')
+button('crewNo', 242, 284, 170, 44, 'crewNo_btn', 22, 'crewNo_on')
+rect('inviteCard', 28, 350, 408, 120, 'invite_on')
+box(0, 0, 408, 120, '20,20,18', 4)
+button('inviteBack', 14, 14, 36, 36, '=-', 26)
+text(56, 20, 296, 28, 'who', 24, CREAM, 'center', 7)
+button('inviteNext', 358, 14, 36, 36, '=+', 26)
+button('invite', 104, 64, 200, 44, '=INVITE', 22)
+end()
+button('crewBack', 152, 496, 160, 38, '=BACK', 20)
+text(466, 66, 300, 26, 'list', 22, AMBER)
+rows(466, 96, 562)
 pager(860, 500)
 end()
 
@@ -343,6 +366,11 @@ def comfort(d, s):
     w = (255,) * 4
     d.line([(5*s, 32*s), (32*s, 8*s), (59*s, 32*s)], fill=w, width=int(5.5*s), joint='curve'); d.line([(13*s, 29*s), (13*s, 57*s), (51*s, 57*s), (51*s, 29*s)], fill=w, width=int(5*s), joint='curve')
     d.rounded_rectangle([28.5*s, 23*s, 35.5*s, 46*s], 3.5*s, fill=w); d.ellipse([25*s, 39*s, 39*s, 53*s], fill=w)
+def crew(d, s):
+    w = (255,) * 4
+    for x, y, r in ((44, 22, 8), (24, 20, 11)):
+        d.ellipse([(x-r)*s, (y-r)*s, (x+r)*s, (y+r)*s], fill=w)
+    d.pieslice([30*s, 34*s, 60*s, 74*s], 180, 360, fill=w); d.pieslice([2*s, 34*s, 46*s, 82*s], 180, 360, fill=(0, 0, 0, 0)); d.pieslice([5*s, 36*s, 43*s, 80*s], 180, 360, fill=w)
 def todo(d, s): d.rounded_rectangle([12*s, 12*s, 52*s, 52*s], 5*s, outline=(255,)*4, width=int(5*s))
 def done(d, s):
     todo(d, s); d.line([21*s, 32*s, 30*s, 41*s, 45*s, 22*s], fill=(255,)*4, width=int(7*s), joint='curve')
@@ -369,5 +397,5 @@ config.mkdir(parents=True, exist_ok=True)
 nl = '\n'
 (config / 'windows.xml').write_text('<!-- Written by art/screens.py. Edit that file, not this one. -->\n<configs>\n<append xpath="/windows">\n' + nl.join(out) + '\n</append>\n</configs>\n', encoding='utf-8')
 (config / 'xui.xml').write_text('<configs>\n<append xpath="/xui">\n<window_group name="hmConsole" close_compass_on_open="true" defaultselected="hmConsole">\n<window name="hmConsole"/>\n</window_group>\n</append>\n</configs>\n', encoding='utf-8')
-for name, f in dict(sun=sun, batt=batt, gen=gen, deal=deal, flame=flame, cool=cool, pump=pump, vent=vent, comfort=comfort, todo=todo, done=done).items(): icon(f).save(atlas / f'hm_{name}.png')
+for name, f in dict(sun=sun, batt=batt, gen=gen, deal=deal, flame=flame, cool=cool, pump=pump, vent=vent, comfort=comfort, crew=crew, todo=todo, done=done).items(): icon(f).save(atlas / f'hm_{name}.png')
 plate().save(atlas / 'hm_plate.png'); plate(1016, 494).save(atlas / 'hm_plate_wide.png'); hazard().save(atlas / 'hm_hazard.png')

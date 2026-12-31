@@ -14,7 +14,7 @@ $files+=Get-ChildItem Handyman\UIAtlases\ItemIconAtlas\*.png|ForEach-Object {"UI
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml,Handyman\Config\items.xml -Raw),'name="CustomIcon" value="(\w+)"')){
     if($files -notcontains "UIAtlases\ItemIconAtlas\$($m.Groups[1].Value).png"){throw "Missing icon $($m.Groups[1].Value)"}
 }
-foreach($face in 'dials.jpg','climate.jpg','flame.jpg','duct_albedo.jpg','duct_normal.jpg','duct_surface.jpg'){if($files -notcontains "Models\$face"){throw "Missing $face"}}
+foreach($face in 'dials.jpg','climate.jpg','dials_new.jpg','climate_new.jpg','digits.jpg','flame.jpg','duct_albedo.jpg','duct_normal.jpg','duct_surface.jpg'){if($files -notcontains "Models\$face"){throw "Missing $face"}}
 # A block that hums needs all three parts of its sound.
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'name="HmSound" value="(\w+),')){
     foreach($part in 'start','loop','stop'){if($files -notcontains "Sounds\$($m.Groups[1].Value)_$part.wav"){throw "Missing sound $($m.Groups[1].Value)_$part"}}
@@ -25,6 +25,11 @@ foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'va
     foreach($part in '.glb','_albedo.jpg','_normal.jpg','_surface.jpg'){
         if($files -notcontains "Models\$($m.Groups[1].Value)$part"){throw "Missing model file $($m.Groups[1].Value)$part"}
     }
+}
+# Each factory-new block needs its worn twin's maps in the new finish.
+foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'(?s)<block name="(hm\w+)New">')){
+    $model=[regex]::Match((Get-Content Handyman\Config\blocks.xml -Raw),'(?s)<block name="'+$m.Groups[1].Value+'">.*?value="hm:(\w+)"').Groups[1].Value
+    foreach($part in 'albedo','normal','surface'){if($files -notcontains "Models\${model}_new_$part.jpg"){throw "Missing new finish $model $part"}}
 }
 $stage=New-Item -ItemType Directory "run\release-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Force "$stage\Handyman\Config\XUi_InGame","$stage\Handyman\Models","$stage\Handyman\Sounds","$stage\Handyman\UIAtlases\UIAtlas","$stage\Handyman\UIAtlases\ItemIconAtlas" | Out-Null

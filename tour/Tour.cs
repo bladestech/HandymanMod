@@ -144,6 +144,7 @@ public class Tour:IModApi {
         }
         if(only=="skills"){yield return Skills(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="switch"){yield return Switch(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="again"){yield return Again(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
         if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
@@ -300,6 +301,30 @@ public class Tour:IModApi {
     }
     Vector3 V(float x,float y,float z){return new Vector3(o.x+x,o.y+y,o.z+z);}
     // The cabin's transfer switch: wired, thrown, read and placed by hand.
+    // Place, destroy and replace machines, as a player did when the second one came out purple.
+    IEnumerator Again(EntityPlayerLocal me){
+        int errors=0;Application.LogCallback count=(text,trace,kind)=>{if(kind==LogType.Exception)errors++;};
+        Application.logMessageReceived+=count;
+        var w=GameManager.Instance.World;var spot=o+new Vector3i(24,1,-34);
+        var names=new[]{"hmAirConditioner","hmHeatPump","hmIndustrialGenerator","hmBulkheadLight"};
+        yield return Stand(me,At(20,4,-28),At(24,1,-34));
+        Func<string> look=()=>{
+            var data=((Chunk)w.GetChunkFromWorldPos(spot)).GetBlockEntity(spot);
+            if(data==null || data.transform==null)return "no model";
+            var all=data.transform.GetComponentsInChildren<Renderer>(true).SelectMany(r=>r.sharedMaterials).ToArray();
+            return all.Length+" materials, missing "+all.Count(m=>m==null);
+        };
+        foreach(var n in names)for(int i=0;i<2;i++){
+            w.SetBlockRPC(new BlockValueRef(spot),Block.GetBlockValue(n));
+            yield return new WaitForSecondsRealtime(3);
+            Debug.Log("[tour] "+n+" placed "+(i+1)+": "+look()+", errors "+errors);
+            if(i==1)yield return Shoot("a_"+n);
+            w.SetBlockRPC(new BlockValueRef(spot),BlockValue.Air);
+            yield return new WaitForSecondsRealtime(14); // The pool drops idle models after ten seconds.
+        }
+        Application.logMessageReceived-=count;
+        Debug.Log("[tour] again finished, errors "+errors);
+    }
     IEnumerator Switch(EntityPlayerLocal me){
         var b=Handyman.HandymanMod.Book;var at=o+new Vector3i(21,2,-43);string key=at.x+","+at.y+","+at.z;
         Func<Handyman.TransferSwitch> t=()=>b.TransferAt(key);
@@ -477,7 +502,9 @@ public class Tour:IModApi {
             new{n="gate_night",a=At(10,2.2f,-27),b=At(17,3.4f,6),t=22600},
             new{n="overview_night",a=At(54,20,-26),b=At(14,0,20),t=22600}}){
             w.SetTime((ulong)s.t);
-            yield return Stand(me,s.a,s.b);yield return new WaitForSecondsRealtime(3);
+            yield return Stand(me,s.a,s.b);yield return new WaitForSecondsRealtime(2);
+            int frames=Time.frameCount;float since=Time.realtimeSinceStartup;yield return new WaitForSecondsRealtime(3);
+            Debug.Log("[tour] speed at "+s.n+" "+((Time.frameCount-frames)/(Time.realtimeSinceStartup-since)).ToString("0")+" frames a second");
             yield return Shoot("site_"+s.n);
         }
         // One camera while the forest goes from summer to deep snow.

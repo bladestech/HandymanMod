@@ -11,12 +11,12 @@ namespace Handyman {
         static Kind Of(TileEntityPowered t){
             if(t==null || t.GetChunk()==null)return Kind.None;
             var b=t.GetChunk().GetBlock(t.localChunkPos).Block;
-            string name=b==null?null:b.GetBlockName();
+            string name=b==null?null:HandymanMod.Worn(b.GetBlockName());
             return name=="hmSwitchboard"?Kind.Board:name=="hmIndustrialGenerator" || name=="hmGridSolar" || name=="hmGridBattery"?Kind.Source:Kind.None;
         }
         static bool Is(TileEntityPowered t,string name){
             var b=t==null || t.GetChunk()==null?null:t.GetChunk().GetBlock(t.localChunkPos).Block;
-            return b!=null && b.GetBlockName()==name;
+            return b!=null && HandymanMod.Worn(b.GetBlockName())==name;
         }
         static bool Joins(TileEntityPowered a,TileEntityPowered b){
             var x=Of(a);var y=Of(b);

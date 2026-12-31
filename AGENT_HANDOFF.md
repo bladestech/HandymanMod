@@ -93,7 +93,7 @@ The owner asked for combined sources, original models and new lights, and wants 
 
 The owner asked for breaker panels and chose manual reset after a trip. src/BreakerBook.cs holds the saved records and the trip timing. src/Breakers.cs enforces them. PlantPool.Send feeds switchboard lines through `Breakers.Feed`, and a prefix on `PowerItem.HandlePowerReceived` does the same for the HP-9 wall panel. The BranchDraw prefix must run before that one or meters misread the panel. Trips are checked before each source update is measured, because a trip has to force a fresh traversal. A record belongs to one feeder and one line and is dropped when the wire goes.
 
-If accounting is suspended, breakers keep their last known state. Breakers never act on unpaid bills. Automatic disconnection is still the owner's decision.
+If saving fails, `HandymanMod.Pause` drops the book and `MeterGate.Hold` keeps the last one for the gates: sold lines go off, closed lines stay closed, unsold lines and breakers keep their state. `Recover` reloads the last good save at growing intervals (5 s up to 10 min) and refuses to start from an empty book if one existed. Breakers never act on unpaid bills. Automatic disconnection is still the owner's decision.
 
 ## Transfer switch
 
@@ -117,11 +117,11 @@ The owner asked for homes that run on their own power and use the grid only when
 - The player feels whichever is closer to 70, shelter alone or the room. Climate control can only help.
 - `hmComfort` (buffs.xml) needs 30 s in a room `Climate.Restful` accepts. The player's own client adds it.
 - A frozen cabin takes about three minutes to warm with a furnace and five with a heat pump. `PerVent`, `Mass` and the 90 in `Need` set that. Change them together and check starts per ten minutes.
-- When supply is short only the hungriest unit gives way. With a furnace burning it rests. Without one it runs gently (`State.Cap`) and tries for more at growing intervals.
+- When supply is short only the hungriest unit gives way. Units already running on that supply do not count, except against a furnace, which keeps its claim. With a furnace burning it rests. Without one it runs gently (`State.Cap`) and tries for more at growing intervals.
 - Joined rooms are mixed once, by volume, for every vent in the new space. Players are told when they leave a conditioned room, and `Air.Reset` clears client state between worlds.
 - Refuelling trusts the client's gasoline count, because the game keeps backpacks on the client. Only the owner and allies can fill a furnace.
 - Units on standby are silent and still. `GridMotion.Poll` decides that from the load.
-- Nothing joins a thermostat by itself. `ClimatePart.Link` holds a unit's thermostat or the unit or vent feeding a vent, and `UtilityBook.Match` decides what two picks mean. `DuctRoute` is a price-based path search with no game code. `Climate.Price` prices each block. `DuctView` draws ducts on clients from `NetPackageHmDucts`, sent only when they change.
+- Nothing joins a thermostat by itself. `ClimatePart.Link` holds a unit's thermostat or the unit or vent feeding a vent, and `UtilityBook.Match` decides what two picks mean. `DuctRoute` is a price-based path search with no game code. `Climate.Price` prices each block. `DuctNet` turns the runs into a trunk with branches, also without game code, and `DuctMesh` shapes each part. `DuctView` draws ducts on clients from `NetPackageHmDucts`, sent only when they change.
 - `ItemActionHmDuct` is the tool. It asks through `NetPackageHmAsk` with page `duct` and shows the answer as a tooltip.
 - Rooms drift toward `ClimateMath.Rest`: walls feel `Natural` (a slow biome average, then the ground at 58 with depth) and gaps feel the true weather.
 - `Seasons.cs` holds the calendar without game code. `Outdoors.cs` replaces the result of `BiomeWeather.CalcGlobalTemperature` on the server. The game itself turns rain to snow at 32 and sends the result to clients. Viewer event weather keeps stock numbers.
@@ -129,8 +129,22 @@ The owner asked for homes that run on their own power and use the grid only when
 - `Frost.cs` frosts plants. It paints copies of their textures with `Hidden/Internal-Colored`, whose blend modes leave alpha alone. Forest-only models change their shared material. Oaks also grow in the desert, so each oak in the forest gets a twin material that is never destroyed. Grass is one mesh per map section and shares one atlas, so forest sections get a copied material.
 - Owner's decisions: snow in the forest and snow biomes only, never in desert, wasteland or burnt forest. Snow must build up in patches, not switch on.
 - A door counts as a wall while it is closed. Closed doors look open to `WaterFlowMask`, so `Climate` asks the door itself.
-- `Climate.Reset` throws unless exactly five blocks carry `HmClimate`.
+- Factory-new blocks are named after their worn twin plus `New`, extend it and set `HmFinish`. Compare block types only through `HandymanMod.Worn(...)`, or the new gear stops working. The finish shares the worn GLB and swaps the `_new` maps, painted by `art/models.ps1 -Fresh`.
+- `test-mod.ps1 -New` runs a suite with every machine placed as its new twin and the smart thermostat in place of the dial one.
+- `LiveScreen.cs` draws the smart thermostat's display on the CPU, only when a number on it changes.
+- `CrewBook.cs` holds who works for whom (`Account.Boss`, `Account.Asked`) and `Crew.cs` adds admins and the screen. Check rights with `Crew.Runs(book,owner,actor)`, then act under the owner with `Crew.Seat`. Prices use `Crew.Seller`, which leaves the crew out. `OwnerSet` gives what a crew member places to the company. Joining needs the player's own yes, since it decides who owns what they build.
+- `Climate.Reset` throws unless all five kinds of `HmClimate` block exist.
 - `src/Sounds.cs` follows a machine's `Activated` child. Flames in the furnace need the game's additive particle shader. The Models suite logs which one it found.
+
+## Rules from the 0.4.0 review
+
+- `Transfer.Permit` checks the source of every wire to a transfer switch on the server. The first owner or paying customer going up the line decides. A meter without an accepted agreement is open to anyone, because that is where people sign up. The land claim check needs real player data, so labs skip it.
+- `Account.Owed` and `Slip` hold a payout until the client answers `got:<slip>`. The client keeps the last slip in the `hmPayout` character variable, saved together with the pack. `Panel.Repay` sends unanswered ones again.
+- Clients send one `pay:` or `fuel:` at a time. Every reply to one carries `settled`. The server still trusts the count the client reports.
+- `Panel.Later` lists the only actions that may wait for the next regular save. The page a client names never decides that.
+- Classes in `HandymanMod.Everywhere` are patched once for every client. The server patches the rest. Add new client patches to that list.
+- `ServiceAgreement.Due` is what the last unpaid update cost, and `WasOff` is how the line stood before an offer. Both default to zero or false in old saves.
+- Joining a crew names the inviter (`join:<account index>`), so an invitation that changed on screen cannot be accepted by mistake.
 
 ## Next
 

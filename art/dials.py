@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 CELL = 1024; K = 2; S = CELL*K
 CARD, INK, RED, GREEN = (229, 219, 190), (30, 28, 26), (176, 34, 20), (52, 116, 62)
 BLACK, CHALK = (24, 25, 26), (226, 222, 208)
+AGE = 1.      # 0 prints the factory-new faces.
 
 def font(px, weight='SemiBold Condensed'):
     f = ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf', int(px*K))
@@ -48,6 +49,7 @@ class Face:
         x *= K; y *= K; r *= K; s.d.ellipse([x-r, y-r, x+r, y+r], fill=(122, 118, 108), outline=(58, 54, 48), width=2*K)
         s.d.line([x-r*.62, y-r*.45, x+r*.62, y+r*.45], fill=(48, 45, 40), width=4*K)
     def done(s, seed, age=1.):
+        age *= AGE
         im = np.asarray(s.im.resize((CELL, CELL), Image.LANCZOS)).astype(float)/255; r = np.random.default_rng(seed)
         def cloud(n):
             a = Image.fromarray((r.random((n, n))*255).astype(np.uint8)).resize((CELL, CELL), Image.BICUBIC); return np.asarray(a).astype(float)/255
@@ -146,17 +148,33 @@ def climate():
     for j, t in enumerate(['STARTS WITHOUT NOTICE', 'KEEP HANDS CLEAR', 'CUT POWER BEFORE SERVICE']): g.text(x0+160, y0+110+j*42, t, 33, INK, anchor='lm')
     out = Image.new('RGB', (2048, 1024)); out.paste(f.done(11), (0, 0)); out.paste(g.done(12, .7), (1024, 0)); return out
 
-if __name__ == '__main__':
-    models, sprites = sys.argv[1:3]; os.makedirs(sprites, exist_ok=True)
+def digits(path):
+    """The smart thermostat's display type: large digits, small digits and three words, drawn at screen size."""
+    im = Image.new('L', (640*4, 160*4)); d = ImageDraw.Draw(im)
+    def put(x, y, t, px, w):
+        f = ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf', px*4); f.set_variation_by_name(w); d.text((x*4, y*4), t, font=f, fill=255, anchor='mm')
+    for i in range(10): put(i*64+32, 48, str(i), 112, 'Light'); put(i*20+10, 113, str(i), 34, 'SemiBold')
+    for i, t in enumerate(['HEATING', 'COOLING', 'SET TO']): put(80+i*160, 145, t, 22, 'SemiBold')
+    im.resize((640, 160), Image.LANCZOS).save(path, quality=95, subsampling=0)
+
+def sheets(models, tag):
+    faces = gauges(); sheet = Image.new('RGB', (2048, 1024))
+    for i, im in enumerate(faces): sheet.paste(im.resize((512, 512), Image.LANCZOS), (i % 4*512, i//4*512))
+    sheet.save(os.path.join(models, 'dials'+tag+'.jpg'), quality=93, subsampling=0)
+    warm = climate(); warm.save(os.path.join(models, 'climate'+tag+'.jpg'), quality=93, subsampling=0)
+    return faces, warm
+
+def gauges():
     tenths = ['0', '', '20', '', '40', '', '60', '', '80', '', '100']; fuel = ['E', '', '\u00bd', '', 'F']
-    faces = [load(), quadrant('BATTERY CHARGE', tenths, (0, .2), '%', 2), quadrant('RESERVE', fuel, (0, .15), 'FUEL', 3), meter(),
+    return [load(), quadrant('BATTERY CHARGE', tenths, (0, .2), '%', 2), quadrant('RESERVE', fuel, (0, .15), 'FUEL', 3), meter(),
              dark('kW', 'OUTPUT', 6, 5, ['0', '.5', '1', '1.5', '2', '2.5', '3'], 4, red=(.92, 1)), dark('RPM', 'x100', 6, 5, ['0', '5', '10', '15', '20', '25', '30'], 5, red=(.8, 1), band=(.46, .56)),
              dark('FUEL', 'RESERVE', 4, 4, fuel, 6, red=(0, .15)), strip()]
-    sheet = Image.new('RGB', (2048, 1024))
-    for i, im in enumerate(faces): sheet.paste(im.resize((512, 512), Image.LANCZOS), (i % 4*512, i//4*512))
-    sheet.save(os.path.join(models, 'dials.jpg'), quality=93, subsampling=0)
-    flame(os.path.join(models, 'flame.jpg'))
-    warm = climate(); warm.save(os.path.join(models, 'climate.jpg'), quality=93, subsampling=0)
+
+if __name__ == '__main__':
+    models, sprites = sys.argv[1:3]; os.makedirs(sprites, exist_ok=True)
+    flame(os.path.join(models, 'flame.jpg')); digits(os.path.join(models, 'digits.jpg'))
+    old = CARD; AGE, CARD = 0., (240, 239, 232); sheets(models, '_new')
+    AGE, CARD = 1., old; faces, warm = sheets(models, '')
     # Screens show the same instruments, already behind their bezel.
     def bezel(im, square):
         n = 1024; out = Image.new('RGBA', (n, n)); yy, xx = np.mgrid[0:n, 0:n]; u, v = (xx-511.5)/512, (yy-511.5)/512

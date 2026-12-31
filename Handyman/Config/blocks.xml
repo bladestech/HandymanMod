@@ -133,6 +133,8 @@
       <property name="HmSeasonDays" value="7"/>
       <!-- HmShutOff: true switches a customer's line off when their Dukes run out or their agreement ends. -->
       <property name="HmShutOff" value="true"/>
+      <!-- HmAdminLevel: players with this permission level or lower can run any company's equipment. -1 turns it off. -->
+      <property name="HmAdminLevel" value="1"/>
       <!-- HmHazards: true lets storms bring down long pole lines, and blasts or smashed ceilings break ducts. -->
       <property name="HmHazards" value="true"/>
       <property name="HandleFace" value="South"/>
@@ -232,6 +234,95 @@
       <property name="HmLight" value="0,3.05,.3,20,1.5,1,.84,.6"/>
       <property name="RequiredPower" value="30"/>
       <property name="DescriptionKey" value="hmLightDesc"/>
+    </block>
+    <!-- A round wall display for modern builds. It works exactly like the dial thermostat. -->
+    <block name="hmSmartThermostat">
+      <property name="Extends" value="hmThermostat"/>
+      <property name="CustomIcon" value="hmSmartThermostat"/>
+      <property name="Model" value="hm:TH3"/>
+      <property name="DescriptionKey" value="hmSmartThermostatDesc"/>
+    </block>
+    <!-- Factory-new finishes for creative building. Each works exactly like the machine it extends and has no recipe.
+         Server rules are read from hmThermostat only. -->
+    <block name="hmIndustrialGeneratorNew">
+      <property name="Extends" value="hmIndustrialGenerator"/>
+      <property name="CustomIcon" value="hmIndustrialGeneratorNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmGridSolarNew">
+      <property name="Extends" value="hmGridSolar"/>
+      <property name="CustomIcon" value="hmGridSolarNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmGridBatteryNew">
+      <property name="Extends" value="hmGridBattery"/>
+      <property name="CustomIcon" value="hmGridBatteryNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmSwitchboardNew">
+      <property name="Extends" value="hmSwitchboard"/>
+      <property name="CustomIcon" value="hmSwitchboardNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmTransmissionPoleNew">
+      <property name="Extends" value="hmTransmissionPole"/>
+      <property name="CustomIcon" value="hmTransmissionPoleNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmBreakerPanelNew">
+      <property name="Extends" value="hmBreakerPanel"/>
+      <property name="CustomIcon" value="hmBreakerPanelNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmTransferSwitchNew">
+      <property name="Extends" value="hmTransferSwitch"/>
+      <property name="CustomIcon" value="hmTransferSwitchNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmServiceMeterNew">
+      <property name="Extends" value="hmServiceMeter"/>
+      <property name="CustomIcon" value="hmServiceMeterNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmThermostatNew">
+      <property name="Extends" value="hmThermostat"/>
+      <property name="CustomIcon" value="hmThermostatNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmVentNew">
+      <property name="Extends" value="hmVent"/>
+      <property name="CustomIcon" value="hmVentNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmAirConditionerNew">
+      <property name="Extends" value="hmAirConditioner"/>
+      <property name="CustomIcon" value="hmAirConditionerNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmHeatPumpNew">
+      <property name="Extends" value="hmHeatPump"/>
+      <property name="CustomIcon" value="hmHeatPumpNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmFurnaceNew">
+      <property name="Extends" value="hmFurnace"/>
+      <property name="CustomIcon" value="hmFurnaceNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmBulkheadLightNew">
+      <property name="Extends" value="hmBulkheadLight"/>
+      <property name="CustomIcon" value="hmBulkheadLightNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmHighBayLightNew">
+      <property name="Extends" value="hmHighBayLight"/>
+      <property name="CustomIcon" value="hmHighBayLightNew"/>
+      <property name="HmFinish" value="new"/>
+    </block>
+    <block name="hmYardLightNew">
+      <property name="Extends" value="hmYardLight"/>
+      <property name="CustomIcon" value="hmYardLightNew"/>
+      <property name="HmFinish" value="new"/>
     </block>
   </append>
 </configs>

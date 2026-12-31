@@ -1,10 +1,23 @@
-# HV-2 supply vent. Mounts on a wall.
+# HV-2 supply vent. Mounts on a wall. A double deflection register: aerofoil blades in front, upright ones behind.
 units("mm")
-Duct = box(560,60,300,at=(0,-34,0)) | rubber()
-FrameH = [box(680,50,46) | bevel(all,9,2) | move(0,-50,z) for z in [-176,176]] | almond()
-FrameV = [box(46,50,306) | bevel(all,9,2) | move(x,-50,0) for x in [-317,317]] | almond()
-Blades = [box(586,44,3.5) | rot(38,0,0) | move(0,-54,-140+i*25) for i in range(12)] | almond()
-Struts = [box(9,30,304,at=(x,-34,0)) for x in [-98,98]] | steel()
-Damper = box(16,40,70) | bevel(all,5) | move(317,-88,0) | red()
-Screws = [cyl(11,8,14,axis="y",at=(x,-78,z)) for (x,z) in [(-317,-176),(317,-176),(-317,176),(317,176)]] | steel()
-Slots = [box(16,3,3,at=(x,-83,z)) for (x,z) in [(-317,-176),(317,-176),(-317,176),(317,176)]] | rubber()
+# A dark tray closes the back, so the duct never shows between the blades.
+Back = box(600,4,320,at=(0,-6,0)) | foam()
+TrayH = [box(600,56,4,at=(0,-34,z)) for z in [-158,158]] | galv()
+TrayV = [box(4,56,312,at=(x,-34,0)) for x in [-298,298]] | galv()
+Gasket = [box(684,8,30,at=(0,-6,z)) for z in [-180,180]] + [box(30,8,330,at=(x,-6,0)) for x in [-327,327]] | rubber()
+# Stamped frame: a wide face with a rolled outer edge and a stepped inner return.
+FaceH = [box(680,14,46) | bevel(all,6,3) | move(0,-70,z) for z in [-176,176]] | almond()
+FaceV = [box(46,14,308) | bevel(all,6,3) | move(x,-70,0) for x in [-317,317]] | almond()
+SkirtH = [box(680,58,10) | bevel(all,4,2) | move(0,-40,z) for z in [-194,194]] | almond()
+SkirtV = [box(10,58,380) | bevel(all,4,2) | move(x,-40,0) for x in [-335,335]] | almond()
+StepH = [box(596,26,10) | bevel(all,4,2) | move(0,-60,z) for z in [-151,151]] | almond()
+StepV = [box(10,26,296) | bevel(all,4,2) | move(x,-60,0) for x in [-293,293]] | almond()
+Blades = [extrude2d([(-20,-1.2),(-12,-4),(4,-4.2),(20,-1),(20,1),(4,2.6),(-12,2.4),(-20,1.2)],-288,288) | rot(90,0,90) | rot(12,0,0) | move(0,-62,-128+i*25.6) for i in range(11)] | almond()
+Pins = [cyl(4,8,10,axis="x",at=(x,-62,-128+i*25.6)) for (x,i) in [(-285,0),(-285,2),(-285,4),(-285,6),(-285,8),(-285,10),(285,0),(285,2),(285,4),(285,6),(285,8),(285,10)]] | steel()
+Rear = [box(4,24,308) | rot(0,0,14) | move(-270+i*36,-28,0) for i in range(16)] | alloy()
+# Damper lever on its slotted quadrant
+Quadrant = box(26,4,120) | bevel(all,6,2) | move(317,-78,0) | steel()
+Slot = box(7,3,92,at=(317,-80,0)) | foam()
+Damper = [box(14,24,52) | bevel(all,6,3) | move(317,-91,14)] | red()
+Screws = [revolve([(0,0),(13,0),(11,5),(6,8),(0,9)],18) | rot(90,0,0) | move(x,-76,z) for (x,z) in [(-317,-176),(317,-176),(-317,176),(317,176)]] | steel()
+Slots = [box(17,3,3) | rot(0,a,0) | move(x,-84.5,z) for (x,z,a) in [(-317,-176,20),(317,-176,75),(-317,176,-35),(317,176,8)]] | rubber()

@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1')
+param([string]$Integration='alpha5',[string]$New='',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1',[string]$Crew='crew1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
@@ -25,7 +25,13 @@ $plant=Get-LabEvidence $Pool 2
 $trips=Get-LabEvidence $Breakers 2
 $rooms=Get-LabEvidence $Climate 2
 $app=Get-LabEvidence $Manager 1
+$staff=Get-LabEvidence $Crew 2
+foreach($line in "the crew's machines and meter belong to the company",'the crew gets the controls, strangers do not','the crew can switch a meter but not price it','an admin sells for the company and can still sign up','what they built stays with the company'){
+    if($staff -notcontains "[lab] ok $line"){throw "Crew: $line"}
+}
 $swap=Get-LabEvidence $Transfer 2
+# The same tests again, with every machine placed as its factory-new twin.
+if($New){foreach($n in 'shared','pool','brk','clim','xfer'){$null=Get-LabEvidence "new$n$New" $(if($n -eq 'shared'){3}else{2})}}
 foreach($line in 'the house moves to its own power','the grid is no longer billed or loaded','at the reserve it buys, with the engine still resting','batteries take over within a second','then the engine carries the house','no Dukes: the house runs on its own power','400 random changes, billed on the right side every time','a removed switch leaves nothing behind','both wires survive a restart'){
     if($swap -notcontains "[lab] ok $line"){throw "Transfer switch: $line"}
 }
@@ -77,11 +83,11 @@ foreach($test in 'ok array does not shade its own sensor','ok stock generator st
     'ok no fuel burned while the battery holds'){
     if($plant -notcontains "[lab] $test"){throw "Missing $test"}
 }
-if(@($looks -match 'ok hm\w+ collider').Count -ne 16){throw 'Expected sixteen original models'}
+if(@($looks -match 'ok hm\w+ collider').Count -ne 33){throw 'Expected 33 original models'}
 foreach($test in 'ok wall panel works on an ordinary generator','ok rides out a short surge','ok only the overloaded line trips','ok never resets by itself',
     'ok tripped line is not billed','ok trips again while overloaded','ok supplier and customer are told','ok no billing while the supply breaker is open',
     'ok shortage is not a trip','ok breakers survive a restart','ok nothing billed for the restart','ok open lines stay open after a restart',
-    'ok unwired line is forgotten','ok a tripped line stays off if accounting is suspended'){
+    'ok unwired line is forgotten','ok a sold line is off while nothing can be billed','ok lines nobody pays for stay on','ok accounting returns once the save works','ok the customer has power again and pays for it, 31100'){
     if($trips -notcontains "[lab] $test"){throw "Missing $test"}
 }
 foreach($test in 'ok a wall separates two rooms','ok only the heat pump works in the cold','ok mending it seals the room','ok and separate again','ok heat mode never cools',
@@ -97,6 +103,7 @@ foreach($test in 'ok a first wire starts the company and the plant','ok machines
     if($pages -notcontains "[lab] $test"){throw "Missing $test"}
 }
 foreach($test in '^\[lab\] ok joined rooms mix their air ','^\[lab\] ok a \d+ W supply cools the home','^\[lab\] ok the furnace covers a weak supply','^\[lab\] ok a storm catches the long line'){if(!($rooms -match $test)){throw "Missing $test"}}
+if($looks -notcontains '[lab] ok a discarded machine leaves the shared materials alone' -or $looks -notcontains '[lab] ok the next machine placed keeps its look'){throw 'Discarded machines take shared materials with them'}
 $rooms|Set-Content research\climate.txt
 $trips|Set-Content research\breakers.txt
 $plant|Set-Content research\plant.txt

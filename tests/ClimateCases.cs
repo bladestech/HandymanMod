@@ -146,6 +146,13 @@ static class ClimateCases {
         Is(Refused(()=>wide.Match("me",mid,end,out from,out to)),"ducts through a thermostat keep the limit");
         var near=wide.PlaceClimate(10,60,0,ClimateMath.Pump,"me");wide.Join(mid,near,null,0,0);
         wide.Match("me",mid,end,out from,out to);Is(from==near && to==end,"and use a unit in reach");
+        // Two machines that are close can stand for others that are not.
+        var chain=new UtilityBook();
+        var d1=chain.PlaceClimate(-30,60,0,ClimateMath.Thermostat,"me");var u1=chain.PlaceClimate(0,60,0,ClimateMath.Pump,"me");var u2=chain.PlaceClimate(30,60,0,ClimateMath.Pump,"me");
+        chain.Join(d1,u1,null,0,0);
+        Is(Refused(()=>chain.Match("me",u1,u2,out from,out to)),"two close units cannot join a far thermostat");
+        var v1=chain.PlaceClimate(15,60,0,ClimateMath.Vent,"me");chain.Join(u1,v1,"0,60,0;15,60,0",15,0);
+        Is(Refused(()=>chain.Match("me",v1,u2,out from,out to)),"nor through a vent");
         return checks;
     }
 }

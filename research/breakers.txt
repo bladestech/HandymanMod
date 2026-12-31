@@ -46,5 +46,9 @@
 [lab] ok lines close again after a restart
 [lab] ok trips after a restart
 [lab] ok unwired line is forgotten
-[lab] ok a tripped line stays off if accounting is suspended
+[lab] ok a sold line is off while nothing can be billed
+[lab] ok lines nobody pays for stay on
+[Handyman] Accounting is back, from the last good save.
+[lab] ok accounting returns once the save works
+[lab] ok the customer has power again and pays for it, 31100
 [lab] PASS

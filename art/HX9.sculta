@@ -1,40 +1,117 @@
 # HX-9 plant switchboard. Nine breakers for nine outgoing lines. 3 x 1 x 2 blocks.
+# Metal-clad gear: two feeder bays around a metering bay, with three open busbars on porcelain above.
 units("mm")
-def words(s,h,x,y,z)=text3d(s,height=h,depth=3) | align("x",center,0) | align("y",center,0) | rot(90,0,0) | move(x,y,z)
-Plinth = box(2880,760,110) | bevel(all,8) | move(0,0,55) | iron()
-Bodies = [box(940,720,1520) | bevel(all,16,2) | move(x,0,870) for x in [-955,0,955]] | enamel()
-Roof = box(2920,800,44) | bevel(all,10) | move(0,-10,1652) | iron()
-Seams = [box(18,740,1500,at=(x,0,870)) for x in [-478,478]] | iron()
-Doors = [box(850,24,1390) | bevel(all,9) | move(x,-366,860) for x in [-955,0,955]] | enamel()
-Hinges = [cyl(14,100,12,at=(x-436,-374,z)) for (x,z) in [(-955,330),(-955,860),(-955,1390),(0,330),(0,860),(0,1390),(955,330),(955,860),(955,1390)]] | steel()
-Latches = [box(30,34,120) | bevel(all,7) | move(x+385,-386,860) for x in [-955,0,955]] | steel()
-# Feeders: five on the left, four on the right
-Seats = [box(250,18,270) | bevel(all,7) | move(x,-384,z) for (x,z) in [(-1130,1380),(-1130,1030),(-1130,680),(-800,1205),(-800,855),(800,1205),(800,855),(1130,1205),(1130,855)]] | iron()
-Slots = [box(70,10,170,at=(x,-394,z)) for (x,z) in [(-1130,1380),(-1130,1030),(-1130,680),(-800,1205),(-800,855),(800,1205),(800,855),(1130,1205),(1130,855)]] | rubber()
-# Separate handles, because each one moves with its own breaker.
-Handle0 = box(44,90,64) | bevel(all,10) | move(-1130,-430,1420) | toggle()
-Handle1 = box(44,90,64) | bevel(all,10) | move(-1130,-430,1070) | toggle()
-Handle2 = box(44,90,64) | bevel(all,10) | move(-1130,-430,720) | toggle()
-Handle3 = box(44,90,64) | bevel(all,10) | move(-800,-430,1245) | toggle()
-Handle4 = box(44,90,64) | bevel(all,10) | move(-800,-430,895) | toggle()
-Handle5 = box(44,90,64) | bevel(all,10) | move(800,-430,1245) | toggle()
-Handle6 = box(44,90,64) | bevel(all,10) | move(800,-430,895) | toggle()
-Handle7 = box(44,90,64) | bevel(all,10) | move(1130,-430,1245) | toggle()
-Handle8 = box(44,90,64) | bevel(all,10) | move(1130,-430,895) | toggle()
-Cards = [box(110,4,30,at=(x-50,-395,z-108)) for (x,z) in [(-1130,1380),(-1130,1030),(-1130,680),(-800,1205),(-800,855),(800,1205),(800,855),(1130,1205),(1130,855)]] | ivory()
-# Metering bay
-Panel = box(760,16,560) | bevel(all,8) | move(0,-382,1210) | iron()
+def hex(p,r=10,h=9,a="y") = cyl(r,h,6,axis=a,at=p)
+def shed(z,r) = [(r-16,z),(r,z+5),(r,z+10),(r-19,z+24)]
+_nine = [(-1130,1380),(-1130,1030),(-1130,680),(-800,1205),(-800,855),(800,1205),(800,855),(1130,1205),(1130,855)]
+
+# ---- base channel with floor cleats
+Plinth = box(2850,700,100,at=(0,0,56)) | black()
+PlinthLip = [box(2880,740,12,at=(0,0,z)) for z in [8,104]] | black()
+Cleats = [box(90,46,12,at=(x,-386,8)) for x in [-1330,-480,480,1330]] | steel()
+CleatBolts = [hex((x,-388,20),13,14,"z") for x in [-1330,-480,480,1330]] | steel()
+
+# ---- bays. The middle one has a window on its bus chamber.
+Bodies = [box(944,716,1510) | bevel(all,12,2) | move(x,0,865) for x in [-955,955]] | enamel()
+Middle = box(944,716,1510) | bevel(all,12,2) | cut(box(640,420,330),at=(0,-250,360)) | move(0,0,865) | cut(box(620,460,310,at=(0,-200,350))) | enamel()
+Seams = [box(14,700,1490,at=(x,0,865)) for x in [-477.5,477.5]] | rubber()
+Roof = box(2912,790,26) | bevel(all,7,2) | move(0,-10,1640) | enamel()
+Eaves = [box(2912,12,44,at=(0,-399,1612)) | bevel(all,4)] | enamel()
+RoofRibs = [box(12,760,14,at=(x,-10,1658)) | bevel(all,4) for x in [-1120,-560,0,560,1120]] | enamel()
+RoofBolts = [hex((-1390+i*347.5,-368,1656),10,10,"z") for i in range(9)] | steel()
+LiftEyes = [torus(28,9,segs=18,rings=8) | rot(90,0,0) | move(x,y,1688) for (x,y) in [(-1400,-300),(1400,-300),(-1400,300),(1400,300)]] | steel()
+
+# ---- doors: pressed rims on a dark gasket, three-knuckle hinges, swing handles
+Gaskets = [box(872,12,1072,at=(x,-361,1062)) for x in [-955,955]] + [box(872,12,1072,at=(0,-361,1062)),box(872,12,390,at=(-955,-361,320)),box(872,12,390,at=(955,-361,320))] | rubber()
+Doors = [box(856,20,1056) | bevel(all,7,2) | move(x,-368,1062) for x in [-955,0,955]] | enamel()
+DoorRimH = [box(856,8,16) | bevel(all,3) | move(-955+(i%3)*955,-381,542+(i//3)*1040) for i in range(6)] | enamel()
+DoorRimV = [box(16,8,1040) | bevel(all,3) | move(-955+(i//2)*955+(i%2)*840-420,-381,1062) for i in range(6)] | enamel()
+Hinges = [cyl(13,30,10,at=(-955+(i//9)*955-436,-380,570+((i//3)%3)*460+(i%3)*33)) for i in range(27)] | steel()
+HingePins = [cyl(7,124,10,at=(-955+(i//3)*955-436,-380,603+(i%3)*460)) for i in range(9)] | steel()
+LatchPlates = [box(44,8,190) | bevel(all,3) | move(x+388,-382,z) for (x,z) in [(-955,1060),(955,640),(0,700)]] | steel()
+LatchLocks = [cyl(15,12,20,axis="y",at=(x+388,-389,z-62)) for (x,z) in [(-955,1060),(955,640),(0,700)]] | copper()
+Latches = [box(24,16,118) | bevel(all,6,2) | move(x+388,-400,z+24) for (x,z) in [(-955,1060),(955,640),(0,700)]] | steel()
+LatchHubs = [cyl(13,30,16,axis="y",at=(x+388,-392,z+66)) for (x,z) in [(-955,1060),(955,640),(0,700)]] | steel()
+
+# ---- bolted cable covers with pressed louvres
+Covers = [box(850,14,368) | bevel(all,5,2) | move(x,-371,320) for x in [-955,955]] | enamel()
+CoverBolts = [hex((-955+(i//8)*1910+q0,-382,150+((i//4)%2)*340),10,10) for (i,q0) in [(0,-405),(1,-135),(2,135),(3,405),(4,-405),(5,-135),(6,135),(7,405),(8,-405),(9,-135),(10,135),(11,405),(12,-405),(13,-135),(14,135),(15,405)]] | steel()
+CoverWashers = [cyl(16,4,10,axis="y",at=(-955+(i//8)*1910+q0,-379,150+((i//4)%2)*340)) for (i,q0) in [(0,-405),(1,-135),(2,135),(3,405),(4,-405),(5,-135),(6,135),(7,405),(8,-405),(9,-135),(10,135),(11,405),(12,-405),(13,-135),(14,135),(15,405)]] | steel()
+Louvres = [box(300,22,7) | rot(40,0,0) | move(-1130+(i//14)*1910+((i//7)%2)*350,-381,192+(i%7)*28) for i in range(28)] | enamel()
+LouvreGaps = [box(304,4,13,at=(-1130+(i//14)*1910+((i//7)%2)*350,-378,178+(i%7)*28)) for i in range(28)] | rubber()
+
+# ---- feeders: steel escutcheon, moulded breaker, drum and toggle
+Seats = [box(250,14,270) | bevel(all,6,2) | move(x,-383,z) for (x,z) in _nine] | black()
+SeatRims = [box(168,8,206) | bevel(all,4) | move(x-26,-392,z-14) for (x,z) in _nine] | alloy()
+Mccbs = [box(156,26,178) | bevel(all,7,2) | move(x-26,-398,z-14) for (x,z) in _nine] | plastic()
+MccbSteps = [box(120,12,96) | bevel(all,4) | move(x-4,-414,z+4) for (x,z) in _nine] | plastic()
+Slots = [box(60,4,88,at=(x,-420,z+4)) for (x,z) in _nine] | iron()
+MccbVents = [box(12,4,20,at=(q0-66+(i%5)*24,-411,q1-86)) for (i,q0,q1) in [(0,-1130,1380),(1,-1130,1380),(2,-1130,1380),(3,-1130,1380),(4,-1130,1380),(5,-1130,1030),(6,-1130,1030),(7,-1130,1030),(8,-1130,1030),(9,-1130,1030),(10,-1130,680),(11,-1130,680),(12,-1130,680),(13,-1130,680),(14,-1130,680),(15,-800,1205),(16,-800,1205),(17,-800,1205),(18,-800,1205),(19,-800,1205),(20,-800,855),(21,-800,855),(22,-800,855),(23,-800,855),(24,-800,855),(25,800,1205),(26,800,1205),(27,800,1205),(28,800,1205),(29,800,1205),(30,800,855),(31,800,855),(32,800,855),(33,800,855),(34,800,855),(35,1130,1205),(36,1130,1205),(37,1130,1205),(38,1130,1205),(39,1130,1205),(40,1130,855),(41,1130,855),(42,1130,855),(43,1130,855),(44,1130,855)]] | iron()
+SeatBolts = [cyl(8,8,6,axis="y",at=(q0+q1,-392,q2+q3)) for (q0,q1,q2,q3) in [(-1130,-112,1380,-122),(-1130,112,1380,-122),(-1130,-112,1380,122),(-1130,112,1380,122),(-1130,-112,1030,-122),(-1130,112,1030,-122),(-1130,-112,1030,122),(-1130,112,1030,122),(-1130,-112,680,-122),(-1130,112,680,-122),(-1130,-112,680,122),(-1130,112,680,122),(-800,-112,1205,-122),(-800,112,1205,-122),(-800,-112,1205,122),(-800,112,1205,122),(-800,-112,855,-122),(-800,112,855,-122),(-800,-112,855,122),(-800,112,855,122),(800,-112,1205,-122),(800,112,1205,-122),(800,-112,1205,122),(800,112,1205,122),(800,-112,855,-122),(800,112,855,-122),(800,-112,855,122),(800,112,855,122),(1130,-112,1205,-122),(1130,112,1205,-122),(1130,-112,1205,122),(1130,112,1205,122),(1130,-112,855,-122),(1130,112,855,-122),(1130,-112,855,122),(1130,112,855,122)]] | steel()
+Hasps = [torus(13,3.5,segs=12,rings=6) | rot(90,0,0) | move(x+92,-398,z-60) for (x,z) in _nine] | steel()
+Cards = [box(92,4,26,at=(x-10,-412,z-62)) for (x,z) in _nine] | ivory()
+def lever(x,z) = [cyl(33,42,28,axis="x",at=(x,-396,z)), box(36,62,34) | bevel(all,9,3) | move(x,-436,z+36), box(24,40,40) | move(x,-416,z+22)]
+Handle0 = lever(-1130,1380) | toggle()
+Handle1 = lever(-1130,1030) | toggle()
+Handle2 = lever(-1130,680) | toggle()
+Handle3 = lever(-800,1205) | toggle()
+Handle4 = lever(-800,855) | toggle()
+Handle5 = lever(800,1205) | toggle()
+Handle6 = lever(800,855) | toggle()
+Handle7 = lever(1130,1205) | toggle()
+Handle8 = lever(1130,855) | toggle()
+
+# ---- mimic bus: the board's own circuit drawn in brass strip on the doors
+MimicV = [box(12,4,860,at=(-965,-380,1040)),box(12,4,480,at=(965,-380,1030))] | copper()
+MimicH = [box(44,4,12,at=(x,-380,z)) for (x,z) in [(-983,1380),(-983,1030),(-983,680),(-947,1205),(-947,855),(947,1205),(947,855),(983,1205),(983,855)]] | copper()
+MimicDots = [cyl(15,6,20,axis="y",at=(x,-381,z)) for (x,z) in [(-965,1380),(-965,1205),(-965,1030),(-965,855),(-965,680),(965,1205),(965,855)]] | copper()
+
+# ---- metering panel
+Panel = box(760,14,570) | bevel(all,6,2) | move(0,-383,1210) | black()
+PanelFrameH = [box(784,10,12) | bevel(all,3) | move(0,-385,z) for z in [925,1495]] | steel()
+PanelFrameV = [box(12,10,582) | bevel(all,3) | move(x,-385,1210) for x in [-386,386]] | steel()
+PanelBolts = [cyl(10,8,16,axis="y",at=(q0,-392,950+(i//3)*520)) for (i,q0) in [(0,-355),(1,0),(2,355),(3,-355),(4,0),(5,355)]] | steel()
 Tags = [box(130,4,30,at=(x,-392,1222)) for x in [-275,275]] | ivory()
-LampRims = [cyl(24,12,16,axis="y",at=(-240+i*96,-394,1045)) for i in range(6)] | steel()
-Wheel = torus(120,16,segs=32,rings=10) | rot(90,0,0) | move(0,-450,700) | red()
-Spokes = [box(230,14,20) | rot(0,a,0) | move(0,-450,700) for a in [0,60,120]] | red()
-Shaft = cyl(30,90,16,axis="y",at=(0,-415,700)) | steel()
-Badge = words("HX-9",84,0,-380,430) | ivory()
-Vents = [box(600,14,16) | rot(35,0,0) | move(x,-382,230+i*36) for (x,i) in [(-955,0),(-955,1),(-955,2),(-955,3),(-955,4),(-955,5),(955,0),(955,1),(955,2),(955,3),(955,4),(955,5)]] | iron()
-Hazard = [box(44,4,96) | rot(0,32,0) | move(-1380+i*110,-383,55) for i in range(26)] | safety()
-# Roof bushings and bus
-Bushings = [cyl(26,190,16,at=(x,60,1760)) for x in [-900,-450,0,450,900]] | ivory()
-Skirts = [cyl(54-k*6,16,24,at=(x,60,1700+k*44)) for (x,k) in [(-900,0),(-900,1),(-900,2),(-900,3),(-450,0),(-450,1),(-450,2),(-450,3),(0,0),(0,1),(0,2),(0,3),(450,0),(450,1),(450,2),(450,3),(900,0),(900,1),(900,2),(900,3)]] | ivory()
-Bus = box(1980,46,16,at=(0,60,1864)) | copper()
-BusNuts = [cyl(22,24,6,at=(x,60,1882)) for x in [-900,-450,0,450,900]] | steel()
-SideVents = [box(16,480,16,at=(s*1428,0,1250+i*46)) for (s,i) in [(-1,0),(-1,1),(-1,2),(-1,3),(-1,4),(-1,5),(1,0),(1,1),(1,2),(1,3),(1,4),(1,5)]] | iron()
+LampRims = [cyl(24,12,24,axis="y",at=(-240+i*96,-394,1045)) for i in range(6)] | steel()
+Knobs = [cyl(24,30,24,axis="y",at=(x,-402,1130)) | bevel(all,4) for x in [-275,275]] | plastic()
+KnobBars = [box(12,16,44) | bevel(all,4) | rot(0,s*32,0) | move(s*275,-420,1130) for s in [-1,1]] | plastic()
+KnobPlates = [cyl(37,5,32,axis="y",at=(x,-390,1130)) for x in [-275,275]] | alloy()
+
+# ---- isolator handwheel on its dial plate
+WheelPlate = cyl(146,10,56,axis="y",at=(0,-383,700)) | alloy()
+WheelBolts = [hex((cos((30+i*60)*pi/180)*126,-391,700+sin((30+i*60)*pi/180)*126),9,9) for i in range(6)] | steel()
+WheelBoss = revolve([(0,0),(62,0),(62,10),(40,30),(34,52),(0,52)],32) | rot(90,0,0) | move(0,-386,700) | cast()
+Wheel = torus(112,14,segs=44,rings=10) | rot(90,0,0) | move(0,-452,700) | red()
+Spokes = [tube([(cos((18+a)*pi/180)*20,-440,700+sin((18+a)*pi/180)*20),(cos((18+a)*pi/180)*70,-442,700+sin((18+a)*pi/180)*70),(cos((18+a)*pi/180)*110,-452,700+sin((18+a)*pi/180)*110)],r=9) for a in [0,72,144,216,288]] | red()
+WheelHub = cyl(32,34,28,axis="y",at=(0,-446,700)) | bevel(all,5) | red()
+WheelNut = hex((0,-466,700),17,14) | steel()
+
+# ---- bus chamber behind glass
+WindowH = [box(700,18,40) | bevel(all,6,2) | move(0,-374,z) for z in [181,519]] | black()
+WindowV = [box(40,18,378) | bevel(all,6,2) | move(x,-374,350) for x in [-330,330]] | black()
+WindowSeal = [box(628,8,8,at=(0,-374,z)) for z in [205,495]] | rubber()
+WindowBolts = [hex((-330+(i%5)*165,-386,181+(i//5)*338),9,9) for i in range(10)] | steel()
+ChamberBack = box(610,8,300,at=(0,-20,350)) | galv()
+Chamber = [box(26,60,300) | bevel(all,4) | move(x,-150,350) for x in [-190,0,190]] | copper()
+ChamberTaps = [box(150,12,40,at=(x+60,-190,290+k)) | bevel(all,3) for (x,k) in [(-190,0),(0,60),(190,120)]] | copper()
+ChamberBolts = [hex((x,-200,z),13,16) for (x,z) in [(-190,290),(-190,430),(0,350),(0,450),(190,410),(190,270)]] | steel()
+ChamberPosts = [revolve([(0,0),(34,0),(34,14),(24,20),(34,34),(24,44),(34,58),(24,68),(28,90),(0,90)],16) | rot(90,0,0) | move(x,-26,z) for (x,z) in [(-190,245),(-190,470),(0,245),(0,470),(190,245),(190,470)]] | red()
+ChamberCables = [tube([(306-k*40,-252,204),(304-k*40,-250,290),(300-k*38,-232,340),(300-k*38,-212,376)],r=11) for k in range(3)] | rubber()
+ChamberLugs = [box(22,6,52) | bevel(all,2) | move(300-k*38,-201,398) for k in range(3)] | steel()
+ChamberLugBolts = [hex((300-k*38,-207,410),8,10) for k in range(3)] | steel()
+
+# ---- side panels
+SidePans = [box(12,600,1250) | bevel(all,5,2) | move(s*1430,0,880) for s in [-1,1]] | enamel()
+SideBolts = [hex((q0*1438,q1,300+((i//2)%4)*386),10,9,"x") for (i,q0,q1) in [(0,-1,-270),(1,-1,270),(2,-1,-270),(3,-1,270),(4,-1,-270),(5,-1,270),(6,-1,-270),(7,-1,270),(8,1,-270),(9,1,270),(10,1,-270),(11,1,270),(12,1,-270),(13,1,270),(14,1,-270),(15,1,270)]] | steel()
+SideFrame = [box(12,470,14,at=(q0*1438,0,980+(i//2)*430)) for (i,q0) in [(0,-1),(1,1),(2,-1),(3,1)]] | enamel()
+SideGaps = [box(4,440,418,at=(s*1435,0,1195)) for s in [-1,1]] | rubber()
+SideVents = [box(22,440,6) | rot(0,q0,0) | move(q1*1441,0,1004+(i%12)*35) for (i,q0,q1) in [(0,40,-1),(1,40,-1),(2,40,-1),(3,40,-1),(4,40,-1),(5,40,-1),(6,40,-1),(7,40,-1),(8,40,-1),(9,40,-1),(10,40,-1),(11,40,-1),(12,-40,1),(13,-40,1),(14,-40,1),(15,-40,1),(16,-40,1),(17,-40,1),(18,-40,1),(19,-40,1),(20,-40,1),(21,-40,1),(22,-40,1),(23,-40,1)]] | enamel()
+
+# ---- open busbars on porcelain
+Bushings = [revolve([(0,0),(34,0)]+shed(14,54)+shed(52,50)+shed(92,46)+[(24,130),(24,176),(0,176)],18) | move(-900+(i%4)*600,-150+(i//4)*210,1668) for i in range(12)] | ivory()
+BushingFeet = [cyl(48,22,20,at=(-900+(i%4)*600,-150+(i//4)*210,1664)) for i in range(12)] | alloy()
+BushingBolts = [hex((-900+((i//2)%4)*600+q0*1.35,-150+(i//8)*210,1660),8,16,"z") for (i,q0) in [(0,-40),(1,40),(2,-40),(3,40),(4,-40),(5,40),(6,-40),(7,40),(8,-40),(9,40),(10,-40),(11,40),(12,-40),(13,40),(14,-40),(15,40),(16,-40),(17,40),(18,-40),(19,40),(20,-40),(21,40),(22,-40),(23,40)]] | steel()
+Bus = [box(2060,12,46) | bevel(all,3) | move(0,-150+(i//2)*210+q0,1866) for (i,q0) in [(0,-11),(1,11),(2,-11),(3,11),(4,-11),(5,11)]] | copper()
+BusPads = [box(60,46,10,at=(-900+(i%4)*600,-150+(i//4)*210,1846)) for i in range(12)] | copper()
+BusBolts = [cyl(9,54,6,axis="y",at=(-900+(i%4)*600,-150+(i//4)*210,1872)) for i in range(12)] | steel()
+BusEnds = [cyl(8,52,6,axis="y",at=(q0,-150+(i//4)*210,1866)) for (i,q0) in [(0,-1005),(1,-965),(2,965),(3,1005),(4,-1005),(5,-965),(6,965),(7,1005),(8,-1005),(9,-965),(10,965),(11,1005)]] | steel()

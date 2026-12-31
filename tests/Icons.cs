@@ -27,7 +27,7 @@ public class IconsLab:IModApi {
             QualitySettings.globalTextureMipmapLimit=0;QualitySettings.anisotropicFiltering=AnisotropicFiltering.ForceEnable;QualitySettings.shadowDistance=40;QualitySettings.shadowResolution=ShadowResolution.VeryHigh;
             Lights();
             float x=0;
-            foreach(var n in blocks)Shot(((BlockShapeModelEntity)Block.GetBlockValue(n).Block.shape).getPrefab(),n,x+=60);
+            foreach(var n in blocks.Concat(blocks.Select(b=>b+"New")).Concat(new[]{"hmSmartThermostat"}))Shot(((BlockShapeModelEntity)Block.GetBlockValue(n).Block.shape).getPrefab(),n,x+=60);
             // Items have no model in the world, so theirs load from the build folder.
             typeof(GridModels).GetField("Folder",Any).SetValue(null,File.ReadAllText(Path.Combine(dir,"icons.txt")).Trim());
             var get=typeof(GridModels).GetMethod("Get",Any);
@@ -36,10 +36,10 @@ public class IconsLab:IModApi {
             int shown=0;
             foreach(var i in ItemClass.list){
                 if(i==null || !i.GetItemName().StartsWith("hm",StringComparison.Ordinal))continue;
-                if((i.CreativeMode & EnumCreativeMode.Player)==0 || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu");
+                if((i.CreativeMode!=EnumCreativeMode.All && i.CreativeMode!=EnumCreativeMode.Player) || i.GetLocalizedItemName()==i.GetItemName())throw new Exception(i.GetItemName()+" is hidden or unnamed in the creative menu: "+i.CreativeMode+", "+i.GetLocalizedItemName());
                 shown++;
             }
-            if(shown!=19)throw new Exception("Expected 19 things in the creative menu, found "+shown);
+            if(shown!=36)throw new Exception("Expected 36 things in the creative menu, found "+shown);
             Debug.Log("[lab] ok "+shown+" things in the creative menu");
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
@@ -57,7 +57,8 @@ public class IconsLab:IModApi {
         sky.Apply(true);
         RenderSettings.defaultReflectionMode=UnityEngine.Rendering.DefaultReflectionMode.Custom;RenderSettings.customReflection=sky;
     }
-    void Shot(Transform prefab,string n,float x){
+    void Shot(Transform prefab,string id,float x){
+        string n=id.EndsWith("New",StringComparison.Ordinal)?id.Substring(0,id.Length-3):id;
         var go=UnityEngine.Object.Instantiate(prefab);
         go.position=new Vector3(x,900,0);
         foreach(var r in go.GetComponentsInChildren<ParticleSystem>(true))r.gameObject.SetActive(false);
@@ -67,9 +68,15 @@ public class IconsLab:IModApi {
         }
         foreach(var g in go.GetComponentsInChildren<LODGroup>())g.ForceLOD(0);
         foreach(var t in go.GetComponentsInChildren<Transform>(true))t.gameObject.layer=31;
+        if(n=="hmSmartThermostat"){ // Its display draws itself, so give it a room to show.
+            var m=go.GetComponent<GridMotion>();var type=typeof(GridMotion);var at=new Vector3i(1,1,1);
+            type.GetField("Lab",Any).SetValue(null,true);type.GetField("At",Any).SetValue(m,at);type.GetField("Placed",Any).SetValue(m,true);
+            ((Dictionary<Vector3i,GridReading>)type.GetField("Latest",Any).GetValue(null))[at]=new GridReading{A=.475f,B=.525f,Lamps=1};
+            type.GetMethod("Step",Any).Invoke(m,new object[]{.02f});
+        }
         var parts=go.GetComponentsInChildren<MeshRenderer>().ToArray();
         // Tall poles are shown by their working end. A whole one would be a thin line at this size.
-        var way=n=="hmHighBayLight"?new Vector3(-.6f,-.5f,1):n=="hmTransmissionPole"?new Vector3(-.55f,.12f,1):n=="hmBreakerPanel" || n=="hmTransferSwitch" || n=="hmServiceMeter"?new Vector3(-.5f,.2f,1):new Vector3(-.6f,.5f,1);
+        var way=n=="hmHighBayLight"?new Vector3(-.6f,-.5f,1):n=="hmTransmissionPole"?new Vector3(-.55f,.12f,1):n=="hmSmartThermostat"?new Vector3(-.28f,.14f,1):n=="hmBreakerPanel" || n=="hmTransferSwitch" || n=="hmServiceMeter"?new Vector3(-.5f,.2f,1):new Vector3(-.6f,.5f,1);
         var cam=new GameObject("cam").AddComponent<Camera>();
         cam.cullingMask=1<<31;cam.clearFlags=CameraClearFlags.SolidColor;cam.orthographic=true;cam.nearClipPlane=.1f;cam.farClipPlane=60;cam.allowHDR=false;
         cam.transform.rotation=Quaternion.LookRotation(-way.normalized);
@@ -90,9 +97,9 @@ public class IconsLab:IModApi {
             cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
             var tex=new Texture2D(1280,1280,TextureFormat.RGB24,false);
             tex.ReadPixels(new Rect(0,0,1280,1280),0,0);tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir,n+(white?"_w":"_b")+".png"),ImageConversion.EncodeToPNG(tex));
+            File.WriteAllBytes(Path.Combine(dir,id+(white?"_w":"_b")+".png"),ImageConversion.EncodeToPNG(tex));
         }
         cam.gameObject.SetActive(false);go.gameObject.SetActive(false);
-        Debug.Log("[lab] icon "+n);
+        Debug.Log("[lab] icon "+id);
     }
 }

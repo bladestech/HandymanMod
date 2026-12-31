@@ -14,7 +14,7 @@ namespace Handyman {
         static float due;
         internal static void Reset(){states.Clear();due=0;}
         static State Of(PowerItem i){State s;if(!states.TryGetValue(i,out s))states.Add(i,s=new State());return s;}
-        internal static bool Is(PowerItem i){return i!=null && HandymanMod.TransferBlock>0 && i.BlockID==HandymanMod.TransferBlock;}
+        internal static bool Is(PowerItem i){return i!=null && HandymanMod.TransferBlock>0 && HandymanMod.Worn(i.BlockID)==HandymanMod.TransferBlock;}
         internal static PowerItem Node(TransferSwitch t){
             var i=PowerManager.Instance.GetPowerItemByWorldPos(new Vector3i(t.X,t.Y,t.Z));
             return Is(i)?i:null;
@@ -22,16 +22,16 @@ namespace Handyman {
         // A wall block joins the power system only when a wire first touches it. Until then only the block itself can say it is there.
         internal static bool Gone(Vector3i p,int type){
             var node=PowerManager.Instance.GetPowerItemByWorldPos(p);
-            if(node!=null)return node.BlockID!=type;
+            if(node!=null)return HandymanMod.Worn(node.BlockID)!=type;
             var w=GameManager.Instance.World;
-            return w!=null && w.GetChunkFromWorldPos(p)!=null && w.GetBlock(p).type!=type;
+            return w!=null && w.GetChunkFromWorldPos(p)!=null && HandymanMod.Worn(w.GetBlock(p).type)!=type;
         }
         // Gives a freshly hung switch its place in the power system, as the stock wire tool does for its own blocks.
         internal static bool Ready(Vector3i p){
             var w=GameManager.Instance.World;
             if(Is(PowerManager.Instance.GetPowerItemByWorldPos(p)))return true;
             var c=w==null?null:w.GetChunkFromWorldPos(p) as Chunk;
-            if(c==null || HandymanMod.TransferBlock<=0 || w.GetBlock(p).type!=HandymanMod.TransferBlock)return false;
+            if(c==null || HandymanMod.TransferBlock<=0 || HandymanMod.Worn(w.GetBlock(p).type)!=HandymanMod.TransferBlock)return false;
             var te=w.GetTileEntity(p) as TileEntityPowered;
             if(te==null){
                 te=((BlockPowered)w.GetBlock(p).Block).CreateTileEntity(c);
@@ -51,7 +51,7 @@ namespace Handyman {
         // The meter that bills this input, if there is one. The one nearest the supplier counts.
         internal static PowerItem Meter(PowerItem via){
             PowerItem found=null;
-            for(int depth=0;via!=null && depth<65535;depth++){if(via.BlockID==HandymanMod.MeterBlock)found=via;via=via.Parent;}
+            for(int depth=0;via!=null && depth<65535;depth++){if(HandymanMod.Worn(via.BlockID)==HandymanMod.MeterBlock)found=via;via=via.Parent;}
             return found;
         }
         // Whether this input would carry power to the switch, whichever side is live.
@@ -148,6 +148,11 @@ namespace Handyman {
             var v=Look(b,t,me);
             bool want=TransferMath.Want(t,v);
             string target=want?t.Grid:t.Home;
+            if(target==null && t.Mode!=0 && want!=t.OnGrid && me.Parent!=null){
+                // Held on a side without a wire: let go of the other one, so a player who says HOME stops buying.
+                Hook(me,null);t.OnGrid=want;s.moved=Clock();s.since=-1;HandymanMod.Changed=true;
+                return;
+            }
             if(target==null || want==t.OnGrid && me.Parent!=null){s.since=-1;if(v.GridUp)s.told=false;return;}
             float now=Clock();
             if(s.since<0)s.since=now;
@@ -195,6 +200,30 @@ namespace Handyman {
             }
             PlantPool.Invalidate();
         }
+        // Whose power this is, going up from where the wire starts. The first owner or paying customer on the way decides.
+        // A meter without a customer is open to anyone, because that is where people sign up.
+        static void Permit(UtilityBook b,PowerItem via,string actor){
+            var w=GameManager.Instance.World;
+            var id=PlatformUserIdentifierAbs.FromCombinedString(actor,false);
+            var all=GameManager.Instance.GetPersistentPlayerList();
+            var data=all==null || id==null?null:all.GetPlayerData(id);
+            // The game's own rule for its wire tool, checked again here because a client only asks.
+            if(data!=null && !Crew.Admin(actor) && !w.CanPlaceBlockAt(via.Position,data,false))throw new InvalidOperationException("That stands on somebody else's land claim.");
+            int depth=0;
+            for(var i=via;i!=null && depth++<65535;i=i.Parent){
+                var p=i.Position;string key=HandymanMod.Key(p),owner;
+                if(HandymanMod.Worn(i.BlockID)==HandymanMod.MeterBlock){
+                    var c=b.OpenAt(key);
+                    if(c==null || c.Status!=ServiceAgreementStatus.Accepted || Breakers.Friend(c.CustomerId,actor) || Breakers.Friend(c.OwnerId,actor))return;
+                    throw new InvalidOperationException("Somebody else pays for that line.");
+                }
+                var tile=i.TileEntity as TileEntityPowerSource;var other=b.TransferAt(key);
+                owner=other!=null?other.Owner:tile!=null?PlantOperations.OwnerOf(tile):b.MachineOwner(p.x,p.y,p.z);
+                if(owner==null)continue;
+                if(Breakers.Friend(owner,actor))return;
+                throw new InvalidOperationException("That power belongs to someone else. Wire from a service meter instead.");
+            }
+        }
         // A wire pulled to the switch. Returns what to tell the player.
         internal static string Connect(UtilityBook b,Vector3i pos,Vector3i from,string actor){
             var me=PowerManager.Instance.GetPowerItemByWorldPos(pos);
@@ -203,6 +232,7 @@ namespace Handyman {
             var t=Mine(b,pos,actor);
             if(Vector3.Distance(pos.ToVector3(),from.ToVector3())>110)throw new InvalidOperationException("That wire is too long.");
             for(var i=via;i!=null;i=i.Parent)if(i==me)throw new InvalidOperationException("That is fed by this switch, so it cannot feed it.");
+            Permit(b,via,actor);
             var source=via as PowerSource;
             if(source!=null && !PlantPool.IsBoard(source) && b.Units.Any(u=>u.At(from.x,from.y,from.z)))throw new InvalidOperationException("That machine belongs to a plant. Run the wire from its switchboard.");
             if(via.Children.Count>=9 && me.Parent!=via)throw new InvalidOperationException("That already has nine wires.");
@@ -212,7 +242,7 @@ namespace Handyman {
             if(t.Home==key)return "Connected to HOME.";
             bool grid=b.FitWire(t,key,Meter(via)!=null);
             // Replacing the live wire moves it straight away. Otherwise the switch decides.
-            if(me.Parent==null || grid==t.OnGrid){Hook(me,via);t.OnGrid=grid;Of(me).moved=Clock();}
+            if(grid==t.OnGrid || me.Parent==null && (t.Mode==0 || grid==(t.Mode==2))){Hook(me,via);t.OnGrid=grid;Of(me).moved=Clock();}
             due=0;HandymanMod.Changed=true;
             return grid?"Connected to GRID."+(t.Home==null?" Now wire your own supply to it.":""):"Connected to HOME."+(t.Grid==null?" Now wire the grid to it.":"");
         }

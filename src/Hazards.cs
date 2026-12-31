@@ -12,7 +12,9 @@ namespace Handyman {
         static int pole;
         static readonly HashSet<string> storms=new HashSet<string>();
         static readonly List<Vector3i> smashed=new List<Vector3i>();
-        static readonly List<KeyValuePair<float,PowerItem>> falling=new List<KeyValuePair<float,PowerItem>>();
+        // A line on its way down, with the end it hung from. Rewired in time, it is a new line and stays up.
+        sealed class Loose {internal float at;internal PowerItem line,from;}
+        static readonly List<Loose> falling=new List<Loose>();
         internal static void Reset(){
             storms.Clear();smashed.Clear();falling.Clear();
             On=MeterGate.Rule("HmHazards");
@@ -20,14 +22,14 @@ namespace Handyman {
         }
         // Short spans hold. A 100 m span has about one chance in five each storm.
         internal static double Chance(double metres){return metres<20?0:Math.Min(.2,metres/100*.2);}
-        internal static bool Span(PowerItem i){return i.Parent!=null && (i.BlockID==pole || i.Parent.BlockID==pole);}
+        internal static bool Span(PowerItem i){return i.Parent!=null && (HandymanMod.Worn(i.BlockID)==pole || HandymanMod.Worn(i.Parent.BlockID)==pole);}
         static double Length(PowerItem i){return Vector3.Distance(i.Position.ToVector3(),i.Parent.Position.ToVector3());}
         internal static void Tick(){
             var w=GameManager.Instance.World;
             if(w==null || HandymanMod.Book==null)return;
             if(smashed.Count>0){
                 var list=smashed.ToArray();smashed.Clear();
-                foreach(var p in list)if(w.GetBlock(p).isair)Climate.Smashed(p);
+                Climate.Smashed(list.Where(p=>w.GetBlock(p).isair));
             }
             if(!On || WeatherManager.Instance==null)return;
             foreach(var b in WeatherManager.Instance.biomeWeather){
@@ -36,9 +38,9 @@ namespace Handyman {
                 if(b.stormState<2)storms.Remove(name);
                 else if(storms.Add(name))Roll(w,name);
             }
-            for(int i=falling.Count-1;i>=0;i--)if(Time.time>=falling[i].Key){
-                var line=falling[i].Value;falling.RemoveAt(i);
-                if(PowerManager.Instance.GetPowerItemByWorldPos(line.Position)==line && Span(line))Fall(line);
+            for(int i=falling.Count-1;i>=0;i--)if(Time.time>=falling[i].at){
+                var line=falling[i].line;var from=falling[i].from;falling.RemoveAt(i);
+                if(line.Parent==from && PowerManager.Instance.GetPowerItemByWorldPos(line.Position)==line && Span(line))Fall(line);
             }
         }
         // At most one line for each supply in a storm, so nobody comes home to a grid in pieces.
@@ -47,7 +49,7 @@ namespace Handyman {
             foreach(var i in PowerManager.Instance.PowerItemDictionary.Values.Where(Span).OrderBy(x=>UnityEngine.Random.value).ToArray()){
                 var land=w.GetBiome(i.Position.x,i.Position.z);
                 if(land==null || land.m_sBiomeName!=biome || UnityEngine.Random.value>=Chance(Length(i)) || !hit.Add(i.GetRoot()))continue;
-                falling.Add(new KeyValuePair<float,PowerItem>(Time.time+UnityEngine.Random.Range(10f,60f),i));
+                falling.Add(new Loose{at=Time.time+UnityEngine.Random.Range(10f,60f),line=i,from=i.Parent});
             }
         }
         internal static void Fall(PowerItem line){

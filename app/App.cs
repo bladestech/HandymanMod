@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Handyman Manager")]
 [assembly:AssemblyProduct("Handyman Manager")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 
 namespace HandymanManager {
     // The window. Everything that touches game files is in Core.cs.
@@ -141,7 +141,7 @@ namespace HandymanManager {
         bool Store(){
             if(ours==null)return false;
             new Rules{Shelter=Get<Slider>("Shelter").Value,SeasonDays=(int)Get<Slider>("Days").Value,Comfort=Get<CheckBox>("Comfort").IsChecked==true,Seasons=Get<CheckBox>("Seasons").IsChecked==true,
-                ShutOff=Get<CheckBox>("ShutOff").IsChecked==true,Hazards=Get<CheckBox>("Hazards").IsChecked==true}.Save(Game.RulesFile(ours));
+                ShutOff=Get<CheckBox>("ShutOff").IsChecked==true,Hazards=Get<CheckBox>("Hazards").IsChecked==true,AdminLevel=Rules.From(Game.RulesFile(ours)).AdminLevel}.Save(Game.RulesFile(ours));
             dirty=false;Get<Button>("Save").IsEnabled=false;return true;
         }
         async void Install(string source,bool other){

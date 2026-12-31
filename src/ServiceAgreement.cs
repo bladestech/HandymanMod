@@ -17,6 +17,8 @@ namespace Handyman
         public long LimitMicroCredits;
         public string EndReason;
         public bool Unpaid; // Switched off until the customer adds Dukes.
+        public long Due; // What the last unpaid update would have cost. The line needs at least this to start again.
+        public bool WasOff; // The line was already off when this was offered.
         internal bool Public { get { return CustomerId==null && Status==ServiceAgreementStatus.Pending; } }
         public ServiceAgreementStatus Status;
 

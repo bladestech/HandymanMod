@@ -189,6 +189,12 @@ public class Lab:IModApi {
         yield return Show("7_meter_buyer","meter",4,Press(buyer,"meter",4,null));
         yield return Show("7_meter_live","meter",4,d);
         yield return Show("8_company","company",-1,Press(owner,"company",-1,null));
+        // Nobody is really online here, so the crew and the player to invite are filled in.
+        HandymanMod.Book.Invite(owner.Id.CombinedString,"Local_Riley");
+        yield return Show("8_crew_invited","crew",-1,Panel.Page(HandymanMod.Book,new Fake{id=new Platform.Local.UserIdentifierLocal("Riley"),name="Riley"},"crew",Vector3i.zero,0,null,true));
+        HandymanMod.Book.Join("Local_Riley");HandymanMod.Book.Invite(owner.Id.CombinedString,"Local_Sam");
+        d=Press(owner,"crew",-1,null);d["people"]="1";d["p0"]="Alex";d["invite_on"]="true";d["r0"]="Riley";d["r1"]="Sam";
+        yield return Show("8_crew","crew",-1,d);
         string shop=HandymanMod.Key(at[7]),porch=HandymanMod.Key(at[8]),line=HandymanMod.Key(at[4]);
         d=Press(owner,"lines",0,"name:"+line+",Main street");
         for(int i=0;i<7;i++)d=Press(owner,"lines",0,d["l0_more_do"]);
@@ -216,7 +222,11 @@ public class Lab:IModApi {
         PowerManager.Instance.GetPowerItemByWorldPos(at[15]).RequiredPower=340;
         buyer.at=at[14].ToVector3();
         yield return Show("d_transfer_new","transfer",14,Press(buyer,"transfer",14,null));
-        Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[0]));Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[4]));
+        // Riley's switchboard is not Morgan's to tap. For the photos the board becomes Morgan's while the wire goes on.
+        Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[0]),false);
+        var bench=(TileEntityPowerSource)w.GetTileEntity(at[0]);bench.SetOwner(buyer.id);
+        Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[0]));bench.SetOwner(owner.id);
+        Press(buyer,"transfer",14,"wire:"+HandymanMod.Key(at[4]));
         Tick(20);yield return Show("d_transfer_home","transfer",14,Press(buyer,"transfer",14,null));
         sw.Since-=37*UtilityBook.Unit;sw.Reserve=60;Transfer.Clock=()=>9999;Transfer.Step(HandymanMod.Book,sw);Tick(20);
         yield return Show("d_transfer_grid","transfer",14,Press(buyer,"transfer",14,null));

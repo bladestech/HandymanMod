@@ -11,14 +11,54 @@ namespace Handyman {
         internal static MeterStore Store;
         internal static UtilityBook Book;
         internal static bool Changed;
+        // Nothing may be billed that cannot be saved. Sold lines go off and closed ones stay closed until the last
+        // good save can be read and written again, which is tried by itself.
         internal static void Pause(Exception error){
+            MeterGate.Hold(Book);
             Book=null;
             Store=null;
-            Debug.LogError("[Handyman] Accounting suspended. Check the save before restart. "+error);
+            retry=Time.realtimeSinceStartup+wait;wait=Math.Min(600,wait*3);
+            Debug.LogError("[Handyman] Accounting suspended. Sold lines are off until the save works again. Check the disk. "+error);
+        }
+        static float retry,wait=5;
+        static bool kept; // A saved book exists, so finding none means the disk is not ready.
+        internal static bool Recover(){
+            try{
+                if(kept && !File.Exists(ledger) && !File.Exists(ledger+".bak"))throw new FileNotFoundException("The saved book is missing.");
+                var store=MeterStore.Load(save);var book=UtilityBook.Load(ledger);
+                store.Save(save);book.Save(ledger);
+                Store=store;Book=book;
+                Breakers.Reset();Transfer.Reset();Climate.Reset();PlantPool.Invalidate();
+                Changed=false;Reconcile();MeterGate.Release();
+                retry=0;
+                Debug.Log("[Handyman] Accounting is back, from the last good save.");
+                return true;
+            }catch(Exception e){
+                Book=null;Store=null;
+                retry=Time.realtimeSinceStartup+wait;wait=Math.Min(600,wait*3);
+                Debug.LogWarning("[Handyman] Accounting is still suspended. "+e.Message);
+                return false;
+            }
         }
         internal static int MeterBlock,GeneratorBlock,SwitchBlock,SolarBlock,BatteryBlock,PanelBlock,TransferBlock;
         // Stock sources keep their stock behavior. Only Handyman equipment can join a plant.
-        internal static bool PlantBlock(int type){return type>0 && (type==GeneratorBlock || type==SwitchBlock || type==SolarBlock || type==BatteryBlock);}
+        // Factory-new gear is a block of its own that works as its worn twin. Every rule asks for the twin.
+        const string New="New";
+        static readonly Dictionary<int,int> twins=new Dictionary<int,int>();
+        internal static string Worn(string name){
+            return name!=null && name.StartsWith("hm",StringComparison.Ordinal) && name.EndsWith(New,StringComparison.Ordinal)?name.Substring(0,name.Length-New.Length):name;
+        }
+        internal static int Worn(int type){int w;return twins.TryGetValue(type,out w)?w:type;}
+        static void Twins(){
+            twins.Clear();
+            foreach(var b in Block.list){
+                string name=b==null?null:b.GetBlockName(),worn=Worn(name);
+                if(worn==name)continue;
+                var twin=Block.GetBlockByName(worn,false);
+                if(twin!=null)twins[b.blockID]=twin.blockID;
+            }
+        }
+        internal static bool PlantBlock(int type){type=Worn(type);return type>0 && (type==GeneratorBlock || type==SwitchBlock || type==SolarBlock || type==BatteryBlock);}
         static string save,ledger;
         static float due,watch;
         static bool patched,warned;
@@ -27,7 +67,7 @@ namespace Handyman {
             GridModels.Folder=Path.Combine(mod.Path,"Models");
             Sounds.Folder=Path.Combine(mod.Path,"Sounds");
             var client=new Harmony("handyman.models");
-            foreach(var t in new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches))
+            foreach(var t in Everywhere)
                 client.CreateClassProcessor(t).Patch();
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.ChatMessage.RegisterHandler(Commands.Chat);
@@ -35,9 +75,12 @@ namespace Handyman {
             ModEvents.GameShutdown.RegisterHandler(Forget);
             ModEvents.GameUpdate.RegisterHandler(Update);
         }
+        // Patched on every client before a world loads. The server's own patches come later and must not repeat these.
+        internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
         static void Start(ref ModEvents.SGameStartDoneData data) {
             if(!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) return;
             try {
+                Twins();
                 MeterBlock=Block.GetBlockValue("hmServiceMeter").type;
                 GeneratorBlock=Block.GetBlockValue("hmIndustrialGenerator").type;
                 SwitchBlock=Block.GetBlockValue("hmSwitchboard").type;
@@ -47,10 +90,12 @@ namespace Handyman {
                 TransferBlock=Block.GetBlockValue("hmTransferSwitch").type;
                 if(TransferBlock<=0 || PanelBlock<=0 || MeterBlock<=0 || GeneratorBlock<=0 || SwitchBlock<=0 || SolarBlock<=0 || BatteryBlock<=0)throw new Exception("Missing Handyman blocks");
                 PlantPool.Reset();
+                retry=0;wait=5;
                 save=Path.Combine(GameIO.GetSaveGameDir(),"Handyman","meters.bin");
                 Store=MeterStore.Load(save);
                 ledger=Path.Combine(Path.GetDirectoryName(save),"companies.xml");
                 Book=UtilityBook.Load(ledger);
+                kept=File.Exists(ledger) || File.Exists(ledger+".bak");
                 Breakers.Reset();
                 Transfer.Reset();
                 Climate.Reset();
@@ -58,7 +103,8 @@ namespace Handyman {
                 MeterGate.Reset();
                 Hazards.Reset();
                 if(!patched) {
-                    new Harmony("handyman.electricity").PatchAll(typeof(HandymanMod).Assembly);
+                    var server=new Harmony("handyman.electricity");
+                    foreach(var t in AccessTools.GetTypesFromAssembly(typeof(HandymanMod).Assembly))if(!Everywhere.Contains(t))server.CreateClassProcessor(t).Patch();
                     patched=true;
                 }
                 Changed=false;
@@ -76,7 +122,7 @@ namespace Handyman {
             int missing=0;
             foreach(var s in Book.Sites.ToArray()){
                 var node=MeterNode(s.Meter);
-                if(node!=null && node.BlockID==MeterBlock)continue;
+                if(node!=null && HandymanMod.Worn(node.BlockID)==MeterBlock)continue;
                 if(node==null && Book.OpenAt(s.Meter)==null && !Transfer.Gone(Spot(s.Meter),MeterBlock))continue; // Placed, but not wired yet.
                 Book.Removed(s.Meter);
                 missing++;
@@ -89,7 +135,7 @@ namespace Handyman {
             }
             foreach(var m in Book.Machines.ToArray()){
                 var node=pm.GetPowerItemByWorldPos(new Vector3i(m.X,m.Y,m.Z));
-                if((node==null?Transfer.Gone(new Vector3i(m.X,m.Y,m.Z),PanelBlock):!(PlantBlock(node.BlockID) || node.BlockID==PanelBlock)) && Book.ForgetOwner(m.X,m.Y,m.Z))Changed=true;
+                if((node==null?Transfer.Gone(new Vector3i(m.X,m.Y,m.Z),PanelBlock):!(PlantBlock(node.BlockID) || HandymanMod.Worn(node.BlockID)==PanelBlock)) && Book.ForgetOwner(m.X,m.Y,m.Z))Changed=true;
             }
             if(Transfer.Prune(Book))Changed=true;
             if(Breakers.Prune(Book))Changed=true;
@@ -109,17 +155,20 @@ namespace Handyman {
         internal static void Flush(){
             try {
                 if(Store!=null)Store.Save(save);
-                if(Book!=null)Book.Save(ledger);
+                if(Book!=null){Book.Save(ledger);kept=true;wait=5;}
                 Changed=false;
             }
             catch(Exception e){Pause(e);}
         }
         static void Forget(ref ModEvents.SGameShutdownData data){Fresh();}
         // Nothing about one world may follow a player into the next.
-        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();}
-        static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;Fresh(); }
+        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
+        static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;retry=0;MeterGate.Release();Fresh(); }
         static void Update(ref ModEvents.SGameUpdateData data){
-            if(Store==null)return;
+            if(Store==null){
+                if(retry>0 && Time.realtimeSinceStartup>=retry)Recover();
+                return;
+            }
             Gauges.Tick();
             Climate.Tick();
             Outdoors.Tick();
@@ -133,6 +182,7 @@ namespace Handyman {
                     if(Book.Resume())Changed=true;
                     if(Outdoors.Announce(Book))Changed=true;
                     if(PlantOperations.WatchFuel(Book))Changed=true;
+                    Panel.Repay(Book,Commands.Online());
                     if(Commands.DeliverNotices(Book,Commands.Online()))Changed=true;
                 }catch(Exception e){
                     // Notices are a convenience. A fault here must not stop metering.
@@ -173,13 +223,13 @@ namespace Handyman {
         // Null means the numbers are live. Otherwise the reason there are none.
         internal static string Measure(PowerItem meter,out int watts,out int net){
             watts=net=0;
-            if(meter==null || meter.BlockID!=HandymanMod.MeterBlock)return "Meter unavailable";
+            if(meter==null || HandymanMod.Worn(meter.BlockID)!=HandymanMod.MeterBlock)return "Meter unavailable";
             PowerItem root=meter;
             int depth=0;
             while(root.Parent!=null){
                 if(++depth>65535)return "Circuit too deep";
                 root=root.Parent;
-                if(root.BlockID==HandymanMod.MeterBlock)return "Nested meter, upstream meter counts this line";
+                if(HandymanMod.Worn(root.BlockID)==HandymanMod.MeterBlock)return "Nested meter, upstream meter counts this line";
             }
             var source=root as PowerSource;
             if(source==null || !source.IsOn || !meter.IsPowered)return "Supply off";
@@ -251,10 +301,10 @@ namespace Handyman {
             if(list==null)return;
             if(__state.power<__instance.RequiredPower && !__instance.IsPowered)
                 SourceTick.Lost+=Math.Max(0,__state.power-__0);
-            if(__instance.BlockID!=HandymanMod.MeterBlock)return;
+            if(HandymanMod.Worn(__instance.BlockID)!=HandymanMod.MeterBlock)return;
             // One billed service boundary per path. Ignore additional downstream meters.
             for(var parent=__instance.Parent;parent!=null;parent=parent.Parent)
-                if(parent.BlockID==HandymanMod.MeterBlock)return;
+                if(HandymanMod.Worn(parent.BlockID)==HandymanMod.MeterBlock)return;
             int draw=__state.power-__0-__instance.RequiredPower;
             if(draw>0)list.Add(new SourceTick.Branch{
                 meter=__instance,id=HandymanMod.Key(__instance.Position),

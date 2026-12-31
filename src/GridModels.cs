@@ -27,6 +27,22 @@ namespace Handyman {
                 return false;
             }
         }
+        // The pool destroys every material made at runtime along with a discarded block. Ours are shared by all
+        // machines of a kind, so the next one placed would turn purple. Take them off before the game looks.
+        [HarmonyPatch(typeof(GameObjectPool),"DestroyObject")]
+        internal static class Keep {
+            static readonly Material[] none=new Material[0];
+            static void Prefix(GameObject __0){
+                if(__0==null)return;
+                foreach(var r in __0.GetComponentsInChildren<Renderer>(true)){
+                    foreach(var m in r.sharedMaterials){
+                        if(m==null || !m.name.StartsWith("hm",StringComparison.Ordinal) && !Frost.Made(m))continue;
+                        r.sharedMaterials=none;
+                        break;
+                    }
+                }
+            }
+        }
         static float[] Numbers(DynamicProperties p,string key,int count){
             string text;
             if(!p.Values.TryGetValue(key,out text))return null;
@@ -36,18 +52,22 @@ namespace Handyman {
         }
         static Transform Get(string name,DynamicProperties props){
             Transform t;
-            if(cache.TryGetValue(name,out t) && t!=null)return t;
+            string finish;
+            props.Values.TryGetValue("HmFinish",out finish);
+            string id=name+(finish=="new"?Fresh:"");
+            if(cache.TryGetValue(id,out t) && t!=null)return t;
             var stock=DataLoader.LoadAsset<Transform>(props.Values["HmBase"]);
-            try{t=Compose(name,props,stock);}
+            try{t=Compose(name,finish=="new",props,stock);}
             catch(Exception e){
                 // A missing or damaged model file falls back to the stock look.
                 Debug.LogError("[Handyman] Model "+name+" unavailable, using stock visual. "+e);
                 t=stock;
             }
-            cache[name]=t;
+            cache[id]=t;
             return t;
         }
-        static Transform Compose(string name,DynamicProperties props,Transform stock){
+        const string Fresh="_new"; // Both finishes share one mesh and differ in their painted maps.
+        static Transform Compose(string name,bool fresh,DynamicProperties props,Transform stock){
             var parts=Glb.Read(Path.Combine(Folder,name+".glb"));
             if(shelf==null){
                 // Children of an inactive parent stay dormant but clone as active objects.
@@ -57,7 +77,7 @@ namespace Handyman {
                 shelf=go.transform;
             }
             var root=UnityEngine.Object.Instantiate(stock,shelf,false);
-            root.name="hm:"+name;
+            root.name="hm:"+name+(fresh?Fresh:"");
             foreach(var c in root.GetComponentsInChildren<Collider>(true))UnityEngine.Object.DestroyImmediate(c);
             foreach(var c in root.GetComponentsInChildren<LODGroup>(true))UnityEngine.Object.DestroyImmediate(c);
             foreach(var c in root.GetComponentsInChildren<EntityMeshCache>(true))UnityEngine.Object.DestroyImmediate(c);
@@ -112,7 +132,7 @@ namespace Handyman {
                 var t=Child(pivot,first.material.name,Vector3.zero);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=Build(name+g.Key,g);
                 var r=t.gameObject.AddComponent<MeshRenderer>();
-                r.sharedMaterial=Surface(name,first.material,look);
+                r.sharedMaterial=Surface(name,fresh,first.material,look);
                 if(heavy)renderers.Add(r);
                 else r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
@@ -125,7 +145,7 @@ namespace Handyman {
                 var t=Child(holder,g.Key,Vector3.zero);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=Build(name+g.Key,g);
                 var r=t.gameObject.AddComponent<MeshRenderer>();
-                r.sharedMaterial=Surface(name,g.First().material,look);
+                r.sharedMaterial=Surface(name,fresh,g.First().material,look);
                 if(!running)renderers.Add(r);
                 if(g.First().material.name=="Lamp")lit.Add(t);
             }
@@ -183,9 +203,10 @@ namespace Handyman {
             mesh.RecalculateTangents();mesh.RecalculateBounds();
             return mesh;
         }
-        static Material Surface(string model,GlbMaterial m,Material stock){
+        static Material Surface(string model,bool fresh,GlbMaterial m,Material stock){
             Material made;
-            string key=m.name=="Baked"?model:m.name;
+            bool dial=m.name=="Dial" || m.name=="DialT";
+            string age=fresh && (dial || m.name=="Baked")?Fresh:"",key=(m.name=="Baked"?model:m.name)+age;
             if(materials.TryGetValue(key,out made) && made!=null)return made;
             if(key=="Glass"){
                 var glass=Shader.Find("Game/Glass Thick")??Shader.Find("Legacy Shaders/Transparent/Diffuse");
@@ -208,9 +229,9 @@ namespace Handyman {
             made=new Material(stock.shader){name="hm"+key};
             made.SetFloat("_Tint",0);made.SetFloat("_MacroAO",1);
             made.SetColor("_Color",Color.white);made.SetColor("_EmissionColor",Color.black);
-            if(m.name=="Baked")Finish.Apply(made,Path.Combine(Folder,model));
-            else if(m.name=="Dial" || m.name=="DialT"){
-                made.SetTexture("_MainTex",Finish.Print(Path.Combine(Folder,m.name=="Dial"?"dials.jpg":"climate.jpg")));
+            if(m.name=="Baked")Finish.Apply(made,Path.Combine(Folder,model+age));
+            else if(dial){
+                made.SetTexture("_MainTex",Finish.Print(Path.Combine(Folder,(m.name=="Dial"?"dials":"climate")+age+".jpg")));
                 made.SetTexture("_Normal",Finish.Flat(new Color(1,.5f,.5f,.5f),true));
                 made.SetTexture("_RMOM",Finish.Flat(new Color(m.roughness,0,1,0),true));
             }else{

@@ -180,6 +180,13 @@ public class Lab : IModApi {
         for(int i=0;i<5;i++){engine.Update();board.Update();}
         Check(engine.LastPowerUsed==9 && stray.IsPowered && PlantPool.Budget(board)==s0+c0 && lamp.IsPowered,"separately wired generator serves its own line");
         engine.Children.Clear();engine.hasChangesLocal=true;
+        // The same for a solar array that carries more than a plant would ask of it, while the batteries are charging.
+        var lone=new PowerItem{Parent=sun,RequiredPower=(ushort)s0};
+        sun.Children.Add(lone);sun.hasChangesLocal=true;
+        foreach(var s in cells.Stacks)s.itemValue.UseTimes=500;
+        for(int i=0;i<30;i++){sun.Update();board.Update();}
+        Check(sun.LastPowerUsed==s0 && lone.IsPowered && lamp.IsPowered && PlantPool.Budget(board)==c0+g0,"a separately wired solar array leaves the plant working");
+        sun.Children.Clear();sun.hasChangesLocal=true;sun.Update();
         engine.Update();
         Run(20,"generator rejoins",true,100);
         string text=PlantOperations.Summary(book,id,"East");

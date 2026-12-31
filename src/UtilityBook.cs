@@ -12,7 +12,9 @@ namespace Handyman {
         public string Company;
         public long Balance; // Millionths of a Duke.
         public bool Low; // Already warned.
+        public string Boss,Asked; // The company owner this player works for, and one who has invited them.
         public string Season; // The last season notice this player saw.
+        public int Owed,Slip; // Dukes taken out that the player's game has not confirmed yet, and the number of that payout.
         public List<string> Notices=new List<string>();
     }
     public class Site {
@@ -69,7 +71,7 @@ namespace Handyman {
             // No customer means anyone may sign up at the meter.
             var c=new ServiceAgreement(actor,customer??"*",meter,rate);
             if(customer!=null)For(customer);else c.CustomerId=null;
-            c.Number=checked(Contracts.Count+1);
+            c.Number=checked(Contracts.Count+1);c.WasOff=s.Off;
             Contracts.Add(c);open.Add(meter,c);
             Switch(meter,true);
             return c;
@@ -100,9 +102,9 @@ namespace Handyman {
         }
         void End(ServiceAgreement c,string reason,string actor){
             bool active=c.Status==ServiceAgreementStatus.Accepted;
-            c.Cancel();c.EndReason=reason;c.Unpaid=false;open.Remove(c.MeterId);
-            // An ended agreement leaves the line off, so nobody gets free power. A withdrawn offer changes nothing.
-            Switch(c.MeterId,active);
+            c.Cancel();c.EndReason=reason;c.Unpaid=false;c.Due=0;open.Remove(c.MeterId);
+            // An ended agreement leaves the line off, so nobody gets free power. A withdrawn offer puts it back as it was.
+            Switch(c.MeterId,active || c.WasOff);
             flipped.Add(c.MeterId);
             NotifyEnd(c,active,actor);
         }
@@ -112,7 +114,7 @@ namespace Handyman {
             var buyer=people[c.CustomerId];var seller=people[c.OwnerId];
             long charge=checked(c.MicroCreditsPerWattTick*watts);
             if(c.LimitMicroCredits>0 && charge>c.LimitMicroCredits-c.TotalMicroCredits){End(c,"spending limit",null);return;}
-            if(buyer.Balance<charge){if(ShutOff){if(!c.Unpaid)Unpaid(c);}else End(c,"out of Dukes",null);return;}
+            if(buyer.Balance<charge){if(ShutOff){if(!c.Unpaid)Unpaid(c,charge);}else End(c,"out of Dukes",null);return;}
             long balance=checked(seller.Balance+charge);
             c.RecordDelivery(watts);
             buyer.Balance-=charge;
@@ -138,7 +140,7 @@ namespace Handyman {
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var a in b.Accounts){
                 if(a.Company!=null)Require(Regex.IsMatch(a.Company,@"\A[A-Za-z0-9_-]{2,24}\z") && names.Add(a.Company),"Invalid company.");
-                Require(a.Balance>=0 && !String.IsNullOrWhiteSpace(a.Player),"Invalid account.");
+                Require(a.Owed>=0 && a.Balance>=0 && !String.IsNullOrWhiteSpace(a.Player),"Invalid account.");
                 Require(a.Notices!=null && a.Notices.Count<=NoticeLimit,"Invalid notices.");
                 b.people.Add(a.Player,a);
             }
@@ -148,7 +150,7 @@ namespace Handyman {
                 Require(c.Number==++i && c.CustomerId!=c.OwnerId && (c.CustomerId==null?c.Status!=ServiceAgreementStatus.Accepted:b.people.ContainsKey(c.CustomerId)) && b.people.ContainsKey(c.OwnerId)
                     && c.MicroCreditsPerWattTick>=1 && c.MicroCreditsPerWattTick<=100 && c.TotalDeliveredWattTicks>=0
                     && checked(c.TotalDeliveredWattTicks*c.MicroCreditsPerWattTick)==c.TotalMicroCredits,"Invalid agreement.");
-                Require(c.LimitMicroCredits>=0 && (c.LimitMicroCredits==0 || c.TotalMicroCredits<=c.LimitMicroCredits),"Invalid limit.");
+                Require(c.Due>=0 && c.LimitMicroCredits>=0 && (c.LimitMicroCredits==0 || c.TotalMicroCredits<=c.LimitMicroCredits),"Invalid limit.");
                 if(c.Status==ServiceAgreementStatus.Cancelled)continue;
                 Require(b.sites[c.MeterId].Owner==c.OwnerId,"Installer mismatch.");
                 b.open.Add(c.MeterId,c);
@@ -157,6 +159,7 @@ namespace Handyman {
                 Require(!String.IsNullOrWhiteSpace(m.Owner) && !b.machines.ContainsKey(Spot(m.X,m.Y,m.Z)),"Invalid machine owner.");
                 b.machines.Add(Spot(m.X,m.Y,m.Z),m);
             }
+            b.IndexCrew();
             b.IndexTransfers();
             b.IndexBreakers();
             b.IndexClimate();
