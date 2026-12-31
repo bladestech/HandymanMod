@@ -48,7 +48,7 @@ if(!(Test-Path "$data\prefs.cfg")){
     [IO.File]::WriteAllLines("$data\prefs.cfg",[string[]]$lines)
 }
 $extra='-PlayerPrefsFile=true'
-if($Photo){Set-Content "$data\Mods\HandymanTour\photo" $Only;$extra+=' -screen-fullscreen 0 -screen-width 1600 -screen-height 900'}
+if($Photo){Set-Content "$data\Mods\HandymanTour\photo" $Only;$size=if($Only -eq 'site'){1920,1080}else{1600,900};$extra+=" -screen-fullscreen 0 -screen-width $($size[0]) -screen-height $($size[1])"}
 $env:SteamAppId='251570';$env:SteamGameId='251570'
 $log="$PSScriptRoot\run\$name\client-$(Get-Date -Format HHmmss).log"
 # The engine keeps window size in the registry whatever the settings file says. Put yours back after a photo run.

@@ -1,4 +1,4 @@
-param([switch]$Restart,[ValidateSet("Lab","Survey","Dynamic","Reset","Shared","Pool","Models","Screens","Plant","Breakers","Icons","Climate")][string]$Suite="Lab",[ValidatePattern("^[a-zA-Z0-9_-]+$")][string]$Trial="alpha01",[ValidateRange(20000,60000)][int]$Port=27955,[switch]$NoBuild,[switch]$Graphics,[string]$Owner='Local_PlantOwner')
+param([switch]$Restart,[ValidateSet("Lab","Survey","Dynamic","Reset","Shared","Pool","Models","Screens","Plant","Breakers","Icons","Climate","Manager")][string]$Suite="Lab",[ValidatePattern("^[a-zA-Z0-9_-]+$")][string]$Trial="alpha01",[ValidateRange(20000,60000)][int]$Port=27955,[switch]$NoBuild,[switch]$Graphics,[string]$Owner='Local_PlantOwner')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $dir=Join-Path $PSScriptRoot "run\$Trial"
@@ -9,7 +9,11 @@ if(!$Restart){
     $managed="$p\7DaysToDie_Data\Managed"
     $out=New-Item -ItemType Directory -Force "$dir\data\Mods\Z_Lab"
     '<xml><Name value="Z_Lab"/><DisplayName value="Lab"/><Description value="Vanilla relay test"/><Author value="Handyman"/><Version value="1.0.0"/></xml>' | Set-Content "$out\ModInfo.xml"
-    Copy-Item Handyman "$dir\data\Mods\Handyman" -Recurse
+    if($Suite -eq 'Manager'){
+        .\build-app.ps1 -Test
+        & .\run\mgr\cases.exe "$PSScriptRoot\Handyman" "$dir\data" lab
+        if($LASTEXITCODE){throw 'The manager could not prepare the server'}
+    }else{Copy-Item Handyman "$dir\data\Mods\Handyman" -Recurse}
     $files=if($Suite -eq "Dynamic"){ @("/define:DYNAMIC","tests\Lab.cs","tests\Dynamic.cs","tests\UserFlow.cs") }else{ @("tests\$Suite.cs") }
     & $compiler /noconfig /nologo /nowarn:1701 /target:library /nostdlib "/r:$refs,$PSScriptRoot\Handyman\Handyman.dll,$managed\UnityEngine.ParticleSystemModule.dll,$managed\NGUI.dll" "/out:$out\Lab.dll" $files
     if($LASTEXITCODE){throw 'Build failed'}

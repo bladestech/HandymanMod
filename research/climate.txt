@@ -138,6 +138,6 @@
 [lab] ok rooms keep their warmth over a restart 66.2
 [lab] ok wiring survives
 [lab] ok climate control carries on after a restart 69.6
-[lab] measuring a 75 cell room takes 0.069 ms
+[lab] measuring a 75 cell room takes 0.067 ms
 [lab] one climate step takes 0.011 ms
 [lab] PASS

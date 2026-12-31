@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1')
+param([string]$Integration='alpha5',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
@@ -24,6 +24,10 @@ $branches=Get-LabEvidence $Shared 3
 $plant=Get-LabEvidence $Pool 2
 $trips=Get-LabEvidence $Breakers 2
 $rooms=Get-LabEvidence $Climate 2
+$app=Get-LabEvidence $Manager 1
+foreach($line in 'the installed copy loads','a switched off mod does not','roof protection is 22','the comfort bonus is off','seasons are on','seasons last 14 days'){
+    if($app -notcontains "[lab] ok manager: $line"){throw "Manager: $line"}
+}
 $looks=Get-LabEvidence $Models 1
 $pages=Get-LabEvidence $Screens 1
 $station=Get-LabEvidence $Show 2 'HandymanPowerPlant'
@@ -90,4 +94,4 @@ $main|Set-Content research\integration.txt
 $dyn|Set-Content research\dynamic.txt
 $sites|Set-Content research\survey.txt
 $exterior|Where-Object { $_ -like '[[]lab]*' }|Set-Content research\reset-exterior.txt
-Write-Output 'Verified definitions, integration, switches, charging, site surveys, reset, restart, shared supply, notices, pooled plants, breakers, climate, models, screens and the show plant.'
+Write-Output 'Verified definitions, integration, switches, charging, site surveys, reset, restart, shared supply, notices, pooled plants, breakers, climate, models, screens, the show plant and the manager app.'

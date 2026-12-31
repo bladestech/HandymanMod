@@ -1,18 +1,33 @@
-# Handyman Mod 0.1.0
+# Handyman Mod
 
-A dedicated-server electricity prototype for 7 Days to Die PC V3.5.0 b16. Use a disposable world. The economy uses test credits. No Dukes or inventory items change hands during billing.
+Build the power company, then survive the winter. Handyman is a free mod for **7 Days to Die** on Windows PC (V3.5.0 b16).
 
-## Build from source
+[![A power plant lit up at night in the desert](docs/media/share.jpg)](https://bladestech.github.io/HandymanMod/)
 
-On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the repository root. Supply your own game installation. Game assemblies are never redistributed.
+**[See the website](https://bladestech.github.io/HandymanMod/)** for photos, machine sounds and a plant you can try.
 
-```powershell
-.\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
-```
+- **Power plants:** join generators, solar arrays and batteries behind one switchboard. Sunlight goes first, engines last.
+- **A grid to sell from:** transmission poles, meters, breakers that trip, and agreements with other players.
+- **Heating and cooling:** furnaces, heat pumps, air conditioners, thermostats and ducts. Rooms leak through gaps and open doors.
+- **Seasons:** every biome has its own summer and winter, with snow that settles in patches in the forest.
+- **Original models, sounds and screens.** Stock equipment keeps working as it always has.
 
-The build produces `dist/Handyman-0.1.0.zip` and verifies it by extracting and comparing each packaged mod file. Only the Handyman folder inside the archive belongs in Mods. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+> **Early alpha.** Use a new world or keep a backup. It passes automated server tests and works in single player, but nobody has joined with a second player yet. Payments use test credits, not Dukes.
 
-## Install on a test server
+## Handyman Manager
+
+Extract the whole zip anywhere and open **Handyman Manager.exe**. It needs nothing installed beyond Windows itself. Keep it beside its Handyman folder.
+
+- It finds the game and the dedicated server through Steam. Use **Choose…** for a copy somewhere else.
+- **Install** puts the mod in the game. **Update** replaces it and keeps your settings.
+- Each mod has a switch. A switched off mod moves to a folder named `Mods switched off` and comes back unchanged. The Harmony mod that ships with the game stays on.
+- **Add a mod…** installs any other mod from its zip, or drop a zip or folder on the window. Mods can run any code on your PC, so only add ones you trust.
+- The settings are roof protection, the comfort bonus, seasons and season length. They apply the next time the game or server starts. In multiplayer the server's settings count for everyone.
+- **Play** saves your settings and starts the game without anti-cheat, which mods with code need.
+
+Close the game before installing or switching mods. The app is unsigned, so Windows may warn about it the first time.
+
+## Install on a test server by hand
 
 1. Stop the server. Keep an independent backup of the world before experimenting with new block IDs.
 2. Extract the Handyman folder into the dedicated server Mods directory, next to the stock 0_TFP_Harmony folder. Check for Mods/Handyman/ModInfo.xml and Mods/Handyman/Handyman.dll. Leave the experiment folders outside Mods.
@@ -108,7 +123,7 @@ The stock game starts hurting below 50°F and above 85°F. Its cold and heat pen
 
 Thirty seconds in a room between 64 and 76°F, kept there by a powered unit, makes you **Comfortable**: stamina returns 10% faster and costs 20% less food and water. It lasts ten minutes after you leave. Mild weather alone does not earn it.
 
-Set `HmSeasons` to false on `hmThermostat` for the stock temperatures, and `HmSeasonDays` from 1 to 100 for the length of a season. Two server settings sit on `hmThermostat` in `Handyman/Config/blocks.xml`. Set `HmShelter` from 0 to 30, where 30 is the stock rule, and `HmComfort` to true or false. Restart the server after a change. Players receive both when they join, but they need the mod installed.
+The Handyman Manager app changes the settings below for you. By hand, set `HmSeasons` to false on `hmThermostat` for the stock temperatures, and `HmSeasonDays` from 1 to 100 for the length of a season. Two server settings sit on `hmThermostat` in `Handyman/Config/blocks.xml`. Set `HmShelter` from 0 to 30, where 30 is the stock rule, and `HmComfort` to true or false. Restart the server after a change. Players receive both when they join, but they need the mod installed.
 
 ### Without a switchboard
 
@@ -179,9 +194,19 @@ Server-side tests simulate placement and invoke the game's electrical methods. A
 
 ## Original models
 
-![Grid equipment rendered by the game engine](https://github.com/bladestech/HandymanMod/raw/main/art/ingame/grid-equipment.jpg)
+![Grid equipment rendered by the game engine](art/ingame/grid-equipment.jpg)
 
-The [HM-07 service meter](https://github.com/bladestech/HandymanMod/blob/main/art/README.md) set the style for the rest of the set. All fifteen models ship in the package.
+The [HM-07 service meter](art/README.md) set the style for the rest of the set. All fifteen models ship in the package.
+
+## Build from source
+
+On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the repository root. Supply your own game installation. Game assemblies are never redistributed.
+
+```powershell
+.\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
+```
+
+The build produces `dist/Handyman-0.1.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

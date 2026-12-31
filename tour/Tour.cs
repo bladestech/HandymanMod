@@ -117,6 +117,7 @@ public class Tour:IModApi {
             new{n="9_night",a=At(44,14,-18),b=At(18,0,14),t=22500},
             new{n="10_night_hall",a=At(12,1.7f,4),b=At(17,1.5f,20),t=22500}};
         string only=File.ReadAllText(Path.Combine(dir,"photo")).Trim();
+        if(only=="site"){yield return Site(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         w.SetTime(9000);
         foreach(var s in shots){
             if(only!="" && !System.Text.RegularExpressions.Regex.IsMatch(s.n,only))continue;
@@ -323,6 +324,46 @@ public class Tour:IModApi {
                 yield return new WaitForSecondsRealtime(3);
                 yield return Shoot("corner_"+when+"_"+v.n);
             }
+        }
+    }
+    // Clean pictures for the website: no hands and no interface, in good light.
+    IEnumerator Site(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;var hud=LocalPlayerUI.GetUIForPlayer(me).windowManager;
+        me.ShowHoldingItemLayer(false);hud.SetHUDEnabled(GUIWindowManager.HudEnabledStates.FullHide);
+        WeatherManager.Instance.ForceWeather("default",600);
+        foreach(var s in new[]{
+            new{n="overview_day",a=At(54,20,-26),b=At(14,0,20),t=18800},
+            new{n="solar",a=At(38,4.5f,27),b=At(14,0,44),t=18800},
+            new{n="gate_day",a=At(10,2.2f,-27),b=At(17,3.4f,6),t=18800},
+            new{n="generators",a=At(19.5f,1.5f,15.5f),b=At(24,.9f,11),t=12000},
+            new{n="switchboard",a=At(11.6f,1.7f,17.2f),b=At(14.4f,1.1f,20),t=12000},
+            new{n="batteries",a=At(31.5f,1.5f,9),b=At(36,1,13.5f),t=17500},
+            new{n="units",a=At(23,1.9f,-30),b=At(26,.6f,-34),t=17000},
+            new{n="furnace",a=At(25,1.6f,-39.2f),b=At(27.8f,1.9f,-42.4f),t=12000},
+            new{n="pole",a=At(27,1.6f,-30),b=At(20.5f,6.2f,-12),t=20200},
+            new{n="overview_dusk",a=At(54,20,-26),b=At(14,0,20),t=21500},
+            new{n="gate_dusk",a=At(10,2.2f,-27),b=At(17,3.4f,6),t=21500},
+            new{n="gate_night",a=At(10,2.2f,-27),b=At(17,3.4f,6),t=22600},
+            new{n="overview_night",a=At(54,20,-26),b=At(14,0,20),t=22600}}){
+            w.SetTime((ulong)s.t);
+            yield return Stand(me,s.a,s.b);yield return new WaitForSecondsRealtime(3);
+            yield return Shoot("site_"+s.n);
+        }
+        // One camera while the forest goes from summer to deep snow.
+        w.SetTime(57000);
+        var at=new Vector3i(-909,200,-465);
+        for(int i=0;i<25;i++){me.SetPosition(at.ToVector3(),true);yield return new WaitForSecondsRealtime(1);}
+        int land=w.GetTerrainHeight(at.x,at.z);var eye=new Vector3(at.x,land+9,at.z);
+        yield return Stand(me,eye,eye+new Vector3(30,-8,30));
+        yield return Shoot("site_snow0");
+        SingletonMonoBehaviour<SdtdConsole>.Instance.ExecuteSync("hmseason winter",null);
+        ulong noon=w.worldTime/24000*24000+9000;
+        for(int k=1;k<8;k++){
+            w.SetTime(noon);
+            Handyman.HandymanMod.Book.Norms.First(n=>n.Biome=="pine_forest").Snow=new[]{0,.1,.2,.32,.45,.62,.8,1}[k];
+            yield return new WaitForSecondsRealtime(k==1?8:4);
+            Debug.Log("[tour] site cover "+Handyman.Ground.Shown.ToString("0.00"));
+            yield return Shoot("site_snow"+k);
         }
     }
     IEnumerator Shoot(string name){

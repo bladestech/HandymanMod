@@ -6,11 +6,14 @@ Use the project root as the working directory. The mod targets the PC game on Wi
 
 ```powershell
 .\unit-tests.ps1
+.\build-app.ps1 -Test
 .\build-mod.ps1
 .\package.ps1
 ```
 
 The standalone suite uses a scratch directory under run. It tests virtual balances, lifecycle, service agreements, authorization, statement privacy, meter file recovery, plant registration, spatial boundaries and dispatch planning. The comparison tests use an exhaustive solver on small random dispatch problems. The production planner searches subsets of at most nine new circuits. It maximizes the count served in each priority class, and breaks ties by minimizing changes and squared remaining capacity.
+
+`build-app.ps1` builds the Handyman Manager from `app`. `Core.cs` does all file work, `App.cs` and `Window.xaml` are the window. `-Test` runs the file work against made-up game folders and presses the window's buttons off screen. It leaves photos of the window in `run/mgr`. The `Manager` server suite starts the game on a copy the app installed and configured.
 
 ## Isolated server tests
 

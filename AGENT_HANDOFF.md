@@ -4,18 +4,18 @@
 
 The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
-Updated 23 December 2026. This is a private PC prototype. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the private [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
+Updated 23 December 2026. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
 
-Players should build their own power stations or restore existing ones, form electricity companies and sell power to other players. Electricity comes first. HVAC follows later. Explain why a design choice is needed and distinguish measured behavior from proposed gameplay. The owner is busy and asked for automated work without requiring them to join. Coordinate a live player session separately.
+Players should build their own power stations or restore existing ones, form electricity companies and sell power to other players. Electricity comes first. HVAC follows later. Explain why a design choice is needed and distinguish measured behavior from proposed gameplay. The owner prefers automated work that does not need them to join. Coordinate a live player session separately.
 
 Use **Sculta** for original models. Do not use Blender. Aim for realistic, worn 7 Days to Die materials. [HM-07](art/README.md) is the first example. The owner requested Gemini 4 Neon and Helium through Antigravity for parallel work where available. Keep private data, game files and credentials out of external prompts.
 
 ## Start here
 
 1. Read [player commands and build instructions](README.md), [roadmap](ROADMAP.md) and [test guide](DEVELOPMENT.md).
-2. From the project root in PowerShell 7 run `.\unit-tests.ps1`, then `.\package.ps1`. Packaging builds with the Windows .NET Framework compiler, references the installed game and bundled Harmony, reruns the tests and verifies the archive. Keep syntax compatible with that compiler. Only the Handyman folder in `dist/Handyman-0.1.0.zip` belongs in Mods.
+2. From the project root in PowerShell 7 run `.\unit-tests.ps1`, then `.\package.ps1`. Packaging builds with the Windows .NET Framework compiler, references the installed game and bundled Harmony, reruns the tests and verifies the archive. Keep syntax compatible with that compiler. The zip also holds the Handyman Manager app from `app`, built by `build-app.ps1`. Only its Handyman folder belongs in Mods.
 3. This machine uses `D:\SteamLibrary\steamapps\common\7 Days To Die`. Override `-Game` for packaging if needed. The lab scripts have their own game path. Use the same game build on the server and client.
 4. For model work run `.\art\build.ps1` with native Sculta 0.4.7. Supply `-Sculta` on a fresh checkout. Inspect the regenerated PNG and GLB before committing. The GLB is separate from the playable package. Unity import, collider, wiring offsets, distance rendering, AssetBundle and client compatibility still need work.
 
@@ -119,7 +119,7 @@ If accounting is suspended, breakers keep their last known state. Breakers never
 
 ## Next
 
-A session with a second player. The project will be open source under Apache 2.0, but the repository stays private until the owner says otherwise. Item icons come from the Icons suite and art/icons.py. src/Lines.cs keeps lines on HT-8 poles in view on clients. The owner rejected the first draft sounds and approved the current ones, take B for the diesel and furnace. `play.ps1 -Photo -Only '^w_'` runs a live hot and cold test on a real player. Electric cars and bikes with home charging are wanted much later.
+A session with a second player. The project is open source under Apache 2.0. The website lives in docs and its pictures come from `art/site.py`. Item icons come from the Icons suite and art/icons.py. src/Lines.cs keeps lines on HT-8 poles in view on clients. The owner rejected the first draft sounds and approved the current ones, take B for the diesel and furnace. `play.ps1 -Photo -Only '^w_'` runs a live hot and cold test on a real player. Electric cars and bikes with home charging are wanted much later.
 
 ## Next decisions
 

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handyman Mod for 7 Days to Die</title>
+<meta name="description" content="Build power plants, run lines, sell electricity, and heat or cool your base. A free, open source mod for 7 Days to Die on PC.">
+<meta name="theme-color" content="#10110f">
+<meta property="og:title" content="Handyman Mod for 7 Days to Die">
+<meta property="og:description" content="Build the power company. Then survive the winter.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bladestech.github.io/HandymanMod/">
+<meta property="og:image" content="https://bladestech.github.io/HandymanMod/media/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#plant">Skip to content</a>
+
+<header class="hero">
+  <picture class="hero-photo">
+    <source media="(max-width: 700px)" srcset="media/gate_night_small.webp">
+    <img src="media/gate_night.webp" width="1920" height="1036" fetchpriority="high" alt="A concrete power plant lit up at night in the desert, with a transmission tower in front of a full moon.">
+  </picture>
+  <nav aria-label="Main">
+    <a class="name" href="#top">Handyman</a>
+    <a href="#climate">Climate</a>
+    <a href="#machines">Machines</a>
+    <a href="https://github.com/bladestech/HandymanMod">GitHub</a>
+  </nav>
+  <div class="hero-text" id="top">
+    <h1>Build the power company</h1>
+    <p>Handyman is a mod for 7 Days to Die. Join generators, sunlight and batteries into one plant, run lines across the desert, and sell the power to other players.</p>
+    <p class="actions"><a class="button" href="#install">Get the mod</a> <a class="plain" href="https://github.com/bladestech/HandymanMod">Read the code</a></p>
+    <p class="fine">Free and open source. Windows PC, game version 3.5.0 b16. Early alpha.</p>
+  </div>
+</header>
+
+<main>
+<section class="plant" id="plant">
+  <div class="intro">
+    <h2>One plant, every source</h2>
+    <p>Place a switchboard and build your machines around it. Sunlight goes first because it’s free. Batteries come next, and the engines start only when both fall short.</p>
+    <img src="media/generators.webp" width="1200" height="648" loading="lazy" alt="Two green generator banks with yellow handrails in a concrete hall.">
+  </div>
+
+  <form class="board" id="board" aria-label="Try the power plant">
+    <div class="controls">
+      <label class="load" for="load"><span>Your town is using</span> <output id="loadText" for="load">2,600 W</output></label>
+      <input type="range" id="load" min="0" max="5000" step="50" value="2600">
+      <fieldset><legend>Time of day</legend>
+        <label><input type="radio" name="time" value="day" checked><span>Day</span></label>
+        <label><input type="radio" name="time" value="night"><span>Night</span></label>
+      </fieldset>
+    </div>
+    <ul class="sources">
+      <li data-source="solar"><img src="media/cut_GridSolar.webp" width="460" height="273" alt="" loading="lazy"><div><b>3 solar arrays</b><span class="watts"></span><span class="bar"><i></i></span></div></li>
+      <li data-source="battery"><img src="media/cut_GridBattery.webp" width="255" height="460" alt="" loading="lazy"><div><b>2 battery banks</b><span class="watts"></span><span class="bar"><i></i></span></div></li>
+      <li data-source="engine"><img src="media/cut_IndustrialGenerator.webp" width="460" height="368" alt="" loading="lazy"><div><b>1 generator bank</b><span class="watts"></span><span class="bar"><i></i></span></div></li>
+    </ul>
+    <p class="verdict" id="verdict" aria-live="polite"></p>
+    <p class="fine">These are the mod’s real limits, with top quality parts and charged batteries.</p>
+  </form>
+</section>
+
+<figure class="wide"><img src="media/solar.webp" width="1920" height="1036" loading="lazy" alt="Rows of solar panels below red cliffs in late afternoon light."></figure>
+
+<section class="lines">
+  <div class="text">
+    <h2>Run the lines, sell the power</h2>
+    <p>Lattice towers carry a line up to 100 m at a stretch. A meter on your customer’s wall counts what they use and charges them for it.</p>
+    <p>Each line has its own breaker. Set a limit, and an overloaded line shuts off alone while the rest of town stays lit.</p>
+    <p class="fine">Payments use test credits for now. No Dukes change hands.</p>
+  </div>
+  <img class="dials" src="media/Switchboard_dials.webp" width="1000" height="780" loading="lazy" alt="Close view of the switchboard’s load dial, two smaller meters and a row of indicator lamps on rusty green paint.">
+  <img class="screen" src="media/screen_breakers.webp" width="928" height="546" loading="lazy" alt="The in-game breaker screen, listing five named lines with their load, limit and an off switch.">
+</section>
+
+<section class="climate" id="climate">
+  <div class="photo"><img src="media/units.webp" width="1920" height="1036" loading="lazy" alt="A heat pump and an air conditioner on a concrete pad behind a wooden cabin."></div>
+  <div class="text">
+    <h2>A roof isn’t enough any more</h2>
+    <p>In the normal game, walking indoors cancels most of the weather. Here a cold night follows you in, so a heated room is worth building.</p>
+    <ul>
+      <li>Link a furnace, heat pump or air conditioner to a thermostat, then run ducts to a vent in each room.</li>
+      <li>Leave a door open or a wall unfinished and the warmth leaks out. The thermostat tells you where.</li>
+      <li>Deep basements stay near 58°F all year.</li>
+    </ul>
+  </div>
+  <img class="screen" src="media/screen_climate.webp" width="901" height="534" loading="lazy" alt="The in-game climate screen: a large thermometer dial, the target temperature, and the state of each unit and room.">
+</section>
+
+<section class="winter" id="winter" style="--snow:.35">
+  <div class="frames" id="frames"><img src="media/snow0.webp" width="1600" height="863" loading="lazy" alt="A pine forest hillside that gathers snow as you move the slider."></div>
+  <div class="panel">
+    <h2>Then winter comes</h2>
+    <p>Every biome has its own summer and winter. Snow falls in the pine forest, settles in patches, and takes hours to cover the ground.</p>
+    <label for="snow">Drag to let it snow</label>
+    <input type="range" id="snow" min="0" max="7" step="0.01" value="0">
+    <p class="fine">Eight photos from one spot in the real game.</p>
+  </div>
+</section>
+
+<section class="machines" id="machines">
+  <h2>Hear them run</h2>
+  <p class="lead">Every machine was modelled for this mod, with working dials, spinning fans and its own sound.</p>
+  <ul class="loud">
+    <li><img src="media/cut_IndustrialGenerator.webp" width="460" height="368" loading="lazy" alt="Diesel generator bank with yellow handrails and a rusty exhaust"><h3>Generator bank</h3><p>Six engines, 3,000 W</p><button type="button" data-sound="diesel">Start it</button></li>
+    <li><img src="media/cut_Furnace.webp" width="230" height="460" loading="lazy" alt="Blue gasoline furnace with a flame behind a window"><h3>Gasoline furnace</h3><p>The strongest heat</p><button type="button" data-sound="furnace">Start it</button></li>
+    <li><img src="media/cut_HeatPump.webp" width="250" height="460" loading="lazy" alt="Tall heat pump with two fans"><h3>Heat pump</h3><p>Heats and cools</p><button type="button" data-sound="heatpump">Start it</button></li>
+    <li><img src="media/cut_AirConditioner.webp" width="460" height="473" loading="lazy" alt="Square air conditioner with a fan on top"><h3>Air conditioner</h3><p>For desert summers</p><button type="button" data-sound="aircon">Start it</button></li>
+  </ul>
+  <ul class="quiet" aria-label="Also in the mod">
+    <li><img src="media/cut_Switchboard.webp" width="460" height="377" loading="lazy" alt=""><span>Switchboard</span></li>
+    <li><img src="media/cut_TransmissionPole.webp" width="230" height="460" loading="lazy" alt=""><span>Transmission pole</span></li>
+    <li><img src="media/cut_ServiceMeter.webp" width="296" height="460" loading="lazy" alt=""><span>Service meter</span></li>
+    <li><img src="media/cut_BreakerPanel.webp" width="285" height="460" loading="lazy" alt=""><span>Breaker panel</span></li>
+    <li><img src="media/cut_Thermostat.webp" width="275" height="460" loading="lazy" alt=""><span>Thermostat</span></li>
+    <li><img src="media/cut_Vent.webp" width="460" height="390" loading="lazy" alt=""><span>Supply vent</span></li>
+    <li><img src="media/cut_BulkheadLight.webp" width="460" height="360" loading="lazy" alt=""><span>Three kinds of light</span></li>
+    <li><img src="media/cut_LineTool.webp" width="460" height="425" loading="lazy" alt=""><span>Wire and duct tools</span></li>
+  </ul>
+</section>
+
+<section class="install" id="install">
+  <div class="steps">
+    <h2>Get it running</h2>
+    <ol>
+      <li>Download the zip and extract all of it.</li>
+      <li>Open <b>Handyman Manager</b> and click Install. It finds your game through Steam.</li>
+      <li>Press Play. It starts the game without anti-cheat, because mods with code can’t load with it on.</li>
+    </ol>
+    <p class="actions"><a class="button dark" href="https://github.com/bladestech/HandymanMod/releases">Download from GitHub</a></p>
+    <p>Playing with others? The server and every player need the same version installed.</p>
+  </div>
+  <img src="media/manager.webp" width="1044" height="731" loading="lazy" alt="The Handyman Manager app, with install and play buttons, switches for each mod, and sliders for roof protection and season length.">
+  <div class="know">
+    <h3>Before you install</h3>
+    <ul>
+      <li><b>This is an early alpha.</b> Start a new world or back yours up. Worlds built with the mod need it to load properly.</li>
+      <li><b>Multiplayer isn’t proven.</b> It passes automated server tests, but nobody has joined with a second player yet.</li>
+      <li><b>Windows may warn you.</b> The manager app isn’t signed. Its source code is in the repository.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p><b>Handyman Mod</b> is open source under the <a href="https://github.com/bladestech/HandymanMod/blob/main/LICENSE">Apache 2.0 license</a>. Found a problem? <a href="https://github.com/bladestech/HandymanMod/issues">Report it on GitHub</a>.</p>
+  <p>An unofficial mod, not affiliated with or endorsed by The Fun Pimps. 7 Days to Die belongs to its owners. Every picture was taken in the game or its engine.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
