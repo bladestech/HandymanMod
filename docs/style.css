@@ -126,6 +126,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:34px;background:var(--crea
 .quiet span{display:block;font-size:1rem;line-height:1.3;color:var(--soft);min-height:2.6em}
 
 /* Install */
+.finish{background:var(--cream);color:#23271c;padding:clamp(4rem,9vw,8rem) var(--gut);display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.5rem;align-items:center}
+.finish .text{grid-column:1/5}
+.finish .text p{font-size:1.2rem}
+.finish h2{margin-bottom:1.5rem}
+.finish .fine{color:#5a5c49;font-size:1rem!important}
+.finish img{grid-column:span 4;width:100%;height:auto;filter:drop-shadow(0 16px 18px rgb(0 0 0/.3))}
+.crew{padding-top:0;margin-top:-1px}
+.crew .text{grid-column:1/6}
+.crew .screen{grid-column:6/13;filter:none}
 .install{background:var(--amber);color:#1f1907;padding:clamp(4.5rem,9vw,8rem) var(--gut);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem clamp(2rem,5vw,5rem);align-items:center}
 .install>img{border-radius:6px;box-shadow:0 22px 50px rgb(70 42 0/.45)}
 .install ol{padding-left:1.3em;font-size:1.2rem;margin:1.6rem 0 1.8rem}
@@ -146,6 +155,9 @@ footer p:last-child{margin:0;font-size:1rem}
   .climate .photo img{min-height:0;height:62vw}
   .climate .text{padding:3.5rem var(--gut) 2rem}
   .climate .screen{margin:0 var(--gut) 4rem;max-width:calc(100% - 2*var(--gut))}
+  .finish .text{grid-column:1/-1}
+  .finish img{grid-column:span 6}
+  .crew .screen{grid-column:1/-1}
   .lines .text{grid-column:1/-1}
   .lines .dials{grid-column:1/-1;grid-row:auto;margin-top:1rem}
   .lines .screen{grid-column:1/-1;grid-row:auto;margin:-14% 0 0 6%;width:94%}
