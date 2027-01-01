@@ -21,6 +21,9 @@ namespace Handyman {
         readonly List<GameObject> wires=new List<GameObject>();
         readonly Dictionary<string,IWireNode> cables=new Dictionary<string,IWireNode>();
         readonly HashSet<string> rough=new HashSet<string>(); // Cables drawn before both machines had loaded.
+        GameObject leaks; // Every opening nearby, as one mesh.
+        string holes="";
+        int leaking;
         LineRenderer aim;
         bool shown;
         float retry,look;
@@ -60,6 +63,7 @@ namespace Handyman {
                 made.Add(name,go);
             }
             foreach(var k in made.Keys.Where(k=>!keep.Contains(k)).ToArray()){Drop(made[k]);made.Remove(k);blind.Remove(k);}
+            Leak(lines.Where(l=>l[0]=='L').ToArray());
             foreach(var w in wires)Drop(w);
             wires.Clear();
             Cable(lines.Where(l=>l[0]=='P').ToArray());
@@ -152,6 +156,20 @@ namespace Handyman {
             return Mid(p)+at;
         }
         static void Return(IWireNode n){if(n!=null && n.GetGameObject()!=null && WireManager.HasInstance)WireManager.Instance.ReturnToPool(n);}
+        void Leak(string[] lines){
+            string now=String.Join("\n",lines);
+            if(now==holes)return;
+            holes=now;leaking=lines.Length;
+            Drop(leaks);leaks=null;
+            var mesh=LeakView.Make(lines);
+            if(mesh==null)return;
+            leaks=new GameObject("Leaks");leaks.transform.SetParent(transform,false);
+            leaks.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var r=leaks.AddComponent<MeshRenderer>();r.sharedMaterial=LeakView.Paint();
+            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
+            leaks.SetActive(shown);
+        }
+        internal static int Leaking {get{return live==null || live.leaks==null?0:live.leaking;}}
         void OnDestroy(){foreach(var n in cables.Values)Return(n);cables.Clear();}
         static void Drop(GameObject g){
             if(g==null)return;
@@ -177,7 +195,15 @@ namespace Handyman {
                 if(seen.Length>0)Build();
             }
             bool held=Time.time<tool;
-            if(held!=shown){shown=held;foreach(var w in wires)if(w!=null)w.SetActive(held);}
+            if(held!=shown){
+                shown=held;foreach(var w in wires)if(w!=null)w.SetActive(held);
+                if(leaks!=null){
+                    leaks.SetActive(held);
+                    var who=held && GameManager.Instance.World!=null?GameManager.Instance.World.GetPrimaryPlayer():null;
+                    if(who!=null)GameManager.ShowTooltip(who,leaking==1?"One opening nearby lets air out. It glows red.":leaking+" openings nearby let air out. They glow red.",false,false,0);
+                }
+            }
+            if(held && leaks!=null)LeakView.Pulse(Time.time);
             bool pulling=held && picked!=null;
             if(aim==null){if(!pulling)return;aim=Thread(Color.white);aim.positionCount=2;}
             if(aim.gameObject.activeSelf!=pulling)aim.gameObject.SetActive(pulling);

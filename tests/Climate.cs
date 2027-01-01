@@ -60,6 +60,41 @@ public class Lab:IModApi {
         Check(hall.Cells.Count==80+11*3*4 && hall.Gaps==3,"a walled porch joins the room "+hall.Cells.Count+" m3, "+hall.Gaps+" gaps");
         foreach(var p in made)w.SetBlock(p,BlockValue.Air,false,false);
     }
+    // What a found house looks like: windows, eaves along a long wall, a hole in the roof. Each opening counts once.
+    void Openings(){
+        var from=new Vector3i(X-25,120,Z+20);var made=new List<Vector3i>();
+        Action<int,int,int,string> put=(x,y,z,name)=>{
+            var v=name==null?BlockValue.Air:Block.GetBlockValue(name);
+            Check(name==null || !v.isair,"there is a "+name);
+            var p=from+new Vector3i(x,y,z);w.SetBlock(p,v,false,false);made.Add(p);
+        };
+        var stone=Block.GetBlockValue("concreteShapes:cube");
+        for(int x=0;x<=20;x++)for(int y=0;y<=4;y++)for(int z=0;z<=6;z++)if(x==0 || y==0 || z==0 || x==20 || y==4 || z==6){var p=from+new Vector3i(x,y,z);w.SetBlock(p,stone,false,false);made.Add(p);}
+        var vent=from+new Vector3i(4,2,3);
+        Func<int> gaps=()=>{var s=Climate.Explore(w,vent);Check(s!=null && s.Fault==null && s.Cells.Count>=19*3*5 && s.Cells.Count<19*3*5+12,"the long house is one room "+(s==null?"unloaded":s.Cells.Count+" "+s.Fault));return s.Gaps;};
+        Check(gaps()==0,"a closed long house has no gaps");
+        foreach(var glass in new[]{"woodShapes:window01","woodShapes:windowCentered","woodShapes:windowStoreOneSidedFull","woodShapes:windowBoarded"}){put(10,2,0,glass);int n=gaps();Check(n==0,glass+" keeps the air in, "+n);}
+        put(10,2,0,"woodShapes:window01Broken");Check(gaps()==1,"a broken window is one gap");
+        for(int x=-1;x<=21;x++)put(x,4,-1,"concreteShapes:cube");
+        int eaves=gaps();Check(eaves==1,"and still one under a long eave, "+eaves);
+        put(4,2,0,"woodShapes:window01Broken");put(16,2,6,"woodShapes:window01Broken");
+        int three=gaps();Check(three==3,"three broken windows are three gaps, "+three);
+        // The red frames sit on the openings themselves, and a broken message draws nothing.
+        var open=Climate.Explore(w,vent);
+        var lines=open.Openings.Select(o=>LeakView.Write(o.Key,o.Value)).ToArray();
+        Vector3i cell;int face;
+        Check(lines.Length==3 && lines.All(l=>LeakView.Read(l,out cell,out face)),"every gap has its frame, "+String.Join(" ",lines));
+        Check(open.Openings.All(o=>open.Cells.Contains(o.Key) && !open.Cells.Contains(o.Key+Rooms.Steps[o.Value])),"each frame has the room on one side only");
+        Check(open.Openings.Select(o=>o.Value).OrderBy(f=>f).SequenceEqual(new[]{2,4,4}),"two face south and one north");
+        foreach(var l in new[]{"L","L1,2,3","L1,2,3/6","L1,2,3/x","Lfoo/2","L/2"})Check(!LeakView.Read(l,out cell,out face),"refuses "+l);
+        put(12,4,3,null);
+        int roof=gaps();Check(roof==4,"a hole in the roof adds one, "+roof);
+        put(12,4,3,"woodShapes:cubeHalf");put(4,2,0,"woodShapes:ramp");put(16,2,6,"concreteShapes:cube");put(10,2,0,"concreteShapes:cube");
+        int joints=gaps();Check(joints==0,"half blocks and ramps in the walls are joints, not holes, "+joints);
+        put(4,2,0,"woodShapes:windowTopRound");
+        int bare=gaps();Check(bare>0,"a window frame without glass is a hole, "+bare);
+        foreach(var p in made)w.SetBlock(p,BlockValue.Air,false,false);
+    }
     // A hall bigger than the old limit, the same hall past the new one, and how long the server needs to measure it.
     void Big(){
         var from=new Vector3i(X-20,120,Z-20);var made=new List<Vector3i>();var stone=Block.GetBlockValue("concreteShapes:cube");
@@ -478,7 +513,7 @@ public class Lab:IModApi {
         Debug.Log("[lab] measuring a 75 cell room takes "+(clock.Elapsed.TotalMilliseconds/100).ToString("0.000")+" ms");
         clock.Restart();for(int i=0;i<1000;i++)Climate.Step(w,Book,1);
         Debug.Log("[lab] one climate step takes "+(clock.Elapsed.TotalMilliseconds/1000).ToString("0.000")+" ms");
-        Porches();Big();
+        Porches();Openings();Big();
         WeatherManager.forceTemperature=-100;
     }
 }

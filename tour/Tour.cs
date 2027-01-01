@@ -149,6 +149,7 @@ public class Tour:IModApi {
         if(only=="again"){yield return Again(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
+        if(only=="leaks"){yield return Leaks(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="storm"){yield return Storm(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="" || System.Text.RegularExpressions.Regex.IsMatch("w_weather",only))yield return Weather(me);
@@ -264,6 +265,33 @@ public class Tour:IModApi {
         }
         Time.captureFramerate=0;
         Debug.Log("[tour] filmed "+name);
+    }
+    // Two broken windows and a hole in the roof of the cabin, seen with the Duct Tool and without it.
+    IEnumerator Leaks(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;var b=Handyman.HandymanMod.Book;
+        var vent=b.Climate.First(c=>c.Kind=="vent" && c.Path!=null);
+        var at=new Vector3i(vent.X,vent.Y,vent.Z);
+        yield return Stand(me,new Vector3(at.x+.5f,at.y-1,at.z+1.5f),new Vector3(at.x+.5f,at.y,at.z+4));
+        var s=Handyman.Climate.Explore(w,at);
+        int x0=s.Cells.Min(c=>c.x),x1=s.Cells.Max(c=>c.x),y0=s.Cells.Min(c=>c.y),y1=s.Cells.Max(c=>c.y),z0=s.Cells.Min(c=>c.z),z1=s.Cells.Max(c=>c.z);
+        Debug.Log("[tour] cabin "+x0+".."+x1+" "+y0+".."+y1+" "+z0+".."+z1+", gaps "+s.Gaps);
+        int mx=(x0+x1)/2,mz=(z0+z1)/2;
+        var made=new[]{new Vector3i(x0-1,y0+1,mz),new Vector3i(x1+1,y0+1,mz),new Vector3i(mx,y1+1,mz)};var was=made.Select(p=>w.GetBlock(p)).ToArray();
+        var glass=Block.GetBlockValue("woodShapes:window01Broken");glass.rotation=1;
+        w.SetBlock(made[0],glass,true,true);w.SetBlock(made[1],glass,true,true);w.SetBlock(made[2],BlockValue.Air,true,true);
+        yield return new WaitForSecondsRealtime(15);
+        Debug.Log("[tour] cabin now has "+vent.Gaps+" gaps, "+Handyman.DuctView.Leaking+" drawn");
+        me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("hmDuctTool"),1));me.inventory.SetHoldingItemIdx(0);yield return new WaitForSecondsRealtime(2);
+        Vector3 inside=new Vector3(x1+.4f,y0+1.6f,z0+.6f),mid=new Vector3(mx,y0+1.9f,mz+.5f);
+        Vector3 far=new Vector3(x0-6.5f,y0+3.2f,z1+6.5f);
+        yield return Stand(me,inside,mid);yield return Shoot("l1_inside_plain");
+        me.inventory.SetHoldingItemIdx(1);yield return new WaitForSecondsRealtime(2);yield return Shoot("l2_inside_tool");
+        yield return Stand(me,far,new Vector3(mx+.5f,y0+1.5f,mz+.5f));yield return Shoot("l3_outside_tool");
+        for(int i=0;i<3;i++)w.SetBlock(made[i],was[i],true,true);
+        yield return new WaitForSecondsRealtime(15);
+        Debug.Log("[tour] mended, "+vent.Gaps+" gaps, "+Handyman.DuctView.Leaking+" drawn");
+        yield return Shoot("l4_mended");
+        me.inventory.SetHoldingItemIdx(0);
     }
     // The same place in the game's own storm and in ours.
     IEnumerator Storm(EntityPlayerLocal me){

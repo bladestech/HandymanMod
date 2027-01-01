@@ -589,7 +589,7 @@ namespace Handyman {
                     if(v.Gaps>0){
                         colour=Warn;gaps+=v.Gaps;
                         var hole=Climate.HoleIn(v);
-                        if(leak==null && hole!=null)leak="Air escapes "+Climate.Where(pos,hole.Value)+". Close the door or seal the hole.";
+                        if(leak==null && hole!=null)leak="Air escapes "+Climate.Where(pos,hole.Value)+". Hold the Duct Tool to see every leak in red.";
                     }
                     else if(t!=null && way!=0){
                         int need=ClimateMath.VentsNeeded(v.Walls,0,Climate.Shell(v),t.Target,v.Cells);

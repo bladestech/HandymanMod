@@ -9,15 +9,8 @@ namespace Handyman {
     // Finds the rooms around each vent and runs the equipment. Server only.
     static class Climate {
         const int Rest=30; // Seconds a unit waits after the supply could not carry it.
-        internal sealed class Space {
-            internal HashSet<Vector3i> Cells=new HashSet<Vector3i>();
-            internal int Walls,Gaps,Tried; // Tried is how much was looked at before giving up.
-            internal string Id,Fault;
-            internal double Depth;
-            internal Vector3i? Hole; // The gap nearest to the vent.
-        }
         sealed class State {internal double Level,Resting,Cap=1,Good,Wait=60;internal bool Raised;internal bool Running,Vented;internal float Aired;internal int Watts,Starved;}
-        static readonly Dictionary<string,Space> spaces=new Dictionary<string,Space>(); // By vent position.
+        static readonly Dictionary<string,Rooms.Space> spaces=new Dictionary<string,Rooms.Space>(); // By vent position.
         static readonly Dictionary<ClimatePart,State> states=new Dictionary<ClimatePart,State>();
         static readonly Dictionary<ClimatePart,int> ways=new Dictionary<ClimatePart,int>();
         static readonly Dictionary<ClimatePart,double> weather=new Dictionary<ClimatePart,double>();
@@ -27,7 +20,7 @@ namespace Handyman {
         static bool faulty;
 
         internal static void Reset(){
-            spaces.Clear();states.Clear();ways.Clear();weather.Clear();Kinds.Clear();faulty=false;turn=0;due=scan=0;
+            made=new byte[0];spaces.Clear();states.Clear();ways.Clear();weather.Clear();Kinds.Clear();faulty=false;turn=0;due=scan=0;
             foreach(var b in Block.list){
                 string kind;
                 if(b!=null && b.Properties.Values.TryGetValue("HmClimate",out kind))Kinds[b.blockID]=kind;
@@ -65,7 +58,20 @@ namespace Handyman {
         static bool Seals(World w,Vector3i p,BlockValue v,BlockFace face){
             if(v.isair)return false;
             if(IsDoor(v))return v.Block.IsMovementBlocked(w,p,v,face);
+            if(Made(v)==Pane)return true;
             return (v.rotatedWaterFlowMask&BlockFaceFlags.FromBlockFace(face))!=0;
+        }
+        const byte Plain=1,Pane=2,Joint=3;
+        static byte[] made=new byte[0]; // By block number, worked out from the name once.
+        static byte Made(BlockValue v){
+            if(v.isair)return Plain;
+            int id=v.type;
+            if(id>=made.Length)Array.Resize(ref made,Math.Max(id+1,Block.list.Length));
+            if(made[id]==0){
+                string name=v.Block.GetBlockName();
+                made[id]=Rooms.Glazed(name,n=>Block.GetBlockByName(n)!=null)?Pane:Rooms.Joint(name)?Joint:Plain;
+            }
+            return made[id];
         }
         static bool IsDoor(BlockValue v){
             var made=v.Block as BlockCompositeTileEntity;
@@ -96,84 +102,20 @@ namespace Handyman {
             }
             return false;
         }
-        // Null when part of the room is not loaded, so the last known shape stays in use.
-        // A sealed room never meets the sky, so the closer look is only for rooms that do, or that never seem to end.
-        internal static Space Explore(World w,Vector3i start){
-            var s=Flood(w,start,null);
-            if(s==null || s.Gaps==0 && s.Tried==0)return s;
-            var cut=Flood(w,start,new Porch(w));
-            if(cut!=null)cut.Tried+=s.Cells.Count+s.Tried;
-            return cut;
-        }
-        // Air under a roof can still be outdoors: a porch, a carport, the space under an eave. The idea is from EZvac, where
-        // a doorway is the same size of leak whatever lies beyond it. Covered air is outdoors when it sees the sky both along
-        // and across, and so does everything on the way there. A room with a door and a window open does not fit that.
-        sealed class Porch {
-            const int Far=10;
-            const byte None=255;
+        sealed class Around:IAir {
             readonly World w;
-            readonly Dictionary<Vector3i,byte>[] seen={new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>()};
-            static readonly int[] level=Enumerable.Range(0,6).Where(i=>steps[i].y==0).OrderBy(i=>steps[i].x==0).ToArray(); // Two along x, then two along z.
-            internal Porch(World world){w=world;}
-            // Steps to open sky in a straight line at this height, or None.
-            int Sky(Vector3i from,int d){
-                var known=seen[d];byte n;
-                if(known.TryGetValue(from,out n))return n;
-                var path=new List<Vector3i>();
-                int i=level[d];var at=from;n=None;
-                while(path.Count<64){
-                    path.Add(at);
-                    var next=at+steps[i];
-                    if(w.GetChunkFromWorldPos(next)==null || Seals(w,at,w.GetBlock(at),faces[i]) || Seals(w,next,w.GetBlock(next),BlockFaceFlags.OppositeFace(faces[i])))break;
-                    if(w.IsOpenSkyAbove(next.x,next.y,next.z)){n=0;break;}
-                    if(known.TryGetValue(next,out n))break;
-                    n=None;at=next;
-                }
-                for(int k=path.Count-1;k>=0;k--){if(n!=None)n=(byte)Math.Min(200,n+1);known[path[k]]=n;}
-                return n;
-            }
-            bool Both(Vector3i p){return Math.Min(Sky(p,0),Sky(p,1))<=Far && Math.Min(Sky(p,2),Sky(p,3))<=Far;}
-            internal bool Outdoors(Vector3i p){
-                if(!Both(p))return false;
-                for(int d=0;d<4;d++){
-                    int n=Sky(p,d);
-                    if(n>Far)continue;
-                    bool all=true;var at=p;
-                    for(int k=1;k<n && all;k++){at+=steps[level[d]];all=Both(at);}
-                    if(all)return true;
-                }
-                return false;
-            }
+            internal Around(World world){w=world;}
+            public bool Loaded(Vector3i p){return w.GetChunkFromWorldPos(p)!=null;}
+            public bool Sky(Vector3i p){return w.IsOpenSkyAbove(p.x,p.y,p.z);}
+            public bool Sealed(Vector3i p,int i,Vector3i q){return Seals(w,p,w.GetBlock(p),faces[i]) || Seals(w,q,w.GetBlock(q),BlockFaceFlags.OppositeFace(faces[i]));}
+            public bool Crack(Vector3i p,Vector3i q){return Made(w.GetBlock(p))==Joint || Made(w.GetBlock(q))==Joint;}
         }
-        static Space Flood(World w,Vector3i start,Porch porch){
-            var s=new Space();
-            if(w.GetChunkFromWorldPos(start)==null)return null;
-            if(w.IsOpenSkyAbove(start.x,start.y,start.z)){s.Fault="Outdoors. Put it in a room with a roof";return s;}
-            if(porch!=null && porch.Outdoors(start)){s.Fault="Outdoors, under a roof without walls";return s;}
-            var open=new Queue<Vector3i>();
-            open.Enqueue(start);s.Cells.Add(start);
-            var least=start;
-            while(open.Count>0){
-                var p=open.Dequeue();
-                if(p.y<least.y || p.y==least.y && (p.x<least.x || p.x==least.x && p.z<least.z))least=p;
-                var here=w.GetBlock(p);
-                for(int i=0;i<6;i++){
-                    var q=p+steps[i];
-                    if(s.Cells.Contains(q))continue;
-                    if(q.y<1 || q.y>254){s.Walls++;continue;}
-                    if(w.GetChunkFromWorldPos(q)==null)return null;
-                    var there=w.GetBlock(q);
-                    if(Seals(w,p,here,faces[i]) || Seals(w,q,there,BlockFaceFlags.OppositeFace(faces[i]))){s.Walls++;continue;}
-                    // Air under the open sky is outside. Every face that reaches it is a gap.
-                    if(w.IsOpenSkyAbove(q.x,q.y,q.z) || porch!=null && porch.Outdoors(q)){
-                        s.Gaps++;
-                        if(s.Hole==null || (q-start).ToVector3().sqrMagnitude<(s.Hole.Value-start).ToVector3().sqrMagnitude)s.Hole=q;
-                        continue;
-                    }
-                    if(s.Cells.Count>=ClimateMath.RoomLimit){s.Fault="Too big or too open, over "+ClimateMath.RoomLimit.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+" m\u00b3. Close doors or look for a hole";s.Tried=s.Cells.Count;s.Cells.Clear();return s;}
-                    s.Cells.Add(q);open.Enqueue(q);
-                }
-            }
+        // Null when part of the room is not loaded, so the last known shape stays in use.
+        internal static Rooms.Space Explore(World w,Vector3i start){
+            var s=Rooms.Explore(new Around(w),start);
+            if(s==null || s.Fault!=null)return s;
+            var least=s.Cells.First();
+            foreach(var p in s.Cells)if(p.y<least.y || p.y==least.y && (p.x<least.x || p.x==least.x && p.z<least.z))least=p;
             s.Id=HandymanMod.Key(least);
             double ground=GroundLevel(w,start);
             if(ground>0)s.Depth=s.Cells.Average(c=>Math.Max(0,ground-c.y-.5));
@@ -261,7 +203,7 @@ namespace Handyman {
                 spaces[Key(p)]=s;
                 p.Room=s.Id;p.Heat=heat;p.Cells=s.Cells.Count;p.Walls=s.Walls;p.Gaps=s.Gaps;p.Depth=s.Depth;
             }
-            return s.Cells.Count;
+            return Math.Max(s.Tried,s.Cells.Count);
         }
         static bool Indoors(ClimatePart unit){
             var p=At(unit);
@@ -299,7 +241,7 @@ namespace Handyman {
             var w=GameManager.Instance.World;
             return w!=null?Outside(w,p):weather.TryGetValue(p,out t)?t:70;
         }
-        internal static string RoomFault(ClimatePart vent){Space s;return spaces.TryGetValue(Key(vent),out s)?s.Fault:vent.Room==null?"Measuring the room":null;}
+        internal static string RoomFault(ClimatePart vent){Rooms.Space s;return spaces.TryGetValue(Key(vent),out s)?s.Fault:vent.Room==null?"Measuring the room":null;}
         // What stops a unit, in the words a player would use.
         internal static string Snag(ClimatePart p){
             var node=Node(p);
@@ -610,11 +552,24 @@ namespace Handyman {
             // The resting input of a transfer switch keeps its wire in view.
             foreach(var t in b.Transfers.Where(t=>t.Parked!=null && Math.Abs(t.X-at.x)<110 && Math.Abs(t.Z-at.z)<110).Take(100))list.Add("P"+t.Parked+"|"+t.X+","+t.Y+","+t.Z);
             foreach(var c in b.Cold.Where(c=>c.Plug!=null && Math.Abs(c.X-at.x)<60 && Math.Abs(c.Z-at.z)<60).Take(100))list.Add("P"+c.Plug+"|"+c.X+","+c.Y+","+c.Z);
+            list.AddRange(Leaks(b,at,player));
             string text=String.Join("\n",list.ToArray()),last;
             if(Drawn.TryGetValue(player,out last)?last==text:text=="")return;
             Drawn[player]=text;
             if(client==null)DuctView.Set(text);
             else client.SendPackage(NetPackageManager.GetPackage<NetPackageHmDucts>().Setup(text));
+        }
+        // The openings of every room near a player. Only for those who run the home, because a hole in a wall is also a way in.
+        static IEnumerable<string> Leaks(UtilityBook b,Vector3 at,int player){
+            var near=b.Climate.Where(p=>p.Is(ClimateMath.Vent) && p.Room!=null && p.Gaps>0 && (At(p).ToVector3()-at).sqrMagnitude<60*60).ToArray();
+            if(near.Length==0)return new string[0];
+            var who=Commands.Lookup(player);
+            if(who==null || who.Id==null)return new string[0];
+            string actor=who.Id.CombinedString;
+            var rooms=new HashSet<Rooms.Space>();Rooms.Space s;
+            foreach(var p in near)if(Crew.Runs(b,p.Owner,actor) && spaces.TryGetValue(Key(p),out s))rooms.Add(s);
+            return rooms.SelectMany(r=>r.Openings).Distinct().Where(o=>(o.Key.ToVector3()-at).sqrMagnitude<50*50)
+                .OrderBy(o=>(o.Key.ToVector3()-at).sqrMagnitude).Take(300).Select(o=>LeakView.Write(o.Key,o.Value)).OrderBy(l=>l,StringComparer.Ordinal);
         }
         // Where something is, the way a person would say it.
         internal static string Where(Vector3i from,Vector3i to){
@@ -625,7 +580,7 @@ namespace Handyman {
             if(y!=0)text+=(text==""?"":", ")+Math.Abs(y)+" m "+(y>0?"up":"down");
             return text==""?"right here":text;
         }
-        internal static Vector3i? HoleIn(ClimatePart vent){Space s;return spaces.TryGetValue(Key(vent),out s)?s.Hole:null;}
+        internal static Vector3i? HoleIn(ClimatePart vent){Rooms.Space s;return spaces.TryGetValue(Key(vent),out s)?s.Hole:null;}
     }
 
     // Client side. A roof takes less off the weather than in the stock game, and the air in a conditioned room replaces it when that is kinder.

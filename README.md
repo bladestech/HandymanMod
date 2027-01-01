@@ -153,7 +153,7 @@ Screens show how long things last at the present load: batteries until empty or 
 
 ### Central climate control
 
-1. Hang a thermostat, and a vent in each room you want comfortable. Rooms need walls, a roof and closed doors. Rooms joined by an open doorway count as one. One unit suits a room of up to 4,000 m³. Bigger ones heat and cool more slowly unless you add units and vents, and 12,000 m³ is the most a room can have. Porches, carports and eaves count as outdoors, so an open door leaks the same however big the porch beyond it is.
+1. Hang a thermostat, and a vent in each room you want comfortable. Rooms need walls, a roof and closed doors. Rooms joined by an open doorway count as one. One unit suits a room of up to 4,000 m³. Bigger ones heat and cool more slowly unless you add units and vents, and 12,000 m³ is the most a room can have. Porches, carports and eaves count as outdoors, so an open door leaks the same however big the porch beyond it is. Every opening counts once, where it is narrowest: a broken window is one gap. Intact and boarded windows hold air, and so do joints between half blocks, plates and ramps. Broken windows, bare frames, bars, railings and fences do not. Hold the Duct Tool to see every opening framed in red, through walls. Only the owner, the crew and admins see them.
 2. Place an air conditioner or heat pump outdoors, or a furnace anywhere, and wire it to power.
 3. Hold the Duct Tool and click the units, thermostat and vents that belong together, in any order. Vents can be chained, and vents linked before there is a unit get their ducts when it joins. The other mouse button removes every link on a machine. Links reach 30 m.
 4. Press E on any of them. The screen shows every unit and room, what each one needs, and the watts in use. Set 50 to 90°F and a mode: auto, heat, cool or off.
@@ -340,7 +340,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.6.2.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.6.3.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

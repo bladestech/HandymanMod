@@ -4,7 +4,7 @@
 
 The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
-Updated 1 January 2027 with 0.6.2, which fixes dedicated servers, fridges and duct routes on top of 0.6.0, which adds several companies per player, clearer prices, bigger rooms, storms, the season on the HUD and the logo. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
+Updated 1 January 2027 with 0.6.3, which counts room leaks properly and shows them in red with the Duct Tool, on top of 0.6.2, which fixes dedicated servers, fridges and duct routes, and 0.6.0, which adds several companies per player, clearer prices, bigger rooms, storms, the season on the HUD and the logo. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
 
@@ -145,7 +145,8 @@ The owner asked for homes that run on their own power and use the grid only when
 ## Room size and the edge of the outdoors
 
 - Owner's decision: 4,000 m³ is the standard room for one unit, and bigger rooms are slower unless units are added. `ClimateMath.Ease` lowers mass and wall loss for rooms from 300 to 4,000 m³, then both grow with size. `RoomLimit` is the hard cap.
-- `Climate.Explore` floods a room once. Only a room that meets the sky or hits the cap gets the second look, where `Porch` treats covered air as outdoors when it sees the sky both along and across. The idea is the owner's, from EZvac.
+- `src/Rooms.cs` measures a room through `IAir`, so it also runs without the game. It floods from the vent up to the open sky, then takes a minimum cut between air that is walled in on all four sides and the sky. The gaps are the faces of that cut, so one window is one gap whatever eave or porch lies beyond it. The game's water data calls many intact windows open, so `Glazed` goes by name, and `Joint` marks partly solid building shapes, which count as walls. Measured on 143 stock houses, the old rule gave a median of 25 gaps and the new one 3.
+- `src/LeakView.cs` frames those openings in red through walls while the Duct Tool is held. `Climate.Leaks` sends them with the ducts as `L` lines, only to whoever runs the home, because a hole in a wall is also a way in.
 - After a big room the next survey waits longer, so cost per second stays flat.
 
 ## Hooks and the dedicated server

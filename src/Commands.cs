@@ -117,7 +117,7 @@ namespace Handyman {
             public override void Give(Dictionary<string,string> d){XUiC_Console.Receive(false,"note",Vector3i.zero,d);}
             public override void Show(string page){XUiC_Console.Receive(true,page,Vector3i.zero,Panel.Page(HandymanMod.Book,this,page,Vector3i.zero,0,null,false));}
         }
-        static Participant Lookup(int n){
+        internal static Participant Lookup(int n){
             var local=GameManager.Instance.World==null?null:GameManager.Instance.World.GetPrimaryPlayer();
             if(local!=null && local.entityId==n)return new Host(local);
             var target=SingletonMonoBehaviour<ConnectionManager>.Instance.Clients.ForEntityId(n);
