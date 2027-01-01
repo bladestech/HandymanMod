@@ -30,6 +30,61 @@ public class Lab:IModApi {
         ModEvents.GameStartDone.RegisterHandler(Start);
         ModEvents.GameUpdate.RegisterHandler(Update);
     }
+    // A cabin with a deep porch around its open door. The porch is outdoors, and the door is two gaps however big the porch is.
+    void Porches(){
+        var from=new Vector3i(X+30,120,Z+20);var made=new List<Vector3i>();var stone=Block.GetBlockValue("concreteShapes:cube");
+        Action<int,int,int,bool> put=(x,y,z,on)=>{var p=from+new Vector3i(x,y,z);w.SetBlock(p,on?stone:BlockValue.Air,false,false);if(on)made.Add(p);};
+        for(int x=0;x<=6;x++)for(int y=0;y<=4;y++)for(int z=0;z<=6;z++)if(x==0 || y==0 || z==0 || x==6 || y==4 || z==6)put(x,y,z,true);
+        var vent=from+new Vector3i(3,2,3);
+        var shut=Climate.Explore(w,vent);
+        Check(shut.Cells.Count==75 && shut.Gaps==0,"closed cabin "+shut.Cells.Count+" m3, "+shut.Gaps+" gaps");
+        put(3,1,0,false);put(3,2,0,false);
+        var bare=Climate.Explore(w,vent);
+        Check(bare.Cells.Count==77 && bare.Gaps==2,"open door "+bare.Cells.Count+" m3, "+bare.Gaps+" gaps");
+        // A wide roof out front, 5 deep and 13 wide, with posts at the corners.
+        for(int x=-3;x<=9;x++)for(int z=-5;z<0;z++)put(x,4,z,true);
+        for(int y=1;y<4;y++){put(-3,y,-5,true);put(9,y,-5,true);}
+        var deep=Climate.Explore(w,vent);
+        Check(deep.Cells.Count==77 && deep.Gaps==2,"open door onto a deep porch "+deep.Cells.Count+" m3, "+deep.Gaps+" gaps");
+        Check(Climate.Explore(w,from+new Vector3i(3,2,-3)).Fault!=null,"a vent out on the porch is outdoors");
+        // A window as well, and a second door straight across: still one room.
+        put(0,2,3,false);put(3,1,6,false);put(3,2,6,false);
+        var airy=Climate.Explore(w,vent);
+        Check(airy.Fault==null && airy.Cells.Count==80 && airy.Gaps==5,"two doors and a window "+airy.Cells.Count+" m3, "+airy.Gaps+" gaps "+airy.Fault);
+        // Closing in the porch makes it part of the room.
+        for(int x=-3;x<=9;x++)for(int y=1;y<4;y++)put(x,y,-5,true);
+        for(int z=-4;z<0;z++)for(int y=1;y<4;y++){put(-3,y,z,true);put(9,y,z,true);}
+        for(int x=-3;x<=9;x++)for(int z=-5;z<0;z++)put(x,0,z,true);
+        for(int x=-3;x<=9;x++)if(x<0 || x>6)for(int y=1;y<4;y++)put(x,y,0,true);
+        var hall=Climate.Explore(w,vent);
+        Check(hall.Cells.Count==80+11*3*4 && hall.Gaps==3,"a walled porch joins the room "+hall.Cells.Count+" m3, "+hall.Gaps+" gaps");
+        foreach(var p in made)w.SetBlock(p,BlockValue.Air,false,false);
+    }
+    // A hall bigger than the old limit, the same hall past the new one, and how long the server needs to measure it.
+    void Big(){
+        var from=new Vector3i(X-20,120,Z-20);var made=new List<Vector3i>();var stone=Block.GetBlockValue("concreteShapes:cube");
+        Action<int,int,int> box=(x,y,z)=>{
+            for(int i=0;i<=x+1;i++)for(int j=0;j<=y+1;j++)for(int k=0;k<=z+1;k++)
+                if(i==0 || j==0 || k==0 || i==x+1 || j==y+1 || k==z+1){var p=from+new Vector3i(i,j,k);w.SetBlock(p,stone,false,false);made.Add(p);}
+        };
+        Check(w.GetChunkFromWorldPos(from)!=null && w.GetChunkFromWorldPos(from+new Vector3i(50,0,50))!=null,"ground for the big hall is loaded");
+        box(40,10,28);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        var s=Climate.Explore(w,from+new Vector3i(5,5,5));
+        double first=clock.Elapsed.TotalMilliseconds;
+        Check(s.Fault==null && s.Cells.Count==11200 && s.Gaps==0,"a sealed hall of 11,200 cubic metres is one room "+s.Cells.Count+" "+s.Fault);
+        clock.Restart();for(int i=0;i<10;i++)s=Climate.Explore(w,from+new Vector3i(5,5,5));
+        double ms=clock.Elapsed.TotalMilliseconds/10;
+        Debug.Log("[lab] measuring 11,200 cubic metres takes "+ms.ToString("0.0")+" ms, the first time "+first.ToString("0.0")+" ms");
+        Check(ms<40,"which is quick enough for a server");
+        foreach(var p in made)w.SetBlock(p,BlockValue.Air,false,false);made.Clear();
+        box(42,10,40);
+        clock.Restart();s=Climate.Explore(w,from+new Vector3i(5,5,5));ms=clock.Elapsed.TotalMilliseconds;
+        Debug.Log("[lab] giving up on a room past the limit takes "+ms.ToString("0.0")+" ms");
+        Check(ms<100,"also quick enough, once every few seconds");
+        Check(s.Fault!=null && s.Fault.Contains("12,000") && s.Cells.Count==0 && s.Tried>=12000,"past 12,000 it says so: "+s.Fault);
+        foreach(var p in made)w.SetBlock(p,BlockValue.Air,false,false);
+    }
     void Start(ref ModEvents.SGameStartDoneData d){
         w=GameManager.Instance.World;
         w.m_ChunkManager.AddChunkObserver(new Vector3(X,45,Z),false,6,-1);
@@ -339,7 +394,7 @@ public class Lab:IModApi {
         for(int x=X-1;x<=X+9;x++)for(int z=Z-5;z<=Z+4;z++)if(x>X+5 || z<Z-1){porch.Add(new Vector3i(x,Y+3,z));if(x<X+7 || z<Z-1)porch.Add(new Vector3i(x,Y-1,z));}
         foreach(var p in porch)Put(p,"concreteShapes:cube");
         Open(true);Look();
-        Check(Climate.Explore(w,ventA).Cells.Contains(pump),"the open door joins the porch to the room");
+        Check(!Climate.Explore(w,ventA).Cells.Contains(pump),"an open door does not make the porch part of the room");
         Check(Climate.Snag(Part(pump))!="Move it outdoors","a heat pump on the porch keeps running with the door open: "+(Climate.Snag(Part(pump))??"running"));
         Check(!Climate.Vented(w,new Vector3i(X+2,Y+1,Z+2)),"a unit in the room itself is still indoors");
         Open(false);
@@ -412,6 +467,7 @@ public class Lab:IModApi {
         Debug.Log("[lab] measuring a 75 cell room takes "+(clock.Elapsed.TotalMilliseconds/100).ToString("0.000")+" ms");
         clock.Restart();for(int i=0;i<1000;i++)Climate.Step(w,Book,1);
         Debug.Log("[lab] one climate step takes "+(clock.Elapsed.TotalMilliseconds/1000).ToString("0.000")+" ms");
+        Porches();Big();
         WeatherManager.forceTemperature=-100;
     }
 }

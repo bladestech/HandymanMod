@@ -80,9 +80,9 @@ namespace Handyman {
             d["g_state"]=grid==null?"NOT WIRED":v.GridUp?(t.OnGrid?"IN USE":"READY"):"NO POWER";
             d["g_state_rgb"]=grid==null?Idle:!v.GridUp?Bad:t.OnGrid?Good:"235,226,200";
             d["g_who"]=grid==null?"None":deal!=null?name(deal.OwnerId):Meter(grid)!=null?"No agreement":"Your own";
-            d["g_rate"]=grid==null?"None":deal==null?"Free":Panel.Hourly(deal.MicroCreditsPerWattTick)+" Dukes/h";
+            d["g_rate"]=grid==null?"None":deal==null?"Free":Panel.Fine(deal.MicroCreditsPerWattTick*UtilityBook.PerKwh)+" Dukes/kWh";
             d["g_today"]=(Today(b,t)/(double)UtilityBook.Unit).ToString("N0",CultureInfo.InvariantCulture)+" Dukes";
-            d["g_note"]=grid==null?"Wire your service meter to it":deal==null?"This side is not billed":"Rate is for a steady 500 W";
+            d["g_note"]=grid==null?"Wire your service meter to it":deal==null?"This side is not billed":deal.NewRate!=0?"New price waiting at your meter":"About "+Panel.Hourly(deal.MicroCreditsPerWattTick,load)+" Dukes an hour at this load";
             d["g_time"]=deal==null || !mine?"":Double.IsInfinity(Panel.Afford(b,deal))?"No limit":Panel.Span(Panel.Afford(b,deal)/load);
             // The path the power takes.
             bool viaHome=!t.OnGrid && lit,viaGrid=t.OnGrid && lit;

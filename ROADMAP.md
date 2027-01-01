@@ -42,10 +42,19 @@ Target PC V3.5.0 b16. Electricity comes first. The client asset pack for origina
 
 ## Open choices
 
-- Player companies are in scope. Wholesale markets and competing interconnected grids have no agreed rules yet.
+- A player can own several companies, each with its own Dukes. Companies cannot be each other's customers yet. Wholesale markets and competing interconnected grids have no agreed rules yet.
 - A quest reset can erase an installation. Decide whether sites become protected concessions or rely on service equipment outside the reset area.
 - Provisional rates use server power updates. Choose an in-world billing unit after measuring time scaling.
 - Company crews and admin control are built and pass server tests, but have not been tried with a second player. Decide how rental should work. Customer disconnection is settled: no Dukes, no power.
+
+## Selling power, still open
+
+Agree on the rules with the owner before building these, because they change how money moves.
+
+- Meters behind meters, so a landlord can bill each tenant. Today only the first meter on a line counts.
+- A daily connection fee for homes that keep the grid as backup.
+- Homes selling spare solar back to the grid.
+- Peak prices in the evening or in a cold snap.
 
 ## Ideas from EZvac and EZclimates
 

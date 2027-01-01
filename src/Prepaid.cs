@@ -34,12 +34,13 @@ namespace Handyman {
             Resume();
             return offered;
         }
-        public int Withdraw(string actor,int wanted){
-            var a=For(actor);
-            int all=(int)Math.Min(20000,a.Balance/Unit),take=Math.Min(wanted,all); // One stack at a time.
+        public int Withdraw(string actor,int wanted,string from=null){
+            var a=For(actor);var box=For(from??actor);
+            Require(Owns(box.Player,actor),"Only the owner can take Dukes out.");
+            int all=(int)Math.Min(20000,box.Balance/Unit),take=Math.Min(wanted,all); // One stack at a time.
             Require(a.Owed==0,"Your last Dukes are still on their way. Try again in a moment.");
             Require(take>0,"There are no whole Dukes to take out.");
-            a.Balance-=take*Unit;
+            box.Balance-=take*Unit;
             // Kept until the player's game says they arrived, so a lost connection never eats them.
             int was=a.Slip;
             do a.Slip=slips.Next(1,9000000);while(a.Slip==was);
@@ -75,13 +76,15 @@ namespace Handyman {
         // Nobody has to fill in a form before their first wire.
         public string Company(string actor,string player){
             var a=For(actor);
-            if(a.Company!=null)return a.Company;
+            if(a.Company==null)Found(actor,Suggest(player));
+            return a.Company;
+        }
+        public string Suggest(string player){
             string stem=Regex.Replace(player??"",@"[^A-Za-z0-9_-]","");
             if(stem.Length<2)stem="County";
             if(stem.Length>14)stem=stem.Substring(0,14);
             string name=stem+"-Power";
             for(int i=2;Taken(name);i++)name=stem+"-Power"+i;
-            Found(actor,name);
             return name;
         }
         bool Taken(string name){return Accounts.Any(o=>String.Equals(o.Company,name,StringComparison.OrdinalIgnoreCase));}

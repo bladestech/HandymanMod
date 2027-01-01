@@ -49,6 +49,11 @@ namespace Handyman {
             who.SendPackage(NetPackageManager.GetPackage<NetPackageChat>().Setup(EChatType.Global,-1,"Handyman | "+text,null,EMessageSender.Server,GeneratedTextManager.BbCodeSupportMode.NotSupported));
         }
 
+        // The one of this player's companies that made an agreement, otherwise the player.
+        static string Side(UtilityBook b,string actor,string number){
+            int n=Number(number);
+            return n<=b.Contracts.Count && b.Owns(b.Contracts[n-1].OwnerId,actor)?b.Contracts[n-1].OwnerId:actor;
+        }
         static int Number(string s){
             int n;
             if(!int.TryParse(s,out n)||n<1)throw new InvalidOperationException("Use a positive whole number.");
@@ -73,7 +78,7 @@ namespace Handyman {
             return result;
         }
         static string Details(UtilityBook b,ServiceAgreement c){
-            return "#"+c.Number+" "+b.For(c.OwnerId).Company+" at "+c.MeterId+" "+c.Status+" | "+c.MicroCreditsPerWattTick+" Dukes per million W-updates | "+c.TotalDeliveredWattTicks+" W-updates | paid "+UtilityBook.Credits(c.TotalMicroCredits)+(c.LimitMicroCredits>0?" of "+UtilityBook.Credits(c.LimitMicroCredits):"")+(c.EndReason==null?"":" | "+c.EndReason);
+            return "#"+c.Number+" "+b.For(c.OwnerId).Company+" at "+c.MeterId+" "+c.Status+" | "+UtilityBook.Priced(c.MicroCreditsPerWattTick)+(c.NewRate==0?"":", asks "+UtilityBook.Priced(c.NewRate))+" | "+c.TotalDeliveredWattTicks+" W-updates | paid "+UtilityBook.Credits(c.TotalMicroCredits)+(c.LimitMicroCredits>0?" of "+UtilityBook.Credits(c.LimitMicroCredits):"")+(c.EndReason==null?"":" | "+c.EndReason);
         }
         internal static ModEvents.EModEventResult Chat(ref ModEvents.SChatMessageData data) {
             string msg=(data.Message??"").Trim();
@@ -162,9 +167,16 @@ namespace Handyman {
                 string op=args.Length>1?args[1].ToLowerInvariant():"panel";
                 if(op=="panel"){who.Show("company");return;}
                 string result;
-                if(op=="company" && args.Length==3){
-                    if(b.For(actor).Company==null)b.Found(actor,args[2]);else b.Rename(actor,args[2]);
-                    result="Your company is now "+args[2]+".";
+                if(op=="company" && args.Length>=3){
+                    string title=String.Join(" ",args.Skip(2).ToArray()),seat=b.Seat(actor);
+                    if(b.For(seat).Company==null)b.Found(seat,title);else b.Rename(seat,title);
+                    result="Your company is now "+title+".";
+                }else if(op=="newcompany" && args.Length>=3){
+                    string title=String.Join(" ",args.Skip(2).ToArray());
+                    b.Start(actor,title);
+                    result=title+" is open for business.";
+                }else if(op=="companies"){
+                    result=String.Join(" | ",b.Companies(actor).Take(12).Select(a=>(a.Company??"Personal")+", "+UtilityBook.Credits(a.Balance)+" Dukes").ToArray());
                 }else if(op=="account"){
                     var a=b.For(actor);
                     result="Your player number is "+who.Number+". "+(a.Company??"Personal")+" | "+UtilityBook.Credits(a.Balance)+" Dukes paid in.";
@@ -190,13 +202,13 @@ namespace Handyman {
                     result=PlantOperations.Summary(b,Crew.Named(b,actor,args[2]),args[2]);
                 }else if(op=="inspect"){
                     var world=GameManager.Instance.World;
-                    result=StationWork.Inspect(b,b.Placer(actor),world,who.Position());
+                    result=StationWork.Inspect(b,b.Boss(actor)??b.Seat(actor),world,who.Position());
                     HandymanMod.Flush();
                 }else if(op=="commission"){
-                    result=StationWork.Commission(b,b.Placer(actor),Near(who,true));
+                    result=StationWork.Commission(b,b.Boss(actor)??b.Seat(actor),Near(who,true));
                     HandymanMod.Flush();
                 }else if(op=="site"){
-                    result=StationWork.Status(b,b.Placer(actor),args.Length==3?Number(args[2]):1);
+                    result=StationWork.Status(b,b.Boss(actor)??b.Seat(actor),args.Length==3?Number(args[2]):1);
                 }else if(op=="survey"){
                     var world=GameManager.Instance.World;
                     result=Reports.Survey(world,who.Position());
@@ -207,33 +219,40 @@ namespace Handyman {
                     var node=PowerManager.Instance.GetPowerItemByWorldPos(p);
                     result=HandymanMod.Key(p)+" | "+SourceTick.Reading(node)+" | "+HandymanMod.Total(p)+" W-updates drawn, "+HandymanMod.Loss(p)+" unbilled from partial loads.";
                 }else if(op=="usage" && args.Length==3){
-                    var c=b.Get(actor,Number(args[2]));
+                    var c=b.Get(Side(b,actor,args[2]),Number(args[2]));
                     if(c.Status==ServiceAgreementStatus.Cancelled)throw new InvalidOperationException("Agreement closed. Use /hm show for past charges.");
                     result="#"+c.Number+" "+c.Status+" | "+SourceTick.Reading(HandymanMod.MeterNode(c.MeterId),c.MicroCreditsPerWattTick);
                 }else if(op=="offer" && args.Length==4){
                     var target=who.Find(Number(args[2]));
                     if(target==null || target.Id==null)throw new InvalidOperationException("Customer must be online. Ask for their /hm account number.");
-                    b.Company(actor,who.Name);
-                    var c=b.Offer(actor,target.Id.CombinedString,HandymanMod.Key(Near(who)),Number(args[3]));
+                    string spot=HandymanMod.Key(Near(who)),seller=b.Owns(b.Installer(spot),actor)?b.Installer(spot):actor;
+                    b.Company(seller,who.Name);
+                    var c=b.Offer(seller,target.Id.CombinedString,spot,UtilityBook.Rate(Number(args[3])));
                     HandymanMod.Flush();
                     if(HandymanMod.Book==null)throw new InvalidOperationException("Server save failed. Accounting suspended.");
                     target.Send(Details(b,c)+". /hm usage "+c.Number+", /hm accept "+c.Number+" [limit] or /hm cancel "+c.Number);
                     result="Offered "+Details(b,c);
+                }else if((op=="price" || op=="agree") && args.Length==4){
+                    int id=Number(args[2]),rate=UtilityBook.Rate(Number(args[3]));
+                    string side=Side(b,actor,args[2]);
+                    if(op=="price")b.Reprice(side,id,rate);else b.Answer(actor,id,rate,true);
+                    result=Details(b,b.Get(side,id));
                 }else if(op=="statement"){
-                    result=b.Statement(actor);
+                    result=b.Statement(b.Seat(actor));
                 }else if(op=="list" && args.Length<=3){
-                    result=b.Page(actor,args.Length==3?Number(args[2]):1);
+                    result=b.Page(b.Seat(actor),args.Length==3?Number(args[2]):1);
                 }else if((op=="accept" || op=="cancel" || op=="show") && (args.Length==3 || (op=="accept" && args.Length==4))){
                     int id=Number(args[2]);
                     if(op=="accept")b.Accept(actor,id,args.Length==4?(int?)Number(args[3]):null);
-                    if(op=="cancel")b.Cancel(actor,id);
-                    result=Details(b,b.Get(actor,id));
+                    string side=Side(b,actor,args[2]);
+                    if(op=="cancel")b.Cancel(side,id);
+                    result=Details(b,b.Get(side,id));
                 }else{
-                    who.Send("/hm account | statement | company <name> | offer <player number> <rate 1-100> | list | show, usage, accept or cancel <number>. Payments are in Dukes. The screens do all of this too.");
+                    who.Send("/hm account | statement | company <name> | newcompany <name> | companies | offer <player number> <Dukes per kWh> | price or agree <number> <Dukes per kWh> | list | show, usage, accept or cancel <number>. Payments are in Dukes. The screens do all of this too.");
                     who.Send("/hm plants | bind <name> | unbind | plant <name> | bank <name> <number> | plan <name> <loads>");
                     result="/hm survey | inspect | commission | site | meter | trace";
                 }
-                if(op=="accept" || op=="cancel" || op=="company")HandymanMod.Flush();
+                if(op=="accept" || op=="cancel" || op=="company" || op=="newcompany" || op=="price" || op=="agree")HandymanMod.Flush();
                 if(HandymanMod.Book==null)who.Send("Server save failed. Accounting suspended.");
                 else who.Send(result);
             }catch(InvalidOperationException e){who.Send(e.Message);}

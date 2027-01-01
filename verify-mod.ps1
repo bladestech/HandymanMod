@@ -1,4 +1,4 @@
-param([string]$Integration='alpha5',[string]$New='',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Kitchen='kitchen1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1',[string]$Crew='crew1')
+param([string]$Integration='alpha5',[string]$New='',[string]$Dynamic='dynamic16',[string]$Survey='survey3',[string]$Reset='reset3',[string]$Shared='shared1',[string]$Pool='pool1',[string]$Kitchen='kitchen1',[string]$Models='models1',[string]$Screens='screens1',[string]$Show='show1',[string]$Breakers='breakers1',[string]$Climate='climate1',[string]$Manager='manager1',[string]$Transfer='transfer1',[string]$Chain='chain1',[string]$Crew='crew1')
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 function Get-LabEvidence([string]$trial,[int]$count,[string]$save='HandymanAlphaLab'){
@@ -25,13 +25,18 @@ $plant=Get-LabEvidence $Pool 2
 $trips=Get-LabEvidence $Breakers 2
 $rooms=Get-LabEvidence $Climate 2
 $app=Get-LabEvidence $Manager 1
+if((Get-LabEvidence $Models 1) -notcontains '[lab] ok every placed machine has its own finish'){throw 'Finishes get mixed up when placed'}
 $cold=Get-LabEvidence $Kitchen 2
 foreach($line in 'both plug themselves in','a freezer loses nothing','food spoils in a warm fridge','the owner hears about both once','moving the clock spoils nothing','turned off, nothing spoils','plugs survive a restart','the food is still there'){
     if($cold -notcontains "[lab] ok $line"){throw "Kitchen: $line"}
 }
-$staff=Get-LabEvidence $Crew 2
-foreach($line in "the crew's machines and meter belong to the company",'the crew gets the controls, strangers do not','the crew can switch a meter but not price it','an admin sells for the company and can still sign up','what they built stays with the company'){
+$staff=Get-LabEvidence $Crew 3
+foreach($line in "the crew's machines and meter belong to the company",'the crew gets the controls, strangers do not','the crew can switch a meter but not price it','an admin sells for the company and can still sign up','what they built stays with the company','and the plant runs','you are not your own customer','the whole plant changed hands','a company with a plant cannot close','after a restart the machines still belong to their company'){
     if($staff -notcontains "[lab] ok $line"){throw "Crew: $line"}
+}
+$long=Get-LabEvidence $Chain 2
+foreach($line in 'the house layout reads right for 20,000 updates, panel first','500 more changes after the restart'){
+    if($long -notcontains "[lab] ok $line"){throw "Chain: $line"}
 }
 $swap=Get-LabEvidence $Transfer 2
 # The same tests again, with every machine placed as its factory-new twin.

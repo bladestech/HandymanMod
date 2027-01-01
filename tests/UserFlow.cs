@@ -48,10 +48,10 @@ public partial class Lab {
         string key=HandymanMod.Key(P(1));
         book.Cancel("testBuyer",1);
         book.Placed(key,seller.Id.CombinedString);
-        seller.Run("offer 20 101","1 to 100");
-        seller.Run("offer 20 7","Offered");
+        seller.Run("offer 20 2251","23 to 2250");seller.Run("offer 20 5","23 to 2250");
+        seller.Run("offer 20 157","157.5 Dukes per kWh");
         var number=book.Contracts.Count;
-        Check(buyer.last.Contains("SunCurrent") && buyer.last.Contains("7 Dukes"),"customer receives offer");
+        Check(buyer.last.Contains("SunCurrent") && buyer.last.Contains("157.5 Dukes"),"customer receives offer");
         stranger.Run("show "+number,"Private agreement");
         stranger.Run("usage "+number,"Private agreement");
         buyer.Run("usage "+number,"0.049 Dukes per 1000 updates");

@@ -38,7 +38,11 @@ namespace Handyman {
         public static string Commission(UtilityBook book,string actor,Vector3i pos){
             var g=PowerManager.Instance.GetPowerItemByWorldPos(pos) as PowerGenerator;
             var te=g==null?null:g.TileEntity as TileEntityPowerSource;
-            if(te==null || PlantOperations.OwnerOf(te)!=actor)throw new InvalidOperationException("Stand beside your industrial bank or switchboard.");
+            string owner=te==null?null:PlantOperations.OwnerOf(te);
+            if(!book.Kin(actor,owner))throw new InvalidOperationException("Stand beside your industrial bank or switchboard.");
+            // The company that runs the machine gets the credit, whichever one filed the report.
+            foreach(var p in book.Projects)if(p.Unit==null && p.Owner!=owner && book.Kin(p.Owner,owner) && !book.Projects.Any(o=>o.Owner==owner && o.Site==p.Site))p.Owner=owner;
+            actor=owner;
             var site=book.Candidate(actor,pos.x,pos.y,pos.z);
             if(!site.ClearOfReset(pos.x,pos.z))throw new InvalidOperationException("Part of this machine sits in a reset chunk. Move it at least one block farther out.");
             if(!Live(book,actor,g,site))throw new InvalidOperationException("Fuel and run the bank. Wire it directly to your meter with a powered load outside reset chunks.");
@@ -47,7 +51,7 @@ namespace Handyman {
         }
         // One button for the whole job: inspect first, then report the machine that took over.
         public static string Next(UtilityBook book,string actor,string name,World world,Vector3 player){
-            var open=book.Projects.FirstOrDefault(p=>p.Owner==actor && p.Unit==null);
+            var open=book.Projects.FirstOrDefault(p=>book.Kin(p.Owner,actor) && p.Unit==null);
             if(open==null){book.Company(actor,name);Inspect(book,actor,world,player);return "Restart recorded. Now build a fuelled generator or switchboard outside, wired to a meter that feeds something, and press this again beside it.";}
             var near=PowerManager.Instance.PowerSources.Where(s=>(HandymanMod.Worn(s.BlockID)==HandymanMod.GeneratorBlock || PlantPool.IsBoard(s)) && Vector3.Distance(s.Position.ToVector3(),player)<8).OrderBy(s=>Vector3.Distance(s.Position.ToVector3(),player)).FirstOrDefault();
             if(near==null)throw new InvalidOperationException("Stand beside the generator or switchboard that powers "+open.Site+".");
@@ -55,15 +59,15 @@ namespace Handyman {
             return "Station back in service. Well done.";
         }
         public static string Status(UtilityBook book,string actor,int number){
-            var projects=book.Projects.Where(project=>project.Owner==actor).ToList();
+            var projects=book.Projects.Where(project=>book.Kin(project.Owner,actor)).ToList();
             if(projects.Count==0)return "No inspections yet. Find a restarted generator at an electric company and use /hm inspect.";
             if(number<1 || number>projects.Count)throw new InvalidOperationException("Use /hm site 1 through "+projects.Count+".");
             var r=projects[number-1];
             string state="inspection recorded, waiting for bank";
             if(r.Unit!=null){
-                var unit=book.Units.FirstOrDefault(u=>u.Owner==actor && HandymanMod.Key(new Vector3i(u.X,u.Y,u.Z))==r.Unit);
+                var unit=book.Units.FirstOrDefault(u=>u.Owner==r.Owner && HandymanMod.Key(new Vector3i(u.X,u.Y,u.Z))==r.Unit);
                 var g=unit==null?null:PowerManager.Instance.GetPowerItemByWorldPos(new Vector3i(unit.X,unit.Y,unit.Z)) as PowerGenerator;
-                state=r.Unit+(Live(book,actor,g,r)?" serving":" offline");
+                state=r.Unit+(Live(book,r.Owner,g,r)?" serving":" offline");
             }
             return number+"/"+projects.Count+" "+r.Site+" | "+state;
         }

@@ -145,9 +145,11 @@ public class Tour:IModApi {
         if(only=="skills"){yield return Skills(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="switch"){yield return Switch(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="kitchen"){yield return Kitchen(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
+        if(only=="finish"){yield return Finishes(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="again"){yield return Again(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="wires"){yield return Wires(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="corner")yield return Corner(me);
+        if(only=="storm"){yield return Storm(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only.Contains("snow")){yield return Winter(me);Debug.Log("[tour] PASS");Application.Quit();yield break;}
         if(only=="" || System.Text.RegularExpressions.Regex.IsMatch("w_weather",only))yield return Weather(me);
         // One of everything on the belt and in the bag, to check the icons.
@@ -244,6 +246,81 @@ public class Tour:IModApi {
         Debug.Log("[tour] summer white "+Handyman.Ground.Shown.ToString("0.00")+" frost "+Handyman.Frost.Shown.ToString("0.00")+" temperature "+WeatherManager.Instance.GetCurrentTemperatureValue().ToString("0.0"));
         yield return Shoot("s5_summer");
     }
+    IEnumerator Frames(string name){
+        int n=Time.frameCount;float t=Time.realtimeSinceStartup;
+        yield return new WaitForSecondsRealtime(4);
+        Debug.Log("[tour] "+name+" "+((Time.frameCount-n)/(Time.realtimeSinceStartup-t)).ToString("0")+" frames a second, rain "+Handyman.Storms.Rain.ToString("0.00")+" snow "+Handyman.Storms.Snow.ToString("0.00")+" inside "+Handyman.Storms.Inside.ToString("0.00")+" fog "+SkyManager.GetFogDensity().ToString("0.00"));
+    }
+    // Every frame for a few seconds at an even 30 a second, for a clip.
+    IEnumerator Film(string name,int frames,Action<int> each){
+        string folder=Path.Combine(dir,name);Directory.CreateDirectory(folder);
+        Time.captureFramerate=30;
+        for(int i=0;i<frames;i++){
+            if(each!=null)each(i);
+            yield return new WaitForEndOfFrame();
+            var t=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder,i.ToString("000")+".jpg"),ImageConversion.EncodeToJPG(t,88));
+            UnityEngine.Object.Destroy(t);
+        }
+        Time.captureFramerate=0;
+        Debug.Log("[tour] filmed "+name);
+    }
+    // The same place in the game's own storm and in ours.
+    IEnumerator Storm(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;var run=SingletonMonoBehaviour<SdtdConsole>.Instance;
+        QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
+        w.SetTime(57000);WeatherManager.forceTemperature=-100;
+        var at=new Vector3i(-909,200,-465);
+        for(int i=0;i<25;i++){me.SetPosition(at.ToVector3(),true);yield return new WaitForSecondsRealtime(1);}
+        int land=w.GetTerrainHeight(at.x,at.z);var eye=new Vector3(at.x,land+2.6f,at.z);
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int y=0;y<=4;y++){var p=new Vector3i(at.x+x,land+y,at.z+z);if(w.GetBlock(p).Block.GetBlockName()=="concreteShapes:cube")w.SetBlock(p,BlockValue.Air,true,true);} // Left by an earlier run.
+        yield return Stand(me,eye,eye+new Vector3(30,2,30));
+        run.ExecuteSync("hmseason summer",null);yield return new WaitForSecondsRealtime(4);
+        yield return Frames("calm");yield return Shoot("t0_calm");
+        var m=WeatherManager.Instance;
+        foreach(var q in new[]{0,2}){
+            Handyman.Storms.Quality=q;
+            m.ForceWeather("storm",900);yield return new WaitForSecondsRealtime(q==0?32:14);
+            yield return Frames(q==0?"stock thunderstorm":"our thunderstorm");
+            yield return Shoot(q==0?"t1_rain_stock":"t2_rain_a");
+        }
+        foreach(var p in new[]{m.rainParticleSys,m.snowData.rootParticleSys,m.snowData.nearParticleSys,m.snowData.topParticleSys,m.snowData.farParticleSys}.Concat(UnityEngine.Object.FindObjectsOfType<ParticleSystem>().Where(x=>x.name.StartsWith("hmStorm"))))Debug.Log("[tour] system "+Handyman.Storms.Describe(p));
+        yield return new WaitForSecondsRealtime(3);yield return Shoot("t2_rain_b");
+        yield return Film("rain",300,i=>{if(i==60)Handyman.Storms.Strike(me,300,52);if(i==190)Handyman.Storms.Strike(me,900,30);});
+        Debug.Log("[tour] camera reach "+me.playerCamera.farClipPlane);
+        foreach(float far in new[]{160f,500f,1000f}){
+            Handyman.Storms.Strike(me,far,45);yield return null;yield return null;
+            yield return Shoot("t3_bolt"+(int)far);yield return new WaitForSecondsRealtime(2);
+        }
+        foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && q.clip.name.StartsWith("hm:"))Debug.Log("[tour] heard "+q.clip.name+" at "+q.volume.ToString("0.00"));
+        // A plain shelter, open to the front.
+        var stone=Block.GetBlockValue("concreteShapes:cube");var made=new System.Collections.Generic.List<Vector3i>();
+        int fx=at.x,fz=at.z;
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int y=0;y<=4;y++)if(y==0 || y==4 || x==-3 || z==-3 || x==3 && z<2){var p=new Vector3i(fx+x,land+y,fz+z);w.SetBlock(p,stone,true,true);made.Add(p);}
+        yield return new WaitForSecondsRealtime(4);
+        var inside=new Vector3(fx-1,land+2.6f,fz-1);
+        yield return Stand(me,inside,inside+new Vector3(10,0,12));yield return new WaitForSecondsRealtime(5);
+        yield return Frames("under a roof");yield return Shoot("t4_roof_rain");
+        foreach(var q in UnityEngine.Object.FindObjectsOfType<AudioSource>())if(q.isPlaying && q.clip!=null && q.clip.name.StartsWith("hm:"))Debug.Log("[tour] indoors "+q.clip.name+" at "+q.volume.ToString("0.00"));
+        foreach(var q in new[]{0,2}){
+            Handyman.Storms.Quality=q;
+            if(q==0){run.ExecuteSync("hmseason winter",null);m.ForceWeather("storm",900);yield return new WaitForSecondsRealtime(36);}
+            yield return new WaitForSecondsRealtime(q==0?0:14);
+            if(q>0){yield return Frames("blizzard under a roof");yield return Shoot("t5_roof_snow");}
+            {int hx=at.x-9,hz=at.z-9;var high=new Vector3(hx,w.GetTerrainHeight(hx,hz)+2.6f,hz);yield return Stand(me,high,high+new Vector3(-30,1,30));}yield return new WaitForSecondsRealtime(3);
+            yield return Frames(q==0?"stock snowstorm":"our snowstorm");yield return Shoot(q==0?"t6_snow_stock":"t7_snow_a");
+            if(q==0){yield return Stand(me,inside,inside+new Vector3(10,0,12));}
+        }
+        yield return new WaitForSecondsRealtime(7);yield return Shoot("t7_snow_b");
+        yield return new WaitForSecondsRealtime(7);yield return Shoot("t7_snow_c");
+        yield return Film("snow",300,null);
+        foreach(var b in m.biomeWeather)if(b.biomeDefinition.m_sBiomeName=="pine_forest")Debug.Log("[tour] forest rain "+b.rainParam.value.ToString("0.00")+" snow "+b.snowFallParam.value.ToString("0.00"));
+        m.ForceWeather("default",900);yield return new WaitForSecondsRealtime(25);
+        Debug.Log("[tour] after the storm rain "+Handyman.Storms.Rain+" snow "+Handyman.Storms.Snow+" leftovers "+UnityEngine.Object.FindObjectsOfType<ParticleSystem>().Count(x=>x.name.StartsWith("hmStorm")));
+        yield return Shoot("t8_after");
+        foreach(var p in made)w.SetBlock(p,BlockValue.Air,true,true);
+        yield return new WaitForSecondsRealtime(2);
+    }
     // Uses the duct tool the way a player does: hold it, aim, click.
     IEnumerator Tool(EntityPlayerLocal me){
         me.inventory.SetItem(1,new ItemStack(ItemClass.GetItem("hmDuctTool"),1));
@@ -325,6 +402,32 @@ public class Tour:IModApi {
         }
         Application.logMessageReceived-=count;
         Debug.Log("[tour] again finished, errors "+errors);
+    }
+    // Every machine placed in both finishes, worn in front and factory-new behind it.
+    IEnumerator Finishes(EntityPlayerLocal me){
+        var w=GameManager.Instance.World;w.SetTime(11000);
+        var names=new[]{"hmIndustrialGenerator","hmSwitchboard","hmGridBattery","hmFurnace","hmHeatPump","hmAirConditioner","hmFridge","hmFreezer","hmServiceMeter","hmBreakerPanel","hmTransferSwitch","hmThermostat","hmVent","hmOutlet","hmBulkheadLight","hmYardLight","hmHighBayLight","hmGridSolar","hmTransmissionPole"};
+        yield return Stand(me,At(38,7,-29),At(38,0,-20));
+        Func<Vector3i,string> look=p=>{
+            var data=((Chunk)w.GetChunkFromWorldPos(p)).GetBlockEntity(p);
+            if(data==null || data.transform==null)return "no model";
+            return String.Join("/",data.transform.GetComponentsInChildren<MeshRenderer>(true).SelectMany(q=>q.sharedMaterials).Where(m=>m!=null && System.Text.RegularExpressions.Regex.IsMatch(m.name,"^hm[A-Z]+[0-9]+")).Select(m=>m.name).Distinct().ToArray());
+        };
+        int wrong=0;
+        for(int from=0;from<names.Length;from+=6){
+            var batch=names.Skip(from).Take(6).ToArray();
+            for(int i=0;i<batch.Length;i++)for(int k=0;k<2;k++)w.SetBlockRPC(new BlockValueRef(o+new Vector3i(28+i*4,1,-23+k*4)),Block.GetBlockValue(batch[i]+(k==1?"New":"")));
+            yield return new WaitForSecondsRealtime(5);
+            for(int i=0;i<batch.Length;i++){
+                string a=look(o+new Vector3i(28+i*4,1,-23)),b=look(o+new Vector3i(28+i*4,1,-19));
+                bool ok=a!="" && !a.Contains("_new") && b==a+"_new";if(!ok)wrong++;
+                Debug.Log("[tour] "+batch[i]+": worn "+a+", new "+b+(ok?"":" WRONG"));
+            }
+            yield return Shoot("f_"+from/6);
+            for(int i=0;i<batch.Length;i++)for(int k=0;k<2;k++)w.SetBlockRPC(new BlockValueRef(o+new Vector3i(28+i*4,1,-23+k*4)),BlockValue.Air);
+            yield return new WaitForSecondsRealtime(2);
+        }
+        Debug.Log("[tour] finishes wrong "+wrong);
     }
     // The cabin's kitchen the way its owner meets it: look, read the prompt, open the fridge, pick some food.
     IEnumerator Kitchen(EntityPlayerLocal me){

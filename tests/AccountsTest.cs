@@ -114,13 +114,15 @@ class AccountsTest {
         checks+=PoolCases.Run();
         checks+=BreakerCases.Run(path+".breakers");
         checks+=PrepaidCases.Run(path+".prepaid");
+        checks+=PriceCases.Run(path+".prices");
         checks+=CrewCases.Run(path+".crew");
+        checks+=CompanyCases.Run(path+".co");
         checks+=NetCases.Run();
         checks+=LinkCases.Run(path+".links");
         checks+=TransferCases.Run(path+".transfer");
         checks+=ClimateCases.Run(path+".climate");ClimateEdgeCases.Run();
             checks+=DuctCases.Run();
-            checks+=SeasonCases.Run();
+            checks+=SeasonCases.Run();checks+=StormCases.Run();
             checks+=ColdCases.Run(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)));
         Console.WriteLine("Passed "+checks+" checks.");
     }

@@ -70,12 +70,35 @@ public static class ClimateEdgeCases {
 
     // --- Huge and tiny rooms ---
 
+    // Whole minutes until the room is pleasant, or 999.
+    static int Minutes(Room r, int furnaces) {
+        var units = new ClimateUnit[furnaces];
+        for (int i = 0; i < furnaces; i++) units[i] = Unit(ClimateMath.Furnace, true);
+        int now = 0;
+        for (int t = 0; t < 7200; t++) {
+            now = ClimateMath.Plan(0, 70, now, new[] { r }, units);
+            double sum = 0; foreach (var u in units) sum += u.Output;
+            ClimateMath.Drift(r, ClimateMath.Share(sum, 70, new[] { r })[0], 1);
+            if (ClimateMath.Pleasant(r.Heat)) return (t + 59) / 60;
+        }
+        return 999;
+    }
     static void HugeRoom_AtLimitHoldsWithEnoughVents() {
-        // 25 x 4 x 15 = 1500 cells (ClimateMath.RoomLimit), 1070 wall faces.
+        // One furnace carries the standard 4,000 cubic metres, even in hard frost.
+        Room big = Box(40, 5, 20, 12, 22, 0, 2);
+        Check(big.Cells == ClimateMath.Large, "standard size");
+        int warm = Minutes(big, 1);
+        Check(warm > 2 && warm <= 15, "4,000 cubic metres, one furnace, hard frost: " + warm + " min");
+        Console.WriteLine("4,000 m3 at 12 F: pleasant after " + warm + " min with one furnace");
+        // Past that the time follows the size, and more units win it back.
+        int mild = Minutes(Box(40, 5, 20, 45, 45, 0, 6), 1), slow = Minutes(Box(80, 5, 20, 45, 45, 0, 6), 1), helped = Minutes(Box(80, 5, 20, 45, 45, 0, 6), 2);
+        Console.WriteLine("At 45 F: 4,000 m3 " + mild + " min, 8,000 m3 " + slow + " min, with a second furnace " + helped + " min");
+        Check(slow >= mild * 1.8 && helped <= mild * 1.3, "bigger is slower, units make up for it");
+        double last = 0;
+        for (int n = 1; n <= ClimateMath.RoomLimit; n += 7) { double m = ClimateMath.Mass(Box(n, 1, 1, 0, 0, 0, 1)); Check(m >= last - 1e-9, "more room never gets easier"); last = m; }
         Room hall = Box(25, 4, 15, 12, 22, 0, 2);
-        Check(hall.Cells == ClimateMath.RoomLimit, "hall size matches RoomLimit");
-        int needed = ClimateMath.VentsNeeded(hall.Walls, hall.Gaps, hall.Outside, 70);
-        Check(needed == 2, "expected 2 vents for 1500-cell hall in hard frost, got " + needed);
+        int needed = ClimateMath.VentsNeeded(hall.Walls, hall.Gaps, hall.Outside, 70, hall.Cells);
+        Check(needed == 1, "expected 1 vent for 1500-cell hall in hard frost, got " + needed);
         ClimateUnit[] units = new[] { Unit(ClimateMath.Furnace, true), Unit(ClimateMath.Furnace, true) };
         StepAll(0, 70, 0, new[] { hall }, units, 3600);
         Check(Finite(hall.Heat) && Math.Abs(hall.Heat - 70) < 2.5,
@@ -83,7 +106,7 @@ public static class ClimateEdgeCases {
     }
 
     static void HugeRoom_SingleVentCapped() {
-        Room hall = Box(25, 4, 15, 12, 22, 0, 1);
+        Room hall = Box(80, 5, 20, 12, 22, 0, 1);
         ClimateUnit[] units = new[] { Unit(ClimateMath.Furnace, true), Unit(ClimateMath.Furnace, true) };
         int now = 0;
         for (int t = 0; t < 2400; t++) {
@@ -96,7 +119,7 @@ public static class ClimateEdgeCases {
             ClimateMath.Drift(hall, share[0], 1);
         }
         Check(Finite(hall.Heat) && hall.Heat < 55,
-            "1500-cell hall with 1 vent should not reach 70 F in hard frost, got " + hall.Heat);
+            "8000-cell hall with 1 vent should not reach 70 F in hard frost, got " + hall.Heat);
     }
 
     static void TinyRoom_AutoModeDoesNotFightItself() {

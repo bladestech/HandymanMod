@@ -33,6 +33,7 @@ public class IconsLab:IModApi {
             var get=typeof(GridModels).GetMethod("Get",Any);
             var props=Block.GetBlockValue("hmServiceMeter").Block.Properties;
             foreach(var i in new[]{new[]{"GC1","hmGridCell"},new[]{"LT1","hmLineTool"},new[]{"DT1","hmDuctTool"}})Shot((Transform)get.Invoke(null,new object[]{i[0],props}),i[1],x+=60);
+            if(File.Exists(Path.Combine(File.ReadAllText(Path.Combine(dir,"icons.txt")).Trim(),"LG1.glb")))Logo(n=>(Transform)get.Invoke(null,new object[]{n,props}),x+60);
             int shown=0;
             foreach(var i in ItemClass.list){
                 if(i==null || !i.GetItemName().StartsWith("hm",StringComparison.Ordinal))continue;
@@ -56,6 +57,39 @@ public class IconsLab:IModApi {
         for(int f=0;f<6;f++)for(int j=0;j<16;j++)for(int i=0;i<16;i++){float up=f==2?1:f==3?-1:(7.5f-j)/8f;sky.SetPixel((CubemapFace)f,i,j,Color.Lerp(new Color(.34f,.32f,.30f),new Color(.56f,.60f,.66f),up*.5f+.5f));}
         sky.Apply(true);
         RenderSettings.defaultReflectionMode=UnityEngine.Rendering.DefaultReflectionMode.Custom;RenderSettings.customReflection=sky;
+    }
+    // The logo is photographed too: the H alone for icons, then the whole name.
+    void Logo(Func<string,Transform> get,float x){
+        foreach(var l in UnityEngine.Object.FindObjectsOfType<Light>())if(l.type==LightType.Directional && l.cullingMask==1<<31){
+            bool key=l.shadows!=LightShadows.None;
+            l.transform.rotation=Quaternion.Euler(key?new Vector3(42,212,0):new Vector3(10,130,0));l.intensity=key?1.15f:.38f;
+        }
+        foreach(bool whole in new[]{false,true}){
+            var go=new GameObject("logo").transform;go.position=new Vector3(x-=200,1500,0);
+            foreach(var n in whole?new[]{"LG1","LG2"}:new[]{"LG1"}){
+                var part=UnityEngine.Object.Instantiate(get(n),go);part.localPosition=Vector3.zero;part.gameObject.SetActive(true);
+            }
+            foreach(var t in go.GetComponentsInChildren<Transform>(true)){t.gameObject.layer=31;t.gameObject.SetActive(true);}
+            var box=new Bounds();bool any=false;
+            foreach(var r in go.GetComponentsInChildren<MeshRenderer>()){if(any)box.Encapsulate(r.bounds);else box=r.bounds;any=true;}
+            Debug.Log("[lab] logo bounds "+box);
+            var way=(whole?new Vector3(.10f,.10f,1):new Vector3(.26f,.17f,1)).normalized;
+            var cam=new GameObject("cam").AddComponent<Camera>();
+            cam.cullingMask=1<<31;cam.clearFlags=CameraClearFlags.SolidColor;cam.nearClipPlane=.1f;cam.farClipPlane=80;cam.allowHDR=false;
+            cam.orthographic=true;cam.orthographicSize=whole?.66f:.62f;
+            cam.transform.position=box.center+way*20;cam.transform.rotation=Quaternion.LookRotation(-way);
+            int h=whole?1024:2048,w=whole?6144:2048;
+            // The plain letters are taken without cast shadows as well. Across six metres those leave a hard edge.
+            foreach(bool soft in whole?new[]{false,true}:new[]{false})foreach(bool white in new[]{false,true}){
+                foreach(var l in UnityEngine.Object.FindObjectsOfType<Light>())if(l.cullingMask==1<<31 && l.intensity>1)l.shadows=soft?LightShadows.None:LightShadows.Soft;
+                cam.backgroundColor=white?Color.white:Color.black;
+                var rt=new RenderTexture(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){antiAliasing=8};
+                cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
+                var tex=new Texture2D(w,h,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,w,h),0,0);tex.Apply();
+                File.WriteAllBytes(Path.Combine(dir,(whole?soft?"logo_flat":"logo_name":"logo_mark")+(white?"_white":"_black")+".png"),ImageConversion.EncodeToPNG(tex));
+            }
+            cam.gameObject.SetActive(false);go.gameObject.SetActive(false);
+        }
     }
     void Shot(Transform prefab,string id,float x){
         string n=id.EndsWith("New",StringComparison.Ordinal)?id.Substring(0,id.Length-3):id;

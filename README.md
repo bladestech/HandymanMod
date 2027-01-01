@@ -1,4 +1,4 @@
-# Handyman Mod
+<h1><img src="art/logo/name.png" alt="Handyman Mod" width="720"></h1>
 
 Build the power company, then survive the winter. Handyman is a free mod for **7 Days to Die** on Windows PC (V3.5.0 b16).
 
@@ -9,7 +9,7 @@ Build the power company, then survive the winter. Handyman is a free mod for **7
 - **Power plants:** join generators, solar arrays and batteries behind one switchboard. Sunlight goes first, engines last.
 - **A grid to sell from:** transmission poles, meters, breakers that trip, and customers who pay you in Dukes.
 - **Heating and cooling:** furnaces, heat pumps, air conditioners, thermostats and ducts. Rooms leak through gaps and open doors.
-- **Seasons:** every biome has its own summer and winter, with snow that settles in patches in the forest.
+- **Seasons:** every biome has its own summer and winter, with snow that settles in patches in the forest. Thunderstorms and blizzards look and sound like it.
 - **Original models, sounds and screens.** Stock equipment keeps working as it always has.
 
 > **Early alpha.** Use a new world or keep a backup. It passes automated server tests and works in single player, but nobody has joined with a second player yet. Selling power moves real Dukes, so try it with people you trust first.
@@ -100,8 +100,21 @@ Every line leaving a switchboard or a breaker panel has its own breaker. Open th
 - The owner gets a private message naming the line and its load. If the line fed a paying customer, the customer is told too. Nothing is billed while a breaker is off.
 - A switchboard answers to its owner, their crew and the server's admins. The owner's allies can also work a wall panel.
 - If the supply itself is too small, the last lines go dark without tripping, and the screen says there is not enough power left.
+- If power stops further down a line, the switchboard says why: a tripped breaker on a wall panel, a meter that is off or a switch that is off. A wall panel uses 1 W itself, so a switchboard that reads 1 W is usually feeding a panel whose breakers have all tripped.
 
 Breakers react to overloads only. The service meter handles customers who run out of Dukes.
+
+### Own several companies
+
+You can own up to 100 companies and call them whatever you like, in 2 to 32 characters. Each has its own Dukes, customers, prices, job board and crew. The company you already have stays as your first one.
+
+- Press NEW COMPANY on the COMPANY screen to start one. The arrows beside the name switch between them. PAY IN, TAKE OUT, RENAME and CREW work on the company you are looking at.
+- A new switchboard asks which company it is for. Machines and meters you wire to it go to that company. If you own only one company, the first wire still sets everything up by itself.
+- To move a plant, press OWNER on its switchboard. Its machines and meters go along. End its customers' agreements first, because they signed with the old company.
+- To move Dukes, take them out of one company and pay them in to another.
+- Dukes you add at a meter are for your own power bills and go to your first balance. You cannot sell power to yourself.
+- A company without plants, meters or agreements can be closed. Its Dukes go to your first balance.
+- Wall panels, transfer switches, fridges and climate equipment belong to you, not to one company.
 
 ### Run a company together
 
@@ -111,6 +124,7 @@ Press CREW on the COMPANY screen, pick a player who is online and press INVITE. 
 - The crew can wire, switch and refuel all of the company's equipment, turn meter lines on and off, and report power station jobs for it.
 - Prices, agreements and Dukes stay with the owner.
 - Wall panels, transfer switches and climate equipment belong to whoever placed them. The owner and crew can all work them.
+- If you own several companies, a crew works for one of them and has no say in the others.
 - A player works for one company at a time. The owner can remove them, and they can leave whenever they like.
 - To build inside your land claim, a crew member also has to be your ally in the game's own player list.
 
@@ -139,7 +153,7 @@ Screens show how long things last at the present load: batteries until empty or 
 
 ### Central climate control
 
-1. Hang a thermostat, and a vent in each room you want comfortable. Rooms need walls, a roof and closed doors, up to 1,500 m³.
+1. Hang a thermostat, and a vent in each room you want comfortable. Rooms need walls, a roof and closed doors. Rooms joined by an open doorway count as one. One unit suits a room of up to 4,000 m³. Bigger ones heat and cool more slowly unless you add units and vents, and 12,000 m³ is the most a room can have. Porches, carports and eaves count as outdoors, so an open door leaks the same however big the porch beyond it is.
 2. Place an air conditioner or heat pump outdoors, or a furnace anywhere, and wire it to power.
 3. Hold the Duct Tool and click the units, thermostat and vents that belong together, in any order. Vents can be chained, and vents linked before there is a unit get their ducts when it joins. The other mouse button removes every link on a machine. Links reach 30 m.
 4. Press E on any of them. The screen shows every unit and room, what each one needs, and the watts in use. Set 50 to 90°F and a mode: auto, heat, cool or off.
@@ -154,6 +168,8 @@ Power use follows the weather, the size of the rooms and how leaky they are. An 
 When a room has a gap, the thermostat screen says where the air escapes, for example "4 m south".
 
 ### Seasons
+
+The season shows at the top of the screen, right after the temperature.
 
 The world starts on the first day of summer. Autumn, winter and spring follow, seven game days each. Every biome has its own yearly range, nights are colder than days, clouds even out the day, and storms bring their own change.
 
@@ -208,6 +224,12 @@ Times are in game hours. You get a notice when a fridge or freezer grows warm, w
 
 To change how long a food keeps, edit the days under `HmShelfLife` on `hmFridge` in `blocks.xml`. Food from other mods can be added there by its item name.
 
+### Storms
+
+Heavy rain and heavy snow look and sound like storms. Rain leans and thickens with the gusts, lightning strikes near and far, and its thunder arrives later the farther away it is. Blizzards blow thick snow with a light haze that comes and goes. Walls and a roof keep it all out and muffle the sound. Light rain and light snow look as they always have.
+
+This is drawn on each player's own computer and does not change the weather. If storms slow yours down, press F1 and type `hmweather light` or `hmweather off`. `hmweather full` brings them back.
+
 ### Long lines and storms
 
 Storms can bring down a line between transmission poles. Spans under 20 m always hold. A 100 m span has about a one in five chance in each storm, and each supply loses one line at most. You get a message saying which one. Reconnect it with the Transmission Wire Tool.
@@ -238,7 +260,11 @@ The initial survey found a quest generator at Electric Company in Navezgane. The
 2. Press E on it, set a price and press **PUT UP FOR SALE**. The line turns off until someone signs up.
 3. A customer opens the same meter, adds some Dukes and presses **SIGN UP**. They can set a spending limit first. Nobody has to be online at the same time. To sell to one player only, pick their name instead of Anyone.
 
-Customers pay in advance. Dukes leave the pack when they are added and are spent as power is used. Suppliers take their earnings out on the company page. A new price starts at about 225 Dukes for an hour of real time at 500 W.
+Customers pay in advance. Dukes leave the pack when they are added and are spent as power is used. Suppliers take their earnings out on the company page. Prices are in Dukes per kWh. One kWh is 500 W for two hours of real time, and takes a generator 2,000 gasoline, worth about 600 Dukes. The meter shows that next to your price, and starts at 675.
+
+To change the price for a customer you already have, open the meter, set **New price** and press **CHANGE PRICE**. A lower price starts at once. A higher one waits until the customer presses **AGREE**. They keep their power at the old price until then, and **KEEP OLD** turns it down.
+
+The dial changes scale by itself, from 30 W to 3 kW, so a single fridge can be read too.
 
 When a balance runs out, the line behind the meter switches off. It comes back within seconds of paying. Both sides get a message, and the customer gets one earlier, at about half an hour left. When an agreement ends, the line stays off until someone signs up or the supplier turns it on at the meter. The balance has to cover at least one update of the present load, so a heavy load needs more than one Duke to start again.
 
@@ -252,7 +278,9 @@ Billing covers everything wired behind the meter, so give each customer their ow
 |---|---|
 | `/hm account` | Read your current player number and balance. Give the number to the supplier. |
 | `/hm statement` | Read total sales, purchases, balance and active customer and supplier counts. |
-| `/hm company NorthGrid` | Rename your company to a unique name of 2 to 24 characters. |
+| `/hm company North Grid` | Rename the company you last had on screen. Names are unique, with 2 to 32 characters. |
+| `/hm newcompany Dust Town Electric` | Start another company. |
+| `/hm companies` | List your companies and their Dukes. |
 | `/hm bind East` | Register the nearest Handyman machine you own under the plant East. Repeat beside each bank. |
 | `/hm plants` | List your first ten plant names. |
 | `/hm plant East` | Check generation, fuel and availability, including remote banks. |
@@ -262,7 +290,9 @@ Billing covers everything wired behind the meter, so give each customer their ow
 | `/hm meter` | Read current draw, delivered watts, and lifetime totals for the nearest meter. |
 | `/hm trace` | Trace upstream links and check for a disconnected line, empty tank or missing generation capacity. |
 | `/hm survey` | Identify a known utility POI and its reset bounds. This leaves quest machinery untouched. |
-| `/hm offer 171 5` | Offer player 171 a rate of five Dukes per million W-updates. Both players must be online for an offer. |
+| `/hm offer 171 675` | Offer player 171 power for 675 Dukes per kWh, from 23 to 2250. It is rounded to the nearest 22.5. Both players must be online for an offer. |
+| `/hm price 1 450` | Supplier changes the price of agreement 1. A higher price waits for the customer. |
+| `/hm agree 1 675` | Customer agrees to the new price of agreement 1. |
 | `/hm list` | List recent agreements. Use `/hm list 2` for the next page. |
 | `/hm show 1` | Inspect agreement 1, its rate, usage and total paid. |
 | `/hm usage 1` | Preview the current load and projected cost for 1,000 updates on a pending or accepted agreement. |
@@ -271,7 +301,7 @@ Billing covers everything wired behind the meter, so give each customer their ow
 
 The planning command makes no wiring changes. It fits up to nine proposed circuits across up to six registered banks. It reserves current measured draw and existing wire slots, ignores offline banks and keeps each proposed feeder on a single bank. Include all relay and meter overhead in your proposed wattage. Variable loads can change after the preview. Bank numbers follow registration order and can change on removal.
 
-Only the seller and customer can preview an agreement. A 7 W lamp at seven Dukes per million W-updates would cost 0.049 Dukes over 1,000 updates. The preview uses the last measured load and excludes partial draws that left devices off. It does not reserve a price or limit consumption. A cancelled contract no longer gives access to remote readings.
+Only the seller and customer can preview an agreement. A 7 W lamp at 675 Dukes per kWh costs about 4.7 Dukes an hour. The preview uses the last measured load and excludes partial draws that left devices off. It does not reserve a price or limit consumption. A cancelled contract no longer gives access to remote readings.
 
 When an accepted contract draws power, the server moves exact millionths of a Duke from the buyer to the seller. A balance never goes below zero. A spending limit ends the agreement when it is reached. A meter removed by normal block destruction closes the contract. The cumulative location counter survives replacement. A new customer starts a new agreement with zero billed usage.
 
@@ -310,7 +340,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.5.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.6.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

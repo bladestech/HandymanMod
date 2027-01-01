@@ -9,7 +9,7 @@ namespace Handyman {
 
         // Stored with the account so a player who was offline still finds out.
         public void Notify(string player,string text){
-            var list=For(player).Notices;
+            var list=For(Person(player)).Notices; // A company's news goes to the player who owns it.
             list.Add(text);
             if(list.Count>NoticeLimit)list.RemoveRange(0,list.Count-NoticeLimit);
         }

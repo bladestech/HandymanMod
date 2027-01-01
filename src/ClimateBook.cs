@@ -36,7 +36,7 @@ namespace Handyman {
     public static class ClimateMath {
         public const string Thermostat="thermostat",Vent="vent",Aircon="aircon",Pump="heatpump",Furnace="furnace";
         public static readonly string[] Kinds={Thermostat,Vent,Aircon,Pump,Furnace};
-        public const int Reach=30,RoomLimit=1500,Coldest=50,Hottest=90,Idle=5;
+        public const int Reach=30,Large=4000,RoomLimit=12000,Coldest=50,Hottest=90,Idle=5;
         public const double Wall=.0023,Gap=.5,PerVent=90,Tank=1000,Burn=.18;
         const double Over=.6; // Units run slightly past the target, then rest.
 
@@ -54,18 +54,23 @@ namespace Handyman {
         public static double Rest(Room r){
             double leak=Leak(r);
             if(Double.IsNaN(r.Shell) || leak<1e-9)return r.Outside;
-            return (r.Walls*Wall*r.Shell+r.Gaps*Gap*r.Outside)/leak;
+            return (Skin(r)*r.Shell+r.Gaps*Gap*r.Outside)/leak;
         }
         // Every joint leaks a little, and bare duct outdoors loses far more.
         public static double DuctLoss(int inside,int outdoors){return 1-Math.Exp(-(inside*.002+outdoors*.012));}
         // Close enough to 70 to rest well.
         public static bool Pleasant(double heat){return heat>=64 && heat<=76;}
-        public static double Leak(Room r){return r.Walls*Wall+r.Gaps*Gap;}
+        // One unit copes with a home of up to 4,000 cubic metres, so the cost of more room rises slowly until there.
+        // Past that it rises in step with the size: twice the air takes twice as long, or twice the units.
+        const double Small=300;
+        public static double Ease(int cells){return cells<=Small?1:Math.Sqrt(Small/Math.Min(cells,Large));}
+        static double Skin(Room r){return r.Walls*Wall*Ease(r.Cells);}
+        public static double Leak(Room r){return Skin(r)+r.Gaps*Gap;}
         // Walls and floors store some heat too. A frozen cabin should take a few minutes to warm up, not half an hour.
-        public static double Mass(Room r){return Math.Max(30,r.Cells+r.Walls*.4);}
+        public static double Mass(Room r){return Math.Max(30,(r.Cells+r.Walls*.4)*Ease(r.Cells));}
         // How many vents it takes to hold a temperature against this weather.
-        public static int VentsNeeded(int walls,int gaps,double outside,double target){
-            return Math.Max(1,(int)Math.Ceiling((walls*Wall+gaps*Gap)*Math.Abs(target-outside)/PerVent-1e-9));
+        public static int VentsNeeded(int walls,int gaps,double outside,double target,int cells=0){
+            return Math.Max(1,(int)Math.Ceiling((walls*Wall*Ease(cells)+gaps*Gap)*Math.Abs(target-outside)/PerVent-1e-9));
         }
         // What a room needs each second to hold the target and close the remaining distance.
         static double Need(Room r,double target,int way){

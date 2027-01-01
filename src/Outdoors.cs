@@ -32,6 +32,7 @@ namespace Handyman {
             double d=w==null?0:(double)w.worldTime/24000;
             return d+(HandymanMod.Book==null?0:HandymanMod.Book.SeasonShift);
         }}
+        internal static int Season {get{return On?Seasons.Index(Seasons.Year(Days,length)):SeasonHud.None;}}
         internal static string Now {get{return On?Seasons.Say(Days,length):"";}}
         internal static void Pick(int season){
             var b=HandymanMod.Book;
@@ -93,6 +94,23 @@ namespace Handyman {
             static void Prefix(WeatherManager.BiomeWeather __instance,ref float __1){
                 if(On && WeatherManager.forceSimRandom<0)__1=(float)Seasons.Forecast(Name(__instance),Seasons.Year(Days,length),__1);
             }
+        }
+    }
+
+    // Client side. Names the season after the temperature at the top of the screen. It joins the game's own text, so
+    // it follows that text wherever another mod puts it.
+    static class SeasonHud {
+        internal const int None=4;
+        internal static int Shown=None;
+        static readonly string[] colours={"F2C14E","E08A3C","A8D8F0","9CCB6B"};
+        internal static string Join(string heat,int season){
+            if(season<0 || season>=None)return heat;
+            string name="["+colours[season]+"]"+Seasons.Names[season]; // The game closes the last colour itself.
+            return String.IsNullOrEmpty(heat)?name:heat+"[-]     "+name;
+        }
+        [HarmonyPatch(typeof(XUiC_CompassWindow),"GetBindingValueInternal")]
+        internal static class Show {
+            static void Postfix(ref string __0,string __1){if(__1=="outsidetemp")__0=Join(__0,Shown);}
         }
     }
 

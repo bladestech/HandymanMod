@@ -76,7 +76,7 @@ namespace Handyman {
             ModEvents.GameUpdate.RegisterHandler(Update);
         }
         // Patched on every client before a world loads. The server's own patches come later and must not repeat these.
-        internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Food.Card),typeof(Ground.Table),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
+        internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Food.Card),typeof(Ground.Table),typeof(Storms.Frame),typeof(Storms.Fog),typeof(Storms.Light),typeof(Storms.Quiet),typeof(SeasonHud.Show),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
         static void Start(ref ModEvents.SGameStartDoneData data) {
             if(!SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer) return;
             try {
@@ -163,7 +163,7 @@ namespace Handyman {
         }
         static void Forget(ref ModEvents.SGameShutdownData data){Fresh();}
         // Nothing about one world may follow a player into the next.
-        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();Food.Reset();DuctView.Clear();Ground.Reset();Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
+        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();Food.Reset();DuctView.Clear();Ground.Reset();Storms.Forget();SeasonHud.Shown=SeasonHud.None;Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
         static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;retry=0;MeterGate.Release();Fresh(); }
         static void Update(ref ModEvents.SGameUpdateData data){
             Food.Carry();
@@ -185,6 +185,7 @@ namespace Handyman {
                     if(Book.Resume())Changed=true;
                     if(Outdoors.Announce(Book))Changed=true;
                     if(PlantOperations.WatchFuel(Book))Changed=true;
+                    if(PlantOperations.Follow(Book))Changed=true;
                     Panel.Repay(Book,Commands.Online());
                     if(Commands.DeliverNotices(Book,Commands.Online()))Changed=true;
                 }catch(Exception e){
@@ -296,7 +297,8 @@ namespace Handyman {
         }
         // First, because the wall panel's own prefix replaces the stock method and spends power.
         [HarmonyPriority(Priority.First)]
-        static void Prefix(ushort __0,out Before __state){
+        static void Prefix(PowerItem __instance,ushort __0,out Before __state){
+            PlantPool.Reached(__instance);
             __state=new Before{power=__0,loss=SourceTick.Lost};
         }
         static void Postfix(PowerItem __instance,ushort __0,Before __state){

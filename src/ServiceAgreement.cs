@@ -15,6 +15,8 @@ namespace Handyman
         public long TotalMicroCredits;
         // Zero retains compatibility with agreements created before spending limits.
         public long LimitMicroCredits;
+        public long NewRate; // A higher price the customer has not answered yet. Zero when there is none.
+        public long OldWattTicks,OldMicroCredits; // Everything billed before the present price.
         public string EndReason;
         public bool Unpaid; // Switched off until the customer adds Dukes.
         public long Due; // What the last unpaid update would have cost. The line needs at least this to start again.

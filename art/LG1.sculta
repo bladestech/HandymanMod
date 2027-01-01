@@ -1,0 +1,72 @@
+# The Handyman mark, drawn for the logo only: an H that turns from one machine into the next.
+# Left post: transmission tower, then diesel engine. Crossbar: cable bus and meter. Right post: solar, fan unit, switchgear.
+# The engine faces -Y. One H is 1000 mm tall and 980 wide.
+units("mm")
+def hexy(x,z,r=11,y=-150) = cyl(r,12,6,axis="y",at=(x,y,z))
+def rod(a,b,r=10) = tube([a,b],r=r,segs=6)
+
+def front(pts,y0,y1) = extrude2d(pts,-y1,-y0) | rot(90,0,0)
+# ---- a steel H behind everything, cut like the other letters, so the machines read as one letter
+PlateBack = front([(-550,-30),(-130,-30),(-130,300),(130,300),(130,-30),(550,-30),(550,1045),(130,1045),(130,700),(-130,700),(-130,1045),(-550,1045)],20,112) | bevel(all,8,2) | black()
+PlateFace = front([(-528,-8),(-152,-8),(-152,322),(152,322),(152,-8),(528,-8),(528,1023),(152,1023),(152,678),(-152,678),(-152,1023),(-528,1023)],-16,40) | bevel(all,9,2) | cream()
+
+# ---- left post, upper half: lattice tower
+Angles = [box(44,44,560) | bevel(all,4) | move(x,y,700) for (x,y) in [(-468,-108),(-212,-108),(-468,108),(-212,108)]] | galv()
+TowerRings = [box(300,20,40) | bevel(all,4) | move(-340,y,z) for (y,z) in [(-118,972),(-118,790),(-118,610),(118,972),(118,790),(118,610)]] | galv()
+TowerSides = [box(20,256,40) | bevel(all,4) | move(x,0,z) for (x,z) in [(-480,972),(-480,790),(-480,610),(-200,972),(-200,790),(-200,610)]] | galv()
+BraceA = [rod((-468,-122,z),(-212,-122,z+160),15) for z in [622,802]] + [rod((-468,122,z),(-212,122,z+160),15) for z in [622,802]] | galv()
+BraceB = [rod((-212,-134,z),(-468,-134,z+160),15) for z in [622,802]] + [rod((-212,134,z),(-468,134,z+160),15) for z in [622,802]] | galv()
+TowerCore = box(190,150,520,at=(-340,20,720)) | black()
+TowerBolts = [hexy(x,z,13,-134) for (x,z) in [(-468,972),(-212,972),(-468,790),(-212,790),(-468,610),(-212,610),(-340,972),(-340,790)]] | steel()
+TowerCap = box(330,280,30) | bevel(all,8,2) | move(-340,0,1000) | black()
+
+# ---- left post, lower half: engine block, ribbed, with plugs, covers and a red filler
+Engine = front([(-490,88),(-190,88),(-190,500),(-300,500),(-380,640),(-490,640)],-150,140) | bevel(all,16,2) | cast()
+EngineLip = front([(-496,606),(-398,606),(-318,466),(-184,466),(-184,512),(-292,512),(-372,652),(-496,652)],-162,-120) | bevel(all,7,2) | cast()
+LipBolts = [hexy(x,z,12,-166) for (x,z) in [(-462,629),(-398,620),(-340,520),(-284,489),(-216,489)]] | steel()
+CoverPlates = [box(200,24,76) | bevel(all,10,2) | move(-340,-152,z) for z in [400,300,200]] | cast()
+CoverRims = [box(150,30,40) | bevel(all,8,2) | move(-340,-156,z) for z in [400,300,200]] | iron()
+CoverBolts = [hexy(x,z,11,-168) for (x,z) in [(-422,400),(-258,400),(-422,300),(-258,300),(-422,200),(-258,200)]] | steel()
+EngineRibs = [box(316,300,22) | bevel(all,8) | move(-340,-6,z) for z in [450,350,250,150]] | cast()
+Injector = [tube(bezier([(-476,-118,z),(-520,-150,z+10),(-520,-150,z+60),(-476,-118,z+110)],segs=10),r=9,segs=8) for z in [150,260,370]] | copper()
+Skid = box(340,300,90) | bevel(all,10,2) | move(-340,0,45) | black()
+SkidBolts = [hexy(x,45,14,-154) for x in [-472,-250,-208]] | steel()
+
+# ---- crossbar: three cables pass through clamps and behind a big meter
+BarBack = box(420,120,236) | bevel(all,10,2) | move(0,40,500) | enamel()
+Cables = [cyl(27,420,24,axis="x",at=(0,-62,z)) for z in [412,588]] | copper()
+CableMid = [cyl(27,420,24,axis="x",at=(0,-62,z)) for z in [470,530]] | rubber()
+Clamps = [box(34,84,262) | bevel(all,8,2) | move(x,-64,500) for x in [-158,158]] | alloy()
+ClampBolts = [hexy(x,z,12,-110) for (x,z) in [(-158,617),(-158,500),(-158,383),(158,617),(158,500),(158,383)]] | steel()
+MeterCan = cyl(152,110,64,axis="y",at=(0,-100,500)) | bevel(all,10,2) | enamel()
+MeterRing = torus(138,17,segs=72,rings=14) | rot(90,0,0) | move(0,-160,500) | steel()
+MeterFace = cyl(130,10,64,axis="y",at=(0,-156,500)) | ivory()
+Ticks = [box(7,4,26) | move(0,-163,104) | rot(0,-120+i*24,0) | move(0,0,500) for i in range(11)] | black()
+RedArc = [box(20,4,14) | move(0,-163,76) | rot(0,62+i*12,0) | move(0,0,500) for i in range(6)] | red()
+Pointer = box(13,6,124) | bevel(all,2) | move(0,-170,40) | rot(0,38,0) | move(0,0,500) | black()
+Hub = cyl(21,18,28,axis="y",at=(0,-172,500)) | bevel(all,4) | steel()
+
+# ---- right post, upper third: solar panel in an alloy frame
+SolarBack = box(300,200,360) | bevel(all,8) | move(340,10,820) | black()
+SolarFrameH = [box(312,34,24) | bevel(all,5) | move(340,-112,z) for z in [974]] | alloy()
+SolarFrameV = [box(24,34,300) | bevel(all,5) | move(x,-112,840) for x in [196,484]] | alloy()
+Cells = [box(80,12,80) | bevel(all,3) | move(250+(i%3)*90,-116,732+(i//3)*90) for i in range(9)] | mat("Cell",color=(0.045,0.085,0.2),metallic=0.35,roughness=0.13)
+SolarCap = box(330,280,30) | bevel(all,8,2) | move(340,0,1000) | black()
+
+# ---- right post, middle: fan unit, slanting over the panel above and the cabinet below
+FanBox = front([(190,420),(270,420),(400,352),(490,352),(490,700),(400,700),(280,752),(190,752)],-150,140) | bevel(all,14,2) | almond()
+FanWell = cyl(134,40,56,axis="y",at=(340,-134,552)) | rubber()
+FanRing = torus(134,15,segs=56,rings=10) | rot(90,0,0) | move(340,-156,552) | black()
+Blades = [box(46,8,104) | bevel(all,3) | rot(0,0,24) | move(0,-158,70) | rot(0,i*72,0) | move(340,0,552) for i in range(5)] | alloy()
+FanHub = cyl(30,30,28,axis="y",at=(340,-164,552)) | bevel(all,6) | red()
+FanBolts = [hexy(x,z,11,-154) for (x,z) in [(214,726),(466,676),(214,446),(466,378)]] | steel()
+
+# ---- right post, lower third: switchgear with breakers and lamps
+Gear = box(300,256,340) | bevel(all,14,2) | move(340,0,258) | enamel()
+GearDoor = box(262,18,300) | bevel(all,8,2) | move(340,-134,252) | black()
+Breakers = [box(64,26,92) | bevel(all,6,2) | move(260+i*80,-150,270) for i in range(3)] | plastic()
+Levers = [box(28,46,30) | bevel(all,7,2) | move(260+i*80,-176,286) for i in range(3)] | toggle()
+LampRims = [cyl(23,16,24,axis="y",at=(260+i*80,-148,168)) for i in range(3)] | steel()
+On_Lamps = [cyl(16,18,24,axis="y",at=(260+i*80,-156,168)) for i in range(3)] | signal()
+Foot = box(340,300,90) | bevel(all,10,2) | move(340,0,45) | black()
+FootBolts = [hexy(x,45,14,-154) for x in [208,340,472]] | steel()

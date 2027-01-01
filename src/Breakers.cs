@@ -82,9 +82,35 @@ namespace Handyman {
             if(owner==null || actor==null || GameManager.Instance==null)return false;
             if(HandymanMod.Book!=null && HandymanMod.Book.Mates(owner,actor) || Crew.Admin(actor))return true;
             var all=GameManager.Instance.GetPersistentPlayerList();
-            var data=all==null?null:all.GetPlayerData(PlatformUserIdentifierAbs.FromCombinedString(owner,false));
+            var data=all==null?null:all.GetPlayerData(PlatformUserIdentifierAbs.FromCombinedString(HandymanMod.Book==null?owner:HandymanMod.Book.Person(owner),false));
             var other=PlatformUserIdentifierAbs.FromCombinedString(actor,false);
             return data!=null && other!=null && data.IsAlly(other);
+        }
+        internal sealed class Halt {internal int Tripped,Off,Meters,Switches;internal PowerItem Panel;}
+        // What holds power back further down a line: breakers on wall panels, meters that are off, and switches.
+        internal static Halt Halts(PowerItem line){
+            var h=new Halt();
+            var todo=new Stack<PowerItem>();todo.Push(line);
+            while(todo.Count>0){
+                var i=todo.Pop();
+                if(HandymanMod.Worn(i.BlockID)==HandymanMod.MeterBlock && MeterGate.Shut(HandymanMod.Key(i.Position))){h.Meters++;continue;}
+                if(i is PowerSource)continue;
+                var t=i as PowerTrigger;
+                if(t!=null && !t.IsActive && i.Children.Count>0){h.Switches++;continue;}
+                bool panel=IsWallPanel(i);
+                foreach(var c in i.Children){
+                    var b=panel?Of(c):null;
+                    if(b!=null && b.Tripped){h.Tripped++;h.Panel=h.Panel??i;}
+                    else if(b!=null && b.Off)h.Off++;
+                    else todo.Push(c);
+                }
+            }
+            return h;
+        }
+        internal static string Why(Halt h){
+            Func<int,string,string,string> n=(k,one,many)=>k==1?one:k+" "+many;
+            return h.Tripped>0?n(h.Tripped,"a tripped breaker","tripped breakers")+" on the wall panel":h.Off>0?n(h.Off,"a breaker that is off","breakers that are off")+" on a wall panel":
+                h.Meters>0?n(h.Meters,"a meter that is off","meters that are off"):h.Switches>0?n(h.Switches,"a switch that is off","switches that are off"):null;
         }
         // Forget lines that were unwired, so a new wire never starts out tripped.
         internal static bool Prune(UtilityBook book){

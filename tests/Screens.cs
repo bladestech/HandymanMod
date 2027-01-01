@@ -188,7 +188,38 @@ public class Lab:IModApi {
         Check(HandymanMod.Book.Contracts.Last().TotalMicroCredits>0,"billing runs after accepting");
         yield return Show("7_meter_buyer","meter",4,Press(buyer,"meter",4,null));
         yield return Show("7_meter_live","meter",4,d);
+        // A raise waits for the customer, a cut does not, and neither touches the power.
+        var deal=HandymanMod.Book.Contracts.Last();
+        Check(d["rate_from"]==number+":5" && d["price"]=="112.5 Dukes per kWh","the meter shows a price per kWh, "+d["price"]);
+        Check(Math.Abs(Panel.FuelValue()-600)<1,"a kWh takes gasoline worth "+Panel.FuelValue());
+        Press(buyer,"meter",4,"price:"+number+",1",false);
+        d=Press(owner,"meter",4,"price:"+number+",30");Check(d["price_note"].Contains("675") && deal.MicroCreditsPerWattTick==5,"the seller waits for an answer");
+        yield return Show("7_meter_raise","meter",4,d);
+        d=Press(buyer,"meter",4,null);Check(d["newYes_do"]=="!agree:"+number+",30","the customer is asked");
+        yield return Show("7_meter_ask","meter",4,d);
+        Press(owner,"meter",4,"agree:"+number+",30",false);Press(buyer,"meter",4,"agree:"+number+",29",false);
+        long before=deal.TotalDeliveredWattTicks;
+        Press(buyer,"meter",4,"agree:"+number+",30");MeterGate.Tick(HandymanMod.Book);Tick(5);
+        Check(deal.MicroCreditsPerWattTick==30 && Node(5).IsPowered && deal.TotalDeliveredWattTicks>before,"agreed, and still supplied");
+        Press(owner,"meter",4,"price:"+number+",20");Check(deal.MicroCreditsPerWattTick==20 && Node(5).IsPowered,"a cut starts at once");
+        // One small fridge on the line.
+        Node(5).RequiredPower=12;Node(5).SendHasLocalChangesToRoot();Tick(5);
+        d=Press(buyer,"meter",4,null);
+        Check(d["output_face"]=="hm_dial_output30" && d["output"]=="0.4" && d["now"].StartsWith("5.4 Dukes an hour"),"small loads can be read, "+d["now"]);
+        yield return Show("7_meter_small","meter",4,d);
+        Press(owner,"meter",4,"price:"+number+",5");
+        Node(5).RequiredPower=1679;Node(5).SendHasLocalChangesToRoot();Tick(5);
         yield return Show("8_company","company",-1,Press(owner,"company",-1,null));
+        // A second and third company, the question a new switchboard asks, and handing a plant over.
+        Press(owner,"company",-1,"found:Hill Water & Light");Press(owner,"company",-1,"found:Dust Town Electric Cooperative");
+        yield return Show("8_company_many","company",-1,Press(owner,"company",-1,null));
+        yield return Show("8_company_hand","hand",0,Press(owner,"hand",0,null));
+        var fresh=HandymanMod.Book.Units.ToArray();HandymanMod.Book.Units.Clear();
+        yield return Show("8_company_ask","plant",0,Press(owner,"plant",0,null));
+        HandymanMod.Book.Units.AddRange(fresh);
+        Press(owner,"company",-1,"close:"+HandymanMod.Book.Accounts.FindIndex(a=>a.Company=="Dust Town Electric Cooperative"));
+        Press(owner,"company",-1,"close:"+HandymanMod.Book.Accounts.FindIndex(a=>a.Company=="Hill Water & Light"));
+        Check(HandymanMod.Book.Companies(owner.id.CombinedString).Length==1,"back to one company");
         // Nobody is really online here, so the crew and the player to invite are filled in.
         HandymanMod.Book.Invite(owner.Id.CombinedString,"Local_Riley");
         yield return Show("8_crew_invited","crew",-1,Panel.Page(HandymanMod.Book,new Fake{id=new Platform.Local.UserIdentifierLocal("Riley"),name="Riley"},"crew",Vector3i.zero,0,null,true));

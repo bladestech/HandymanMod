@@ -47,8 +47,7 @@ for f in sorted(icons.glob('*_b.png')):
     save(im.crop(im.getchannel('A').getbbox()), 'cut_'+name[2:], 460, 86)
 
 night = Image.open(photos/'site_gate_night.png').convert('RGB').crop((0, 60, 1920, 1068)).resize((1200, 630), Image.LANCZOS)
-night.save(out/'share.jpg', quality=86)
-icon = Image.open('Handyman/UIAtlases/ItemIconAtlas/hmServiceMeter.png'); icon.save(out/'icon.png')
+# art/logo.py writes the icons and the share card.
 
 # One take per machine: it starts, runs for a while and stops.
 for n in ('diesel', 'furnace', 'heatpump', 'aircon', 'fridge') if window else ():

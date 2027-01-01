@@ -20,7 +20,8 @@ namespace Handyman {
         readonly List<Hand> hands=new List<Hand>();
         XUiC_TextInput input;
         static readonly int[] Sums={100,500,1000,5000,0}; // Zero means everything.
-        int pick,rate=20,cap,sum=1;
+        int pick,office,rate=30,cap,sum=1; // The first price sits just above what the gasoline is worth.
+        string rated; // The agreement whose price the stepper was set to.
         static string naming; // Position of the line being renamed, or "company".
         string offered,asked;
         float poll,sure,toast;
@@ -116,7 +117,7 @@ namespace Handyman {
         }
         public override void OnOpen(){
             base.OnOpen();
-            live=this;poll=0;pick=0;cap=0;offered=asked=null;toastText="";
+            live=this;poll=0;pick=0;office=0;cap=0;offered=asked=rated=null;toastText="";
             foreach(var h in hands){h.angle=h.from;h.speed=0;}
             RefreshBindingsSelfAndChildren();
         }
@@ -127,6 +128,9 @@ namespace Handyman {
             // Fill in a suggested name once, then leave the box to the player.
             string ask=Get("setup_do");
             if(ask!=offered){offered=ask;if(input!=null && ask!="")input.Text=Get("setup_name");}
+            // Start from the price in force, then leave the stepper alone until it changes.
+            string price=Get("rate_from");
+            if(price!=rated){rated=price;int r;if(price!="" && Int32.TryParse(price.Substring(price.IndexOf(':')+1),out r))rate=r;}
             int people;
             Int32.TryParse(Get("people"),out people);
             if(pick>=people)pick=0;
@@ -160,29 +164,36 @@ namespace Handyman {
                 case "inviteBack":if(people>0)pick=(pick+people-1)%people;break;
                 case "inviteNext":if(people>0)pick=(pick+1)%people;break;
                 case "invite":if(people>0)act="invite:"+Get("p"+pick+"_id");break;
-                case "nameBack":naming=null;if(input!=null)input.Text=Get("setup_name");break;
+                case "hand":page="hand";office=0;act="";break;
+                case "officeBack":case "officeNext":int offices;Int32.TryParse(Get("offices"),out offices);if(offices>0)office=(office+(id=="officeNext"?1:offices-1))%offices;break;
+                case "firmNew":naming="new";if(input!=null)input.Text="";break;
+                case "nameBack":if(page=="hand"){page="plant";act="";break;}naming=null;if(input!=null)input.Text=Get("setup_name");break;
                 case "tabDevice":naming=null;page=device;sheet=0;pick=0;act="";break;
                 case "tabCompany":naming=null;page="company";sheet=0;pick=0;act="";break;
                 case "sheetBack":sheet=Math.Max(0,sheet-1);act="";break;
                 case "sheetNext":sheet++;act="";break;
                 case "whoBack":if(people>0)pick=(pick+people-1)%people;break;
                 case "whoNext":if(people>0)pick=(pick+1)%people;break;
-                case "rateBack":rate=Math.Max(5,rate-5);break;
-                case "rateNext":rate=Math.Min(100,rate+5);break;
+                case "rateBack":case "newBack":rate=Math.Max(2,rate-2+rate%2);break;
+                case "rateNext":case "newNext":rate=Math.Min(100,rate+2-rate%2);break;
                 case "capBack":cap=Math.Max(0,cap-1);break;
                 case "capNext":cap=Math.Min(Caps.Length-1,cap+1);break;
                 case "cashBack":sum=Math.Max(0,sum-1);break;
                 case "cashNext":sum=Math.Min(Sums.Length-1,sum+1);break;
-                case "payIn":act="pay:"+Sums[sum];break;
+                case "payIn":act="pay:"+Sums[sum]+",firm";break;
                 case "payOut":act="take:"+Sums[sum];break;
                 case "pay100":act="pay:100";break;
                 case "pay500":act="pay:500";break;
                 case "station":act="station";break;
-                case "rename":naming="company";if(input!=null)input.Text=Get("me");break;
+                case "rename":naming="company";if(input!=null)input.Text=Get("firm");break;
                 case "offer":if(people>0)act="offer:"+Get("p"+pick+"_id")+","+rate;break;
+                case "reprice":act=Get("reprice_do")+","+rate;break;
                 case "accept":act=Get("accept_do")+","+Caps[cap];break;
-                case "setup":if(naming!=null){act=naming=="company"?"rename:"+(input==null?"":input.Text):"name:"+naming+","+(input==null?"":input.Text);naming=null;break;}
-                    act=Get("setup_do")+":"+(input==null?"":input.Text);break;
+                case "setup":if(naming!=null){act=naming=="company"?"rename:"+(input==null?"":input.Text):naming=="new"?"found:"+(input==null?"":input.Text):"name:"+naming+","+(input==null?"":input.Text);naming=null;break;}
+                    act=Get("setup_do")+":"+(input==null?"":input.Text);
+                    if(Get("offices")!="")act+="|"+Get("q"+office+"_id");
+                    if(page=="hand")page="plant";
+                    break;
                 default:
                     if(id.EndsWith("_name",StringComparison.Ordinal)){
                         naming=Get(id.Substring(0,2)+"_at");
@@ -233,10 +244,13 @@ namespace Handyman {
                 case "transfer_on":return page=="transfer"?"true":"false";
                 case "lines_on":return page=="lines" && naming==null?"true":"false";
                 case "setup_on":return naming!=null || Get("setup")!=""?"true":"false";
-                case "naming_on":return naming!=null?"true":"false";
-                case "setup":if(naming!=null)return naming=="company"?"Letters, numbers, - and _ only. 2 to 24 characters.":"Call it what it feeds, such as Kitchen or Workshop lights.";break;
-                case "setup_head":if(naming!=null)return naming=="company"?"NAME YOUR COMPANY":"NAME THIS LINE";break;
-                case "setup_btn":if(naming!=null)return "SAVE NAME";break;
+                case "naming_on":return naming!=null || page=="hand"?"true":"false";
+                case "setup_named_on":return naming!=null || Get(key)!=""?"true":"false";
+                case "setup_co_on":return naming==null && Get(key)!=""?"true":"false";
+                case "office":return Get("q"+office);
+                case "setup":if(naming!=null)return naming=="company" || naming=="new"?"Anything from 2 to 32 characters, spaces included.":"Call it what it feeds, such as Kitchen or Workshop lights.";break;
+                case "setup_head":if(naming!=null)return naming=="new"?"NAME YOUR NEW COMPANY":naming=="company"?"NAME YOUR COMPANY":"NAME THIS LINE";break;
+                case "setup_btn":if(naming!=null)return naming=="new"?"OPEN COMPANY":"SAVE NAME";break;
                 case "device_on":return device!="company"?"true":"false";
                 case "device":return device=="meter"?"METER":device=="lines"?"PANEL":device=="climate"?"CLIMATE":device=="transfer"?"SWITCH":"PLANT";
                 case "mine_on":return Get("mine")!=""?"true":"false";
@@ -245,8 +259,15 @@ namespace Handyman {
                 case "foot_rgb":return toastText!=""?toastColour:"235,226,200";
                 case "who":string n=Get("p"+pick);return n==""?"Anyone":n;
                 case "sum":return Sums[sum]==0?"All":Sums[sum].ToString();
-                case "rate":return rate.ToString();
-                case "rate_note":return "About "+Panel.Hourly(rate)+" Dukes an hour at 500 W";
+                case "rate":return UtilityBook.Priced(rate);
+                case "output_face":string face=Get("output_face");return face==""?"hm_dial_output":face;
+                case "rate_note":return "About "+Panel.Hourly(rate,500)+" Dukes an hour at 500 W";
+                case "fuel_note":case "fuel_note_rgb":
+                    double cost;
+                    if(!Double.TryParse(Get("fuel"),NumberStyles.Float,CultureInfo.InvariantCulture,out cost) || cost<=0)return key=="fuel_note"?"":"168,164,150";
+                    bool under=rate*UtilityBook.PerKwh<cost;
+                    if(key!="fuel_note")return under?"248,185,73":"168,164,150";
+                    return under?"Below the gasoline it takes, worth about "+Panel.Fine(cost):"Gasoline for 1 kWh is worth about "+Panel.Fine(cost);
                 case "limit":return Caps[cap]==0?"No limit":Caps[cap]+" Dukes";
             }
             string v;

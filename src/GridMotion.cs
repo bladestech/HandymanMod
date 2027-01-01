@@ -127,7 +127,7 @@ namespace Handyman {
             }
             foreach(var h in hands)Move(h,r,running,dt);
             if(disc!=null && r.Watts>0){
-                turn=(turn+Mathf.Min(r.Watts*.18f,540)*dt)%360; // 500 W turns the disc once in four seconds.
+                turn=(turn+Mathf.Clamp(r.Watts*.18f,4,540)*dt)%360; // 500 W turns the disc once in four seconds. The smallest load still creeps.
                 disc.localEulerAngles=new Vector3(0,turn,0);
             }
             if(shown==r.Lamps)return;

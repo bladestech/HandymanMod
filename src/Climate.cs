@@ -11,7 +11,7 @@ namespace Handyman {
         const int Rest=30; // Seconds a unit waits after the supply could not carry it.
         internal sealed class Space {
             internal HashSet<Vector3i> Cells=new HashSet<Vector3i>();
-            internal int Walls,Gaps;
+            internal int Walls,Gaps,Tried; // Tried is how much was looked at before giving up.
             internal string Id,Fault;
             internal double Depth;
             internal Vector3i? Hole; // The gap nearest to the vent.
@@ -97,10 +97,59 @@ namespace Handyman {
             return false;
         }
         // Null when part of the room is not loaded, so the last known shape stays in use.
+        // A sealed room never meets the sky, so the closer look is only for rooms that do, or that never seem to end.
         internal static Space Explore(World w,Vector3i start){
+            var s=Flood(w,start,null);
+            if(s==null || s.Gaps==0 && s.Tried==0)return s;
+            var cut=Flood(w,start,new Porch(w));
+            if(cut!=null)cut.Tried+=s.Cells.Count+s.Tried;
+            return cut;
+        }
+        // Air under a roof can still be outdoors: a porch, a carport, the space under an eave. The idea is from EZvac, where
+        // a doorway is the same size of leak whatever lies beyond it. Covered air is outdoors when it sees the sky both along
+        // and across, and so does everything on the way there. A room with a door and a window open does not fit that.
+        sealed class Porch {
+            const int Far=10;
+            const byte None=255;
+            readonly World w;
+            readonly Dictionary<Vector3i,byte>[] seen={new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>(),new Dictionary<Vector3i,byte>()};
+            static readonly int[] level=Enumerable.Range(0,6).Where(i=>steps[i].y==0).OrderBy(i=>steps[i].x==0).ToArray(); // Two along x, then two along z.
+            internal Porch(World world){w=world;}
+            // Steps to open sky in a straight line at this height, or None.
+            int Sky(Vector3i from,int d){
+                var known=seen[d];byte n;
+                if(known.TryGetValue(from,out n))return n;
+                var path=new List<Vector3i>();
+                int i=level[d];var at=from;n=None;
+                while(path.Count<64){
+                    path.Add(at);
+                    var next=at+steps[i];
+                    if(w.GetChunkFromWorldPos(next)==null || Seals(w,at,w.GetBlock(at),faces[i]) || Seals(w,next,w.GetBlock(next),BlockFaceFlags.OppositeFace(faces[i])))break;
+                    if(w.IsOpenSkyAbove(next.x,next.y,next.z)){n=0;break;}
+                    if(known.TryGetValue(next,out n))break;
+                    n=None;at=next;
+                }
+                for(int k=path.Count-1;k>=0;k--){if(n!=None)n=(byte)Math.Min(200,n+1);known[path[k]]=n;}
+                return n;
+            }
+            bool Both(Vector3i p){return Math.Min(Sky(p,0),Sky(p,1))<=Far && Math.Min(Sky(p,2),Sky(p,3))<=Far;}
+            internal bool Outdoors(Vector3i p){
+                if(!Both(p))return false;
+                for(int d=0;d<4;d++){
+                    int n=Sky(p,d);
+                    if(n>Far)continue;
+                    bool all=true;var at=p;
+                    for(int k=1;k<n && all;k++){at+=steps[level[d]];all=Both(at);}
+                    if(all)return true;
+                }
+                return false;
+            }
+        }
+        static Space Flood(World w,Vector3i start,Porch porch){
             var s=new Space();
             if(w.GetChunkFromWorldPos(start)==null)return null;
             if(w.IsOpenSkyAbove(start.x,start.y,start.z)){s.Fault="Outdoors. Put it in a room with a roof";return s;}
+            if(porch!=null && porch.Outdoors(start)){s.Fault="Outdoors, under a roof without walls";return s;}
             var open=new Queue<Vector3i>();
             open.Enqueue(start);s.Cells.Add(start);
             var least=start;
@@ -116,12 +165,12 @@ namespace Handyman {
                     var there=w.GetBlock(q);
                     if(Seals(w,p,here,faces[i]) || Seals(w,q,there,BlockFaceFlags.OppositeFace(faces[i]))){s.Walls++;continue;}
                     // Air under the open sky is outside. Every face that reaches it is a gap.
-                    if(w.IsOpenSkyAbove(q.x,q.y,q.z)){
+                    if(w.IsOpenSkyAbove(q.x,q.y,q.z) || porch!=null && porch.Outdoors(q)){
                         s.Gaps++;
                         if(s.Hole==null || (q-start).ToVector3().sqrMagnitude<(s.Hole.Value-start).ToVector3().sqrMagnitude)s.Hole=q;
                         continue;
                     }
-                    if(s.Cells.Count>=ClimateMath.RoomLimit){s.Fault="Too large or too open. The limit is "+ClimateMath.RoomLimit+" cubic metres";s.Cells.Clear();return s;}
+                    if(s.Cells.Count>=ClimateMath.RoomLimit){s.Fault="Too big or too open, over "+ClimateMath.RoomLimit.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+" m\u00b3. Close doors or look for a hole";s.Tried=s.Cells.Count;s.Cells.Clear();return s;}
                     s.Cells.Add(q);open.Enqueue(q);
                 }
             }
@@ -192,14 +241,14 @@ namespace Handyman {
             return now!=null && now.parameterFinals[heat]!=0?now.parameterFinals[heat]:biome.WeatherGetValue(BiomeDefinition.Probabilities.ProbType.Temperature);
         }
         // A room keeps its warmth when it is measured again. Rooms that join mix their air.
-        internal static void Survey(World w,UtilityBook b,ClimatePart vent){
+        internal static int Survey(World w,UtilityBook b,ClimatePart vent){
             var s=Explore(w,At(vent));
-            if(s==null)return;
+            if(s==null)return 0;
             spaces[Key(vent)]=s;
             if(s.Fault!=null){
                 if(vent.Room!=null)HandymanMod.Changed=true;
                 vent.Room=null;vent.Cells=vent.Walls=vent.Gaps=0;
-                return;
+                return s.Tried;
             }
             // Settle every vent in this air at once, so each former room is mixed in exactly once by its own volume.
             var here=b.Climate.Where(p=>p.Is(ClimateMath.Vent) && s.Cells.Contains(At(p))).ToArray();
@@ -212,6 +261,7 @@ namespace Handyman {
                 spaces[Key(p)]=s;
                 p.Room=s.Id;p.Heat=heat;p.Cells=s.Cells.Count;p.Walls=s.Walls;p.Gaps=s.Gaps;p.Depth=s.Depth;
             }
+            return s.Cells.Count;
         }
         static bool Indoors(ClimatePart unit){
             var p=At(unit);
@@ -269,7 +319,10 @@ namespace Handyman {
                 if(Time.time>=scan){
                     scan=Time.time+.5f;
                     var vents=b.Climate.Where(p=>p.Is(ClimateMath.Vent)).ToArray();
-                    for(int i=0;i<Math.Min(3,vents.Length);i++)Survey(w,b,vents[turn++%vents.Length]);
+                    // Measuring takes time in step with the size, so after a big room the next look waits longer.
+                    int seen=0;
+                    for(int i=0;i<Math.Min(3,vents.Length) && seen<1500;i++)seen+=Survey(w,b,vents[turn++%vents.Length]);
+                    scan+=seen/3000f;
                 }
                 if(Time.time<due)return;
                 float step=due==0?1:Mathf.Clamp(Time.time-due+1,1,5);
@@ -403,9 +456,9 @@ namespace Handyman {
             var w=GameManager.Instance.World;
             var at=new Vector3i(Mathf.FloorToInt(player.position.x),Mathf.FloorToInt(player.position.y+.1f),Mathf.FloorToInt(player.position.z));
             float shell=(float)Shell(w,at,DepthAt(w,at),Sky(w,at));
-            float snow=(float)Outdoors.Cover;
-            if(client==null){Air.Set(v!=null,v==null?0:(float)v.Heat,rest,shell);Ground.Set(snow);}
-            else client.SendPackage(NetPackageManager.GetPackage<NetPackageHmAir>().Setup(v!=null,v==null?0:(float)v.Heat,rest,shell,snow));
+            float snow=(float)Outdoors.Cover;int season=Outdoors.Season;
+            if(client==null){Air.Set(v!=null,v==null?0:(float)v.Heat,rest,shell);Ground.Set(snow);SeasonHud.Shown=season;}
+            else client.SendPackage(NetPackageManager.GetPackage<NetPackageHmAir>().Setup(v!=null,v==null?0:(float)v.Heat,rest,shell,snow,season));
         }
         // Mild weather alone earns nothing. The home needs a working unit with power.
         internal static bool Restful(UtilityBook b,ClimatePart vent){
@@ -612,13 +665,13 @@ namespace Handyman {
     }
     [Preserve]
     public class NetPackageHmAir:NetPackage {
-        float heat,shell,snow;
+        float heat,shell,snow;int season;
         bool inside,rest;
         public override NetPackageDirection PackageDirection {get{return NetPackageDirection.ToClient;}}
-        public NetPackageHmAir Setup(bool indoors,float t,bool restful,float building,float ground){snow=ground;inside=indoors;heat=t;shell=building;rest=restful;return this;}
-        public override void read(PooledBinaryReader r){inside=r.ReadBoolean();heat=r.ReadSingle();rest=r.ReadBoolean();shell=r.ReadSingle();snow=r.ReadSingle();}
-        public override void write(PooledBinaryWriter w){base.write(w);w.Write(inside);w.Write(heat);w.Write(rest);w.Write(shell);w.Write(snow);}
-        public override void ProcessPackage(World world,GameManager game){Air.Set(inside,heat,rest,shell);Ground.Set(snow);}
+        public NetPackageHmAir Setup(bool indoors,float t,bool restful,float building,float ground,int time){snow=ground;season=time;inside=indoors;heat=t;shell=building;rest=restful;return this;}
+        public override void read(PooledBinaryReader r){inside=r.ReadBoolean();heat=r.ReadSingle();rest=r.ReadBoolean();shell=r.ReadSingle();snow=r.ReadSingle();season=r.ReadByte();}
+        public override void write(PooledBinaryWriter w){base.write(w);w.Write(inside);w.Write(heat);w.Write(rest);w.Write(shell);w.Write(snow);w.Write((byte)season);}
+        public override void ProcessPackage(World world,GameManager game){Air.Set(inside,heat,rest,shell);Ground.Set(snow);SeasonHud.Shown=season;}
     }
 
     // Thermostats and vents need no wire. The outdoor units and furnace do.

@@ -46,7 +46,7 @@ public class Lab:IModApi {
         next=Time.realtimeSinceStartup+1;
         if(at.Any(p=>w.GetChunkFromWorldPos(p)==null))return;
         try{
-            if(!File.Exists(marker)){First();File.WriteAllText(marker,"built");}else Again();
+            if(!File.Exists(marker)){First();File.WriteAllText(marker,"1");}else if(File.ReadAllText(marker)=="1"){Again();Split();File.WriteAllText(marker,"2");}else SplitAgain();
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         w=null;Application.Quit();
@@ -58,6 +58,88 @@ public class Lab:IModApi {
         if((d["said_rgb"]=="121,206,110")!=ok)throw new Exception(who.name+" "+act+" answered "+d["said"]);
         Debug.Log("[lab] "+who.name+" "+act+" > "+d["said"]);
         return d;
+    }
+    // One player, three companies: who owns what, where the money goes, and what nobody else may do.
+    void Split(){
+        string me=Id(owner);
+        foreach(int i in new[]{Board,Engine,Second,Meter})w.SetBlock(at[i],BlockValue.Air,true,true);
+        foreach(var f in new[]{friend})if(Book.Boss(Id(f))!=null)Book.Leave(Id(f));
+        Check(Book.Units.All(u=>u.Owner!=me),"the old plant is gone");
+        Press(owner,"company",-1,"found:Hill Water & Light");
+        string hill=Book.Seat(me);
+        Press(owner,"company",-1,"found:Hill Water & Light",false);Press(owner,"company",-1,"found:[b]Loud",false);
+        Press(owner,"company",-1,"found:Dust Town Electric");
+        string dust=Book.Seat(me);
+        Check(hill!=me && dust!=hill && dust!=me,"three companies");
+        var page=See(owner,"company",-1);
+        Check(page["firm"]=="Dust Town Electric" && page["firm_no"]=="3 of 3" && page["me"]=="Dust Town Electric","the company page shows the newest");
+        Panel.Handle(Book,owner,"company",Vector3i.zero,0,page["firmBack_do"]);
+        Check(See(owner,"company",-1)["firm"]=="Hill Water & Light","and steps through them");
+        Press(stranger,"company",-1,"seat:"+Book.Accounts.IndexOf(Book.For(hill)),false);
+        // Place everything first. Nothing knows its company until the switchboard is set up.
+        foreach(int i in new[]{Board,Engine,Second,Meter})Place(i,owner);
+        Press2(owner,Engine,"wire:"+Key(Board),false);
+        ((TileEntityPowered)w.GetTileEntity(at[Meter])).SetParentWithWireTool((TileEntityPowered)w.GetTileEntity(at[Board]),-1);
+        page=See(owner,"plant",Board);
+        var names=Enumerable.Range(0,int.Parse(page["offices"])).Select(i=>page["q"+i]).ToArray();
+        Check(names.Contains("Hill Water & Light") && names.Contains("Dust Town Electric") && names.Last()=="A new company" && names.Length==4,"a new switchboard asks: "+String.Join(", ",names));
+        string pick=page["q"+Array.IndexOf(names,"Hill Water & Light")+"_id"];
+        Press(stranger,"plant",Board,"start:Mill|"+pick,false);
+        Press(owner,"plant",Board,"start:Mill|"+Book.Accounts.IndexOf(Book.For(Id(stranger))),false);
+        Press(owner,"plant",Board,"start:Mill|"+pick);
+        Check(OwnerOf(Board)==hill && Book.Installer(Key(Meter))==hill,"the switchboard and the meter on its line belong to the choice");
+        Press2(owner,Engine,"wire:"+Key(Board),true);
+        Check(OwnerOf(Engine)==hill && See(owner,"plant",Board).Values.Contains("add:"+Key(Second)),"a wired machine goes along, and one nearby is offered");
+        Press(owner,"plant",Board,"add:"+Key(Second));
+        Check(Book.Plant(hill,"Mill").Count()==3 && OwnerOf(Second)==hill,"the added one too");
+        for(int i=0;i<3;i++){PlantPool.Invalidate();foreach(int k in new[]{Board,Engine,Second})((PowerSource)PowerManager.Instance.GetPowerItemByWorldPos(at[k])).Update();}
+        Check(PlantPool.Budget((PowerGenerator)PowerManager.Instance.GetPowerItemByWorldPos(at[Board]))>0,"and the plant runs");
+        // Crew for one company.
+        Panel.Handle(Book,owner,"company",Vector3i.zero,0,"seat:"+Book.Accounts.IndexOf(Book.For(dust)));
+        Press(owner,"crew",-1,"invite:2");Press(friend,"crew",-1,See(friend,"crew",-1)["crewYes_do"].TrimStart('!'));
+        Check(Book.Boss(Id(friend))==dust,"hired by the company on the page");
+        Press(friend,"plant",Board,"main",false);
+        // Money.
+        long first=Book.For(me).Balance;
+        Press(owner,"company",-1,"pay:0,firm,40");
+        Check(Book.For(dust).Balance==40*UtilityBook.Unit && Book.For(me).Balance==first,"paid into the company on the page");
+        Press(owner,"meter",Meter,"pay:0,15");
+        Check(Book.For(me).Balance==first+15*UtilityBook.Unit,"paying at a meter is for your own bills");
+        var sell=See(owner,"meter",Meter);
+        Check(sell.ContainsKey("sell_on") && !Enumerable.Range(0,int.Parse(sell["people"])).Any(i=>sell["p"+i]=="Owner"),"you are not your own customer");
+        Press(owner,"meter",Meter,"offer:0,30");
+        var c=Book.OpenAt(Key(Meter));
+        Check(c.OwnerId==hill && !See(owner,"meter",Meter).ContainsKey("accept_on"),"sold by the company that owns the plant");
+        Press(owner,"meter",Meter,"accept:"+c.Number+",0",false);
+        Press(stranger,"meter",Meter,"pay:0,20");Press(stranger,"meter",Meter,"accept:"+c.Number+",0");
+        Book.Deliver(Key(Meter),30000);
+        Check(Book.For(hill).Balance==900000 && See(stranger,"meter",Meter)["owner"]=="Hill Water & Light","it earns, and the customer sees its name");
+        // Handing over.
+        string go="hand:|"+Book.Accounts.IndexOf(Book.For(dust));
+        Press(owner,"plant",Board,go,false);
+        Press(stranger,"plant",Board,go,false);Press(friend,"plant",Board,go,false);
+        Press(owner,"meter",Meter,"end:"+c.Number);
+        Check(See(owner,"hand",Board)["setup_do"]=="hand","the hand over page");
+        Press(owner,"plant",Board,go);
+        Check(OwnerOf(Board)==dust && OwnerOf(Second)==dust && Book.Installer(Key(Meter))==dust && Book.Units.All(u=>u.Owner!=hill),"the whole plant changed hands");
+        Press(friend,"plant",Board,"main");Press(friend,"plant",Board,"main");
+        // Closing.
+        Panel.Handle(Book,owner,"company",Vector3i.zero,0,"seat:"+Book.Accounts.IndexOf(Book.For(dust)));
+        Check(!See(owner,"company",-1).ContainsKey("close_on"),"a company with a plant cannot close");
+        Panel.Handle(Book,owner,"company",Vector3i.zero,0,"seat:"+Book.Accounts.IndexOf(Book.For(hill)));
+        string shut=See(owner,"company",-1)["close_do"].TrimStart('!');
+        long had=Book.For(me).Balance;
+        Press(stranger,"company",-1,shut,false);Press(owner,"company",-1,shut);
+        Check(Book.For(me).Balance==had+900000 && Book.Companies(me).Length==2,"an empty one can, and its Dukes come back");
+        Press(friend,"crew",-1,"leave");
+        HandymanMod.Flush();
+        Check(Saved().Companies(me).Length==2,"and it is all saved");
+    }
+    void SplitAgain(){
+        string me=Id(owner),dust=Book.Companies(me).Last().Player;
+        Check(Book.For(dust).Company=="Dust Town Electric" && OwnerOf(Board)==dust && OwnerOf(Engine)==dust && Book.Installer(Key(Meter))==dust,"after a restart the machines still belong to their company");
+        Check(PlantOperations.Resolve(Book.Units.First(u=>u.Owner==dust))!=null,"and the plant finds them");
+        Press(owner,"plant",Board,"main");Press(owner,"plant",Board,"main");
     }
     Dictionary<string,string> See(Fake who,string page,int where){return Panel.Page(Book,who,page,where<0?Vector3i.zero:at[where],0,null,true);}
     // Places a block the way the server does when this player builds it.

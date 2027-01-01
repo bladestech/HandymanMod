@@ -405,10 +405,57 @@ def save(path, x):
     with wave.open(str(path), 'wb') as w:
         w.setparams((1, 2, SR, 0, 'NONE', '')); w.writeframes((np.clip(x, -1, 1)*32767).round().astype('<i2').tobytes())
 
+# ---- storms: wind and rain loops, and thunder built from the shape of the bolt
+def make_wind():
+    """Air tearing past edges: broad roar whose brightness follows its own gusts, plus a few hollow whistles."""
+    r = np.random.default_rng(71); n = SR*16; t = np.arange(n)/SR
+    g = drift(r, n, .45, .30); g = np.clip(g, .35, 1.9)
+    low = noise(r, n, [(20, -22), (60, -3), (140, 0), (400, -9), (1200, -22), (5000, -44), (20000, -70)])
+    mid = noise(r, n, [(100, -40), (300, -8), (700, 0), (1500, -8), (4000, -22), (12000, -42)])
+    x = low/rms(low)*g+.55*mid/rms(mid)*g**2.4
+    for f, amp in ((310, .16), (455, .11), (690, .06)):      # A whistle bends with the gusts and never holds a pitch.
+        bend = f*(1+.10*(g-1)+.03*(drift(r, n, 1.3, 1)-1)); ph = 2*np.pi*np.cumsum(bend)/SR; ph *= np.round(ph[-1]/(2*np.pi))*2*np.pi/ph[-1]
+        breath = noise(r, n, [(1, 0), (6, 0), (18, -14), (40, -60)]); breath = .6+.4*breath/rms(breath)
+        x += amp*np.sin(ph)*breath*np.clip(g-.75, 0, None)**1.5*2
+    return x/np.abs(x).max()*.8
+
+def make_rain():
+    """Thousands of separate drops on earth, leaves and metal over a dense wash."""
+    r = np.random.default_rng(72); n = SR*10
+    wash = noise(r, n, [(60, -34), (250, -17), (900, -5), (2500, 0), (6000, -3), (11000, -10), (20000, -26)]); x = .8*wash/rms(wash)*drift(r, n, .8, .07)
+    for count, lo, hi, ring, amp in ((9000, 1800, 7000, .004, 1.5), (2200, 700, 2600, .010, 1.3), (260, 420, 1500, .030, 1.1)):
+        hits = place(r.uniform(0, n/SR, count), r.exponential(1, count)*r.choice([-1, 1], count), n, True)
+        y = conv(hits, modes(r, 24, lo, hi, ring), True); x += amp*y/rms(y)*.42
+    return x/np.abs(x).max()*.8
+
+def make_thunder(seed, near):
+    """Every stretch of the bolt is a small explosion. The nearest is heard first and the rest arrives for seconds."""
+    r = np.random.default_rng(seed); length = 7.5 if near else 10.5; n = int(SR*length)
+    base = 150. if near else 1500.
+    # A jagged channel overhead: height against sideways wander gives each piece its own distance.
+    k = 900; z = np.linspace(0, 3800, k); wander = np.cumsum(r.normal(0, 1, (k, 2)), 0)*26; d = np.sqrt((base+wander[:, 0])**2+wander[:, 1]**2+z**2)
+    when = (d-d.min())/343+.02; amp = (d.min()/d)**1.1*r.lognormal(0, .7, k)
+    boom = np.zeros(n); t = np.arange(int(SR*.09))/SR
+    wave = lambda T: np.where(t < T, 1-2*t/T, 0)      # The pressure wave of a spark: a sharp rise, then a pull.
+    for a, b, T in ((0, .35, .004), (.1, .7, .010), (.25, 1, .022)):
+        pick = r.random(k); m = (pick >= a) & (pick <= b); y = conv(place(when[m], amp[m], n, False), wave(T), False); boom += y/(np.abs(y).max()+1e-9)*(.9 if T < .005 and near else .25 if T < .005 else .8)
+    e = np.arange(n)/SR
+    roll = noise(r, n, [(12, -18), (30, -2), (65, 0), (130, -7), (300, -18), (900, -36), (4000, -70)]); env = np.exp(-e/(1.9 if near else 2.9))*(1-np.exp(-e/(.05 if near else .5)))
+    swell = np.clip(drift(r, n, 1.1, .5), .1, 2.4); roll = roll/rms(roll)*env*swell*.30
+    x = boom*np.exp(-e/2.2)+roll
+    if near:      # The tearing crack just before the bang.
+        c = r.standard_normal(n)*np.exp(-np.maximum(e-.06, 0)/.05)*(e < .6)*np.clip(e/.05, 0, 1); x = x+.55*shape(c, [(100, -30), (900, -6), (3000, 0), (9000, -4), (18000, -14)], False)/3
+    else: x = shape(x, [(15, 0), (110, 0), (350, -9), (1100, -26), (5000, -50)], False)
+    x = np.tanh(x/np.abs(x).max()*(2.4 if near else 1.5)); x = space(x, r, False, .22)
+    x *= np.clip((length-e)/1.5, 0, 1); return x/np.abs(x).max()*.93
+
+STORM = {'storm_wind': make_wind, 'storm_rain': make_rain, 'thunder_near1': lambda: make_thunder(81, True), 'thunder_near2': lambda: make_thunder(86, True),
+         'thunder_far1': lambda: make_thunder(91, False), 'thunder_far2': lambda: make_thunder(97, False)}
 DEMO = False  # One joined file per machine, for listening outside the game.
 MAKERS = {'diesel': make_diesel, 'aircon': make_aircon, 'heatpump': make_heatpump, 'furnace': make_furnace, 'fridge': make_fridge}
 def build(a):
     name, out = a
+    if name in STORM: save(Path(out)/f'{name}.wav', STORM[name]()); return name
     if name == 'transfer': save(Path(out)/'transfer.wav', make_transfer()); return name
     m, _, take = name.partition('_'); s, l, e = MAKERS[m](take) if take else MAKERS[m]()
     if take == 'b': name = m
@@ -418,7 +465,7 @@ def build(a):
 
 if __name__ == '__main__':
     if sys.argv[-1] == 'dry': SQUEAK = 0.; sys.argv.pop()
-    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b', 'fridge_b', 'transfer']
+    want = sys.argv[2:] or ['diesel_b', 'aircon', 'heatpump', 'furnace_b', 'fridge_b', 'transfer', *STORM]
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
         for n in p.map(build, [(k, out) for k in want]): print(n)

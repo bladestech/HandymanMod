@@ -54,8 +54,6 @@ namespace Handyman {
         // A wire pulled between two plant machines, in either direction.
         public static string Connect(UtilityBook b,World world,PlatformUserIdentifierAbs actor,string player,Vector3i one,Vector3i two){
             var a=Mine(b,one,actor.CombinedString);var c=Mine(b,two,actor.CombinedString);
-            string me=OwnerOf((TileEntityPowerSource)a.TileEntity);
-            if(OwnerOf((TileEntityPowerSource)c.TileEntity)!=me)throw new InvalidOperationException("Those machines belong to different owners.");
             bool boardA=PlantPool.IsBoard(a),boardC=PlantPool.IsBoard(c);
             if(boardA && boardC)throw new InvalidOperationException("Two switchboards cannot feed each other. Wire each machine to one of them.");
             if(Vector3.Distance(one.ToVector3(),two.ToVector3())>PlantPool.Range)throw new InvalidOperationException("That wire is too long. The limit is "+PlantPool.Range+" m.");
@@ -68,21 +66,40 @@ namespace Handyman {
             if(!PlantPool.IsBoard(hub) && ua!=null && uc!=null)throw new InvalidOperationException("Both machines are already connected.");
             if(add.Parent!=null || add.Children.Count>0)throw new InvalidOperationException("That machine has its own wires to other things. Cut those first.");
             var home=unit(hub);
+            string me=OwnerOf((TileEntityPowerSource)hub.TileEntity),other=OwnerOf((TileEntityPowerSource)add.TileEntity);
+            if(!b.Kin(other,me))throw new InvalidOperationException("Those machines belong to different owners.");
             if(home==null){
+                // A player with several companies says first which one this switchboard is for.
+                if(b.Owns(me,actor.CombinedString) && b.Companies(actor.CombinedString).Length>1)throw new InvalidOperationException("Open this switchboard first and choose which company it belongs to.");
                 Found(b,me,player);
                 Register(b,world,hub.Position,actor,b.NewPlant(me));
                 home=unit(hub);
             }
             string wire=PlantPool.IsBoard(hub)?null:HandymanMod.Key(hub.Position);
             if(known!=null){
-                if(!String.Equals(known.Name,home.Name,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("That machine belongs to "+known.Name+". Cut its wire first.");
+                if(known.Owner!=home.Owner || !String.Equals(known.Name,home.Name,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("That machine belongs to "+known.Name+". Cut its wire first.");
                 if(known.Wire==wire)return "Already connected.";
                 known.Wire=wire;
                 return "Wire moved.";
             }
+            b.Assign(add.Position.x,add.Position.y,add.Position.z,home.Owner); // Whatever is wired in goes with the switchboard.
             Register(b,world,add.Position,actor,home.Name);
             unit(add).Wire=wire;
             return null;
+        }
+        static void Meters(PowerItem i,List<string> found,int depth=0){
+            if(HandymanMod.Worn(i.BlockID)==HandymanMod.MeterBlock)found.Add(HandymanMod.Key(i.Position));
+            if(depth<1000)foreach(var c in i.Children)Meters(c,found,depth+1);
+        }
+        internal static List<string> Meters(PowerItem board){var found=new List<string>();Meters(board,found);return found;}
+        // Meters go with the switchboard that feeds them. Returns true when one changed hands.
+        internal static bool Follow(UtilityBook b){
+            bool any=false;
+            foreach(var hub in b.Units){
+                var board=Resolve(hub);
+                if(PlantPool.IsBoard(board))foreach(var m in Meters(board))any|=b.Follow(m,hub.Owner);
+            }
+            return any;
         }
         static PowerSource Mine(UtilityBook b,Vector3i p,string actor){
             var s=PowerManager.Instance.GetPowerItemByWorldPos(p) as PowerSource;
@@ -92,10 +109,12 @@ namespace Handyman {
             return s;
         }
         internal static string OwnerOf(TileEntityPowerSource tile){
-            var known=tile.GetOwner();
-            if(known!=null)return known.CombinedString;
+            // The book knows which of a player's companies has the machine. The game only knows the player.
             var p=tile.ToWorldPos();
-            return HandymanMod.Book==null?null:HandymanMod.Book.MachineOwner(p.x,p.y,p.z);
+            string owner=HandymanMod.Book==null?null:HandymanMod.Book.MachineOwner(p.x,p.y,p.z);
+            if(owner!=null)return owner;
+            var known=tile.GetOwner();
+            return known==null?null:known.CombinedString;
         }
         internal static PowerSource Resolve(PlantUnit unit){
             var p=new Vector3i(unit.X,unit.Y,unit.Z);
@@ -188,16 +207,18 @@ namespace Handyman {
             return HandymanMod.Book!=null && who!=null && t.GetChunk()!=null && HandymanMod.PlantBlock(t.GetChunk().GetBlock(t.localChunkPos).type);
         }
         // What a crew member builds belongs to the company from the start.
-        static void Prefix(TileEntityPowerSource __instance,ref PlatformUserIdentifierAbs __0){
+        static void Prefix(TileEntityPowerSource __instance,ref PlatformUserIdentifierAbs __0,out string __state){
+            __state=null;
             if(!Ours(__instance,__0))return;
+            __state=HandymanMod.Book.Placer(__0.CombinedString);
             string boss=HandymanMod.Book.Boss(__0.CombinedString);
-            if(boss!=null)__0=PlatformUserIdentifierAbs.FromCombinedString(boss,false)??__0;
+            if(boss!=null)__0=PlatformUserIdentifierAbs.FromCombinedString(HandymanMod.Book.Person(boss),false)??__0;
         }
-        static void Postfix(TileEntityPowerSource __instance,PlatformUserIdentifierAbs __0){
-            if(!Ours(__instance,__0))return;
+        static void Postfix(TileEntityPowerSource __instance,string __state){
+            if(__state==null)return;
             var b=HandymanMod.Book;
             var p=__instance.ToWorldPos();
-            b.RecordOwner(p.x,p.y,p.z,__0.CombinedString);
+            b.RecordOwner(p.x,p.y,p.z,__state);
             HandymanMod.Changed=true;
         }
     }

@@ -73,6 +73,32 @@ public class Lab:IModApi {
         }
         for(int i=0;i<20;i++)Cold.Visit(w,Book,now,i);
     }
+    // The kitchen moves behind a paid meter for a while. Every watt of the compressors has to reach the bill as they come and go.
+    void Sold(){
+        var meter=new Vector3i(X+8,Y,Z+1);string key=HandymanMod.Key(meter),me=owner.CombinedString,them=other.CombinedString;
+        Machine(meter,"hmServiceMeter",owner);Book.Placed(key,me);
+        if(Book.For(me).Company==null)Book.Found(me,"ColdPower");
+        Action<Vector3i,Vector3i> wire=(to,from)=>((TileEntityPowered)w.GetTileEntity(to)).SetParentWithWireTool((TileEntityPowered)w.GetTileEntity(from),-1);
+        wire(meter,gen);wire(outlet,meter);
+        var deal=Book.Offer(me,them,key,30);Book.Deposit(them,1000);Book.Accept(them,deal.Number);MeterGate.Tick(Book);
+        ((PowerSource)Node(gen)).Update();
+        long due=0,seen=deal.TotalDeliveredWattTicks,paid=deal.TotalMicroCredits;var loads=new HashSet<int>();
+        for(int i=0;i<200;i++){
+            if(i==100){Book.Reprice(me,deal.Number,40);Book.Answer(them,deal.Number,40,true);Check(deal.TotalMicroCredits-paid==due*30,"the first hundred updates at the first price");paid=deal.TotalMicroCredits;}
+            Cold.Step(w,Book,.25);((PowerSource)Node(gen)).Update();
+            Check2(Node(outlet).IsPowered);
+            loads.Add(Node(outlet).RequiredPower);due+=Node(outlet).RequiredPower;
+            if(i==99)hundred=due;
+        }
+        Check(deal.TotalDeliveredWattTicks-seen==due && loads.Count>1,"a paid meter counts a fridge exactly, "+due+" watt-updates over loads of "+String.Join(", ",loads.OrderBy(l=>l).Select(l=>l.ToString()).ToArray())+" W");
+        Check(deal.TotalMicroCredits-paid==(due-hundred)*40,"and the rest at the new price, with the power on throughout");
+        Book.Cancel(me,deal.Number);wire(outlet,gen);w.SetBlock(meter,BlockValue.Air,true,true);Book.Removed(key);
+        for(int i=0;i<3;i++)((PowerSource)Node(gen)).Update();
+        Check(Node(outlet).IsPowered,"back on the owner's own line");
+        Pass(0); // Nothing was inside for those hours, so they are settled before the food goes in.
+    }
+    long hundred;
+    static void Check2(bool on){if(!on)throw new Exception("the kitchen lost power while it was sold");}
     void First(){
         for(int x=X-2;x<=X+12;x++)for(int z=Z-2;z<=Z+8;z++){Put(new Vector3i(x,Y-1,z),"concreteShapes:cube");for(int y=Y;y<Y+4;y++)w.SetBlock(new Vector3i(x,y,z),BlockValue.Air,true,true);}
         Rule(true);
@@ -95,6 +121,7 @@ public class Lab:IModApi {
         Check(Part(fridge).Heat<41 && Part(freezer).Heat<5,"cold inside, "+Part(fridge).Heat.ToString("0.0")+" and "+Part(freezer).Heat.ToString("0.0"));
         var r=Cold.Read(Book,Part(fridge));
         Check((r.Lamps&5)==1 && Math.Abs(r.B-Part(fridge).Heat)<.01,"the door shows it");
+        Sold();
         foreach(var c in new[]{crate,cans,wild})Put(c,"cntWoodWritableCrate");
         foreach(var c in new[]{crate,cans})((TileEntityComposite)w.GetTileEntity(c)).SetOwner(owner);
         foreach(var c in new[]{crate,fridge,freezer})Fill(c,"foodRawMeat",10);

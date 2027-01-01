@@ -23,7 +23,8 @@ if(@($files -like 'Config\XUi_InGame\*').Count -ne 2 -or @($files -like 'UIAtlas
 # Every block that names an original model must ship with it.
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'value="hm:(\w+)"')){
     foreach($part in '.glb','_albedo.jpg','_normal.jpg','_surface.jpg'){
-        if($files -notcontains "Models\$($m.Groups[1].Value)$part"){throw "Missing model file $($m.Groups[1].Value)$part"}
+        $name=$m.Groups[1].Value;if($part -eq '.glb'){$name=$name -replace '_new$',''} # Both finishes share one mesh.
+        if($files -notcontains "Models\$name$part"){throw "Missing model file $name$part"}
     }
 }
 # Each factory-new block needs its worn twin's maps in the new finish.

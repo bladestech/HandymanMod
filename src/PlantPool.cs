@@ -98,6 +98,18 @@ namespace Handyman {
             if(site.shed || (site.budget>before && board.LastPowerUsed>=before))board.hasChangesLocal=true;
             board.MaxOutput=board.CurrentPower=(ushort)site.budget;
         }
+        static readonly HashSet<PowerItem> reached=new HashSet<PowerItem>();
+        static bool walking;
+        internal static void Reached(PowerItem i){if(walking)reached.Add(i);}
+        static void Darken(PowerItem top){
+            var todo=new Stack<PowerItem>();todo.Push(top);
+            while(todo.Count>0){
+                var i=todo.Pop();
+                if(i is PowerSource)continue; // A battery further down the line runs its own side.
+                if(!reached.Contains(i)){if(i.IsPowered || i.Children.Any(c=>c.IsPowered))i.HandleDisconnect();else foreach(var c in i.Children)todo.Push(c);continue;}
+                foreach(var c in i.Children)todo.Push(c);
+            }
+        }
         static void Send(PowerGenerator board){
             Site site;
             boards.TryGetValue(board,out site);
@@ -105,12 +117,18 @@ namespace Handyman {
                 // Vanilla stops walking a line at zero power, which leaves lights beyond it lit.
                 if(site==null || site.shed)foreach(var child in board.Children)child.HandleDisconnect();
                 board.LastPowerUsed=0;
+                reached.Clear();walking=true;
                 ushort left=(ushort)(site==null?0:site.budget);
-                foreach(var child in board.Children){
-                    ushort had=left;
-                    Breakers.Feed(child,ref left);
-                    board.LastPowerUsed+=(ushort)(had-left);
-                }
+                try{
+                    foreach(var child in board.Children){
+                        ushort had=left;
+                        Breakers.Feed(child,ref left);
+                        board.LastPowerUsed+=(ushort)(had-left);
+                    }
+                }finally{walking=false;}
+                // Demand can also outgrow a steady supply. Whatever the walk did not get to goes dark.
+                if(left==0)foreach(var child in board.Children)Darken(child);
+                reached.Clear();
             }
             if(site!=null)Settle(site,board.IsOn?board.LastPowerUsed:0);
         }

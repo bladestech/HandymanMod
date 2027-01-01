@@ -31,7 +31,8 @@ a:hover{text-decoration-thickness:2px}
 nav{display:flex;flex-wrap:wrap;gap:.4rem 1.8rem;padding:1.3rem var(--gut);align-items:baseline}
 nav a{text-decoration:none;padding:.3rem 0}
 nav a:hover{text-decoration:underline}
-nav .name{font:800 1.9rem/1 var(--display);margin-right:auto}
+nav .name{margin-right:auto;align-self:center;padding:0}
+nav .name img{display:block;width:clamp(190px,21vw,290px);height:auto}
 .hero-text{padding:clamp(1.2rem,4.5vh,4rem) var(--gut) 2rem;max-width:46rem;box-sizing:content-box}
 .hero-text p{margin-top:1.3rem;font-size:1.25rem;line-height:1.5;max-width:34em}
 .hero-text .fine{font-size:1rem;color:#dcd7c2}

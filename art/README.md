@@ -56,6 +56,14 @@ Inventory icons are photographs of the models. Run `.\test-mod.ps1 -Trial icons1
 
 `HmLight` in blocks.xml holds position, range, intensity and colour. Judge brightness in a real client, not in the model photos. Stock lamps measure 1 at range 20 for the ceiling light and 3 at range 5 for the wall light, both with a dim colour. Several of ours overlap, so small changes add up.
 
+# Storm sounds
+
+`python art/sounds.py Handyman/Sounds storm_wind storm_rain thunder_near1 thunder_near2 thunder_far1 thunder_far2` builds them. Thunder comes from the shape of a jagged bolt: each stretch of it is a small explosion heard after its own distance.
+
+# Logo
+
+`LG1.sculta` is the H and `LG2.sculta` the other letters. `logo.py` explains the steps at its top.
+
 # HM-07 service meter
 
 This was the first model and set the style. `art/build.ps1` with `HM07.glb`, `HM07.png` and `camera.json` belong to that first standalone version. The shipped meter is built by `models.ps1` with the others.

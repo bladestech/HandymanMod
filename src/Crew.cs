@@ -30,11 +30,15 @@ namespace Handyman {
         // The name to act under: the owner's when this player may work for them, otherwise their own.
         internal static string Seat(UtilityBook b,string owner,string actor){return Runs(b,owner,actor)?owner:actor;}
         // Prices and agreements belong to the owner. Of everyone else, only an admin may touch them.
-        internal static string Seller(string owner,string actor){return owner!=null && Admin(actor)?owner:actor;}
+        internal static string Seller(string owner,string actor){return owner!=null && (HandymanMod.Book!=null && HandymanMod.Book.Owns(owner,actor) || Admin(actor))?owner:actor;}
         internal static string At(UtilityBook b,Vector3i p){return b.MachineOwner(p.x,p.y,p.z);}
         // A plant by name: your own first, then your employer's.
-        internal static string Named(UtilityBook b,string actor,string plant){return b.Plant(actor,plant).Any()?actor:b.Placer(actor);}
+        internal static string Named(UtilityBook b,string actor,string plant){
+            var mine=b.Companies(actor).FirstOrDefault(c=>b.Plant(c.Player,plant).Any());
+            return mine!=null?mine.Player:b.Placer(actor);
+        }
         internal static string Name(string id){
+            if(HandymanMod.Book!=null)id=HandymanMod.Book.Person(id);
             foreach(var p in Commands.Online())if(p.Id.CombinedString==id)return p.Name;
             var all=GameManager.Instance.GetPersistentPlayerList();
             var who=PlatformUserIdentifierAbs.FromCombinedString(id,false);
@@ -50,8 +54,9 @@ namespace Handyman {
                 if(!Int32.TryParse(arg,out n))throw new InvalidOperationException("Nobody else is online.");
                 var target=who.Find(n);
                 if(target==null || target.Id==null)throw new InvalidOperationException("That player went offline.");
-                b.Company(actor,who.Name);
-                b.Invite(actor,target.Id.CombinedString);
+                string seat=b.Seat(actor);
+                b.Company(seat,who.Name);
+                b.Invite(seat,target.Id.CombinedString);
                 return "Invitation sent to "+target.Name+".";
             }
             if((op=="join" || op=="decline") && (!Int32.TryParse(arg,out n) || n<0))throw new InvalidOperationException("You have no invitation.");
@@ -68,14 +73,14 @@ namespace Handyman {
             if(op=="dismiss"){
                 if(!Int32.TryParse(arg,out n) || n<0 || n>=b.Accounts.Count)throw new InvalidOperationException("Unknown player.");
                 string id=b.Accounts[n].Player;
-                b.Dismiss(actor,id);
+                b.Dismiss(b.Seat(actor),id);
                 return Name(id)+" is off your crew.";
             }
             throw new InvalidOperationException("Unknown button.");
         }
         internal static List<string[]> Show(UtilityBook b,string actor,Dictionary<string,string> d){
-            var me=b.For(actor);
-            d["title"]="COMPANY CREW";
+            var me=b.For(actor);string seat=b.Seat(actor);
+            d["title"]=b.Companies(actor).Length>1?"CREW OF "+b.For(seat).Company.ToUpperInvariant():"COMPANY CREW";
             if(me.Boss!=null){
                 d["crew_head"]="YOU WORK FOR "+b.For(me.Boss).Company.ToUpperInvariant();
                 d["crew_text"]="Plant machines and meters you place belong to that company. You can wire, switch and refuel all of its equipment. Prices, agreements and Dukes stay with its owner.";
@@ -92,7 +97,7 @@ namespace Handyman {
             int i=0;
             foreach(var p in Commands.Online()){
                 string id=p.Id.CombinedString;
-                if(id==actor || b.Boss(id)!=null || b.For(id).Asked==actor || i>=16)continue;
+                if(id==actor || b.Boss(id)!=null || b.For(id).Asked==seat || i>=16)continue;
                 d["p"+i]=p.Name;d["p"+i+"_id"]=p.Number.ToString();i++;
             }
             d["people"]=i.ToString();
@@ -101,12 +106,12 @@ namespace Handyman {
             var list=new List<string[]>();
             for(int k=0;k<b.Accounts.Count;k++){
                 var a=b.Accounts[k];
-                bool crew=a.Boss==actor;
-                if(!crew && a.Asked!=actor)continue;
+                bool crew=a.Boss==seat;
+                if(!crew && a.Asked!=seat)continue;
                 list.Add(new[]{Name(a.Player),crew?on.Contains(a.Player)?"On your crew, online":"On your crew, offline":"Invited, no answer yet",
                     !crew?"248,185,73":on.Contains(a.Player)?"121,206,110":"130,130,124",crew?"REMOVE":"CANCEL",(crew?"!":"")+"dismiss:"+k,"hm_crew"});
             }
-            int hired=b.Crew(actor).Length;
+            int hired=b.Crew(seat).Length;
             d["list"]=hired+(hired==1?" crew member":" crew members");
             d["next"]=me.Boss==null && me.Asked!=null?"Join only if you trust its owner.":
                 i>0?"Pick a player and press INVITE. They have to say yes first.":

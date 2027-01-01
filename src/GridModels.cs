@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Handyman {
     // Loads original models straight from GLB, so no Unity project or asset bundle is needed.
-    // A block opts in with Model "hm:NAME". HmBase names the stock prefab that supplies behavior:
+    // A block opts in with Model "hm:NAME", or "hm:NAME_new" for the factory-new finish. HmBase names the stock prefab that supplies behavior:
     // sounds, wire anchor, light controller and the Activated child that shows a running machine.
     public static class GridModels {
         internal static string Folder;
@@ -50,14 +50,14 @@ namespace Handyman {
             if(n.Length!=count)throw new InvalidDataException(key+" needs "+count+" numbers.");
             return n;
         }
-        static Transform Get(string name,DynamicProperties props){
+        // The game keeps placed models in a pool under the model's name alone, so each finish needs a name of its own.
+        static Transform Get(string id,DynamicProperties props){
             Transform t;
-            string finish;
-            props.Values.TryGetValue("HmFinish",out finish);
-            string id=name+(finish=="new"?Fresh:"");
+            bool fresh=id.EndsWith(Fresh,StringComparison.Ordinal);
+            string name=fresh?id.Substring(0,id.Length-Fresh.Length):id;
             if(cache.TryGetValue(id,out t) && t!=null)return t;
             var stock=DataLoader.LoadAsset<Transform>(props.Values["HmBase"]);
-            try{t=Compose(name,finish=="new",props,stock);}
+            try{t=Compose(name,fresh,props,stock);}
             catch(Exception e){
                 // A missing or damaged model file falls back to the stock look.
                 Debug.LogError("[Handyman] Model "+name+" unavailable, using stock visual. "+e);

@@ -35,6 +35,7 @@ PAINT = {  # name: (coat, coat_rough, coat_metal, chip, rust, bare_colour)
     'Black':    ((.105,.106,.108), .42, 0.0, .85, 0.75),
     'Alloy':    ((.600,.600,.590), .44, .95, 0.00, 0.10),
     'CellGlass':((.020,.030,.060), .10, 0.0, 0.00, 0.00),
+    'Cream':    ((.830,.770,.615), .46, 0.0, 1.00, 0.95),      # The logo's letters
     'Cell':     ((.045,.085,.200), .13, 0.35, 0.00, 0.00),
 }
 # Factory finish: today's colours for the same parts. The shape and its texture layout stay the same.
@@ -44,7 +45,7 @@ FRESH = {'Enamel': ((.655,.680,.675), .40, 0.0), 'Iron': ((.165,.170,.178), .46,
          'Rubber': ((.060,.060,.062), .62, 0.0), 'Copper': ((.900,.560,.400), .24, 1.0), 'Concrete': ((.600,.595,.575), .88, 0.0), 'Plastic': ((.115,.118,.122), .44, 0.0),
          'CastYellow': ((.880,.600,.045), .36, 0.0), 'Black': ((.055,.056,.060), .34, 0.0), 'Porcelain': ((.330,.140,.085), .08, 0.0), 'Alloy': ((.740,.740,.735), .36, 1.0)}
 ROUGHCAST = ('CastYellow', 'Alloy')
-REWORKED = ('HG30', 'HS6', 'HT8', 'HL1', 'HL2', 'HL3', 'HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'HX9', 'HB6', 'HP9', 'HP2', 'HM07', 'HR6', 'HR4', 'HW1')      # Built to the second standard: causes for every stain, painted marks and finer texels.
+REWORKED = ('HG30', 'HS6', 'HT8', 'HL1', 'HL2', 'HL3', 'HC5', 'HH7', 'HF4', 'HV2', 'TH1', 'HX9', 'HB6', 'HP9', 'HP2', 'HM07', 'HR6', 'HR4', 'HW1', 'LG1', 'LG2')      # Built to the second standard: causes for every stain, painted marks and finer texels.
 # Stories the geometry cannot tell: (what, centre in Sculta mm, reach in mm, strength).
 SPOTS = {'HR6': [('hand', (-322, -400, 1060), 190, .7), ('hand', (-322, -400, 1560), 150, .6), ('oil', (-90, 300, 150), 160, .6)], 'HR4': [('hand', (0, -330, 830), 220, .6), ('oil', (-390, -310, 100), 90, .4)], 'HW1': [('soot', (46, -74, 40), 34, .7)],
          'HX9': [('hand', (0, -440, 700), 230, .8), ('hand', (-567, -380, 1060), 130, .8), ('hand', (388, -380, 700), 130, .8), ('hand', (1343, -380, 640), 130, .8), ('soot', (800, -400, 855), 190, .75), ('oil', (0, -300, 200), 200, .6)],
@@ -282,7 +283,7 @@ def bake(src, out, size=2048, kind='floor', fresh=False):
         col[np.array(['Badge' in p[0] for p in solid])[idx[M]]] = (.075, .080, .088)
     paint = chipk > .3
     mark = np.zeros(len(P))
-    if name in REWORKED: mark = decals.paint(name, P, N, col, np.isin(mats, ('Enamel', 'Black', 'Iron', 'Almond', 'Slate', 'CastYellow', 'Safety', 'Cell')), fresh)
+    if name in REWORKED: mark = decals.paint(name, P, N, col, np.isin(mats, ('Enamel', 'Black', 'Iron', 'Almond', 'Slate', 'CastYellow', 'Safety', 'Cell', 'Cream')), fresh)
     # Hot-dip zinc freezes into flat crystals that each catch the light differently.
     zinc = mats == 'Galv'
     if zinc.any():

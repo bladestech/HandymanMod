@@ -51,6 +51,7 @@
 <label depth="6" pos="354,-464" width="278" height="24" text="{hm_lines}" font_size="20" color="{hm_lines_rgb}" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="main" pos="354,-494" width="132" height="44" caption="{hm_main_btn}" font_size="22" visible="{hm_mine_on}"/>
 <simplebutton depth="7" name="breakers" pos="498,-494" width="132" height="44" caption="BREAKERS" font_size="22"/>
+<simplebutton depth="7" name="hand" pos="916,-60" width="112" height="32" caption="OWNER" font_size="18" visible="{hm_hand_on}"/>
 <label depth="6" pos="654,-66" width="250" height="26" text="{hm_list}" font_size="22" color="248,185,73" justify="left" overflow="ShrinkContent"/>
 <rect name="r0row" pos="654,-96" width="374" height="62" depth="2" visible="{hm_r0_on}">
 <sprite depth="1" pos="0,0" width="374" height="62" sprite="menu_empty" color="[mediumGrey]" type="sliced"/>
@@ -283,7 +284,7 @@
 </rect>
 <rect name="meterPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_meter_on}">
 <sprite depth="2" pos="12,-66" width="440" height="484" sprite="hm_plate" color="255,255,255"/>
-<sprite depth="4" pos="72,-78" width="320" height="320" sprite="hm_dial_output" color="255,255,255"/>
+<sprite depth="4" pos="72,-78" width="320" height="320" sprite="{hm_output_face}" color="255,255,255"/>
 <sprite depth="6" name="needleOutput" pos="232,-238" width="320" height="320" sprite="hm_needle_red" pivot="center"/>
 <label depth="6" pos="12,-402" width="440" height="36" text="{hm_watts}" font_size="34" color="235,226,200" justify="center" overflow="ShrinkContent"/>
 <label depth="6" pos="12,-440" width="440" height="24" text="{hm_ready}" font_size="20" color="168,164,150" justify="center" overflow="ShrinkContent"/>
@@ -312,6 +313,19 @@
 <label depth="6" pos="184,-4" width="236" height="28" text="{hm_limit}" font_size="24" color="235,226,200" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="capNext" pos="428,0" width="36" height="34" caption="+" font_size="26"/>
 </rect>
+<rect name="priceCard" pos="0,-160" width="564" height="110" depth="2" visible="{hm_reprice_on}">
+<label depth="6" pos="18,-5" width="120" height="26" text="New price" font_size="20" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="newBack" pos="140,0" width="36" height="34" caption="-" font_size="26"/>
+<label depth="6" pos="184,-4" width="236" height="28" text="{hm_rate}" font_size="24" color="235,226,200" justify="center" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="newNext" pos="428,0" width="36" height="34" caption="+" font_size="26"/>
+<label depth="6" pos="140,-38" width="324" height="22" text="{hm_fuel_note}" font_size="18" color="{hm_fuel_note_rgb}" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="18,-66" width="528" height="22" text="{hm_price_note}" font_size="18" color="{hm_price_note_rgb}" justify="center" overflow="ShrinkContent"/>
+</rect>
+<rect name="askCard" pos="0,-160" width="564" height="50" depth="2" visible="{hm_ask_on}">
+<label depth="6" pos="18,-10" width="270" height="26" text="{hm_ask}" font_size="20" color="248,185,73" justify="left" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="newYes" pos="296,-4" width="120" height="36" caption="{hm_newYes_btn}" font_size="20"/>
+<simplebutton depth="7" name="newNo" pos="426,-4" width="120" height="36" caption="{hm_newNo_btn}" font_size="20"/>
+</rect>
 <rect name="payCard" pos="0,-214" width="564" height="44" depth="2" visible="{hm_pay_on}">
 <label depth="6" pos="18,-11" width="130" height="26" text="My Dukes" font_size="20" color="168,164,150" justify="left" overflow="ShrinkContent"/>
 <label depth="6" pos="150,-9" width="120" height="28" text="{hm_credits}" font_size="24" color="248,185,73" justify="left" overflow="ShrinkContent"/>
@@ -319,6 +333,7 @@
 <simplebutton depth="7" name="pay500" pos="426,-4" width="120" height="36" caption="ADD 500" font_size="20"/>
 </rect>
 <simplebutton depth="7" name="accept" pos="18,-274" width="250" height="44" caption="SIGN UP" font_size="24" visible="{hm_accept_on}"/>
+<simplebutton depth="7" name="reprice" pos="18,-274" width="250" height="44" caption="CHANGE PRICE" font_size="22" visible="{hm_reprice_on}"/>
 <simplebutton depth="7" name="end" pos="296,-274" width="250" height="44" caption="{hm_end_btn}" font_size="24" visible="{hm_end_on}"/>
 </rect>
 <rect name="offerCard" pos="464,-116" width="564" height="330" depth="2" visible="{hm_offer_on}">
@@ -332,6 +347,7 @@
 <label depth="6" pos="184,-80" width="236" height="28" text="{hm_rate}" font_size="24" color="235,226,200" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="rateNext" pos="428,-76" width="36" height="34" caption="+" font_size="26"/>
 <label depth="6" pos="140,-114" width="324" height="22" text="{hm_rate_note}" font_size="18" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="60,-138" width="484" height="22" text="{hm_fuel_note}" font_size="18" color="{hm_fuel_note_rgb}" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="offer" pos="140,-186" width="324" height="46" caption="PUT UP FOR SALE" font_size="24"/>
 </rect>
 <label depth="6" pos="18,-252" width="528" height="24" text="{hm_gate_note}" font_size="18" color="168,164,150" justify="center" overflow="ShrinkContent"/>
@@ -516,35 +532,40 @@
 </rect>
 <rect name="companyPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_company_on}">
 <sprite depth="2" pos="12,-66" width="300" height="484" sprite="hm_plate" color="255,255,255"/>
-<label depth="6" pos="12,-84" width="300" height="24" text="{hm_rank_no}" font_size="20" color="168,164,150" justify="center" overflow="ShrinkContent"/>
-<label depth="6" pos="12,-108" width="300" height="38" text="{hm_rank}" font_size="34" color="248,185,73" justify="center" overflow="ShrinkContent"/>
-<sprite depth="4" pos="36,-154" width="252" height="14" sprite="menu_empty" color="28,28,26" type="sliced"/>
-<sprite depth="5" pos="36,-154" width="252" height="14" sprite="menu_empty" color="248,185,73" type="filled" fill="{hm_rank_fill}"/>
-<label depth="6" pos="24,-176" width="276" height="24" text="{hm_rank_note}" font_size="18" color="168,164,150" justify="center" overflow="ShrinkContent"/>
-<sprite depth="4" pos="28,-210" width="268" height="41" sprite="menu_empty" color="20,20,18" type="sliced"/>
-<sprite depth="5" pos="28,-210" width="268" height="41" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
-<label depth="7" pos="40,-220" width="130" height="24" text="Dukes" font_size="19" color="168,164,150" justify="left" overflow="ShrinkContent"/>
-<label depth="7" pos="160,-217" width="124" height="30" text="{hm_credits}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
-<sprite depth="4" pos="28,-256" width="268" height="41" sprite="menu_empty" color="20,20,18" type="sliced"/>
-<sprite depth="5" pos="28,-256" width="268" height="41" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
-<label depth="7" pos="40,-266" width="130" height="24" text="Customers" font_size="19" color="168,164,150" justify="left" overflow="ShrinkContent"/>
-<label depth="7" pos="160,-263" width="124" height="30" text="{hm_customers}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
-<sprite depth="4" pos="28,-302" width="268" height="41" sprite="menu_empty" color="20,20,18" type="sliced"/>
-<sprite depth="5" pos="28,-302" width="268" height="41" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
-<label depth="7" pos="40,-312" width="130" height="24" text="Energy sold" font_size="19" color="168,164,150" justify="left" overflow="ShrinkContent"/>
-<label depth="7" pos="160,-309" width="124" height="30" text="{hm_sold}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
-<sprite depth="4" pos="28,-348" width="268" height="41" sprite="menu_empty" color="20,20,18" type="sliced"/>
-<sprite depth="5" pos="28,-348" width="268" height="41" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
-<label depth="7" pos="40,-358" width="130" height="24" text="Earned" font_size="19" color="168,164,150" justify="left" overflow="ShrinkContent"/>
-<label depth="7" pos="160,-355" width="124" height="30" text="{hm_earned}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
-<sprite depth="4" pos="28,-394" width="268" height="41" sprite="menu_empty" color="20,20,18" type="sliced"/>
-<sprite depth="5" pos="28,-394" width="268" height="41" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
-<label depth="7" pos="40,-404" width="130" height="24" text="Spent on power" font_size="19" color="168,164,150" justify="left" overflow="ShrinkContent"/>
-<label depth="7" pos="160,-401" width="124" height="30" text="{hm_spent}" font_size="25" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="firmBack" pos="24,-76" width="30" height="32" caption="&lt;" font_size="22" visible="{hm_firms_on}"/>
+<simplebutton depth="7" name="firmNext" pos="270,-76" width="30" height="32" caption="&gt;" font_size="22" visible="{hm_firms_on}"/>
+<label depth="6" pos="58,-78" width="208" height="28" text="{hm_firm}" font_size="22" color="235,226,200" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="58,-102" width="208" height="18" text="{hm_firm_no}" font_size="15" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<label depth="6" pos="24,-124" width="276" height="30" text="{hm_rank}" font_size="26" color="248,185,73" justify="center" overflow="ShrinkContent"/>
+<sprite depth="4" pos="36,-156" width="252" height="10" sprite="menu_empty" color="28,28,26" type="sliced"/>
+<sprite depth="5" pos="36,-156" width="252" height="10" sprite="menu_empty" color="248,185,73" type="filled" fill="{hm_rank_fill}"/>
+<label depth="6" pos="24,-171" width="276" height="20" text="{hm_rank_note}" font_size="16" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<sprite depth="4" pos="28,-196" width="268" height="35" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="28,-196" width="268" height="35" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="7" pos="40,-204" width="130" height="22" text="Dukes" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="7" pos="160,-201" width="124" height="28" text="{hm_credits}" font_size="23" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<sprite depth="4" pos="28,-235" width="268" height="35" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="28,-235" width="268" height="35" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="7" pos="40,-243" width="130" height="22" text="Customers" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="7" pos="160,-240" width="124" height="28" text="{hm_customers}" font_size="23" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<sprite depth="4" pos="28,-274" width="268" height="35" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="28,-274" width="268" height="35" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="7" pos="40,-282" width="130" height="22" text="Energy sold" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="7" pos="160,-279" width="124" height="28" text="{hm_sold}" font_size="23" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<sprite depth="4" pos="28,-313" width="268" height="35" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="28,-313" width="268" height="35" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="7" pos="40,-321" width="130" height="22" text="Earned" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="7" pos="160,-318" width="124" height="28" text="{hm_earned}" font_size="23" color="235,226,200" justify="right" overflow="ShrinkContent"/>
+<sprite depth="4" pos="28,-352" width="268" height="35" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="28,-352" width="268" height="35" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<label depth="7" pos="40,-360" width="130" height="22" text="Spent on power" font_size="18" color="168,164,150" justify="left" overflow="ShrinkContent"/>
+<label depth="7" pos="160,-357" width="124" height="28" text="{hm_spent}" font_size="23" color="235,226,200" justify="right" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="cashBack" pos="28,-446" width="38" height="34" caption="-" font_size="24"/>
 <label depth="6" pos="70,-452" width="60" height="26" text="{hm_sum}" font_size="22" color="248,185,73" justify="center" overflow="ShrinkContent"/>
 <simplebutton depth="7" name="cashNext" pos="134,-446" width="38" height="34" caption="+" font_size="24"/>
-<simplebutton depth="7" name="rename" pos="184,-446" width="112" height="34" caption="RENAME" font_size="18"/>
+<simplebutton depth="7" name="firmNew" pos="28,-400" width="130" height="36" caption="NEW COMPANY" font_size="17"/>
+<simplebutton depth="7" name="rename" pos="166,-400" width="130" height="36" caption="RENAME" font_size="18"/>
+<simplebutton depth="7" name="close" pos="184,-446" width="112" height="34" caption="{hm_close_btn}" font_size="18" visible="{hm_close_on}"/>
 <simplebutton depth="7" name="crew" pos="916,-60" width="112" height="32" caption="{hm_crew_btn}" font_size="18"/>
 <simplebutton depth="7" name="payIn" pos="28,-490" width="130" height="44" caption="PAY IN" font_size="21"/>
 <simplebutton depth="7" name="payOut" pos="166,-490" width="130" height="44" caption="TAKE OUT" font_size="21"/>
@@ -705,12 +726,22 @@
 </rect>
 </rect>
 <rect name="setupPage" pos="0,0" width="1040" height="604" depth="2" visible="{hm_setup_on}">
-<sprite depth="2" pos="220,-120" width="600" height="340" sprite="hm_plate" color="255,255,255"/>
+<sprite depth="2" pos="220,-120" width="600" height="372" sprite="hm_plate" color="255,255,255"/>
 <label depth="6" pos="220,-150" width="600" height="40" text="{hm_setup_head}" font_size="34" color="248,185,73" justify="center" overflow="ShrinkContent"/>
 <label depth="6" pos="260,-200" width="520" height="60" text="{hm_setup}" font_size="22" color="235,226,200" justify="center" overflow="ClampContent"/>
-<textfield name="hmName" depth="7" pos="320,-280" width="400" height="44" character_limit="24" backgroundcolor="20,20,18" bordercolor="[lightGrey]"/>
-<simplebutton depth="7" name="setup" pos="390,-350" width="260" height="50" caption="{hm_setup_btn}" font_size="26"/>
-<simplebutton depth="7" name="nameBack" pos="450,-412" width="140" height="34" caption="BACK" font_size="20" visible="{hm_naming_on}"/>
+<rect name="setupName" pos="0,0" width="1040" height="604" depth="2" visible="{hm_setup_named_on}">
+<textfield name="hmName" depth="7" pos="320,-262" width="400" height="44" character_limit="32" backgroundcolor="20,20,18" bordercolor="[lightGrey]"/>
+</rect>
+<rect name="setupCo" pos="320,-318" width="400" height="62" depth="2" visible="{hm_setup_co_on}">
+<label depth="6" pos="0,0" width="400" height="20" text="COMPANY" font_size="16" color="168,164,150" justify="center" overflow="ShrinkContent"/>
+<sprite depth="4" pos="44,-22" width="312" height="38" sprite="menu_empty" color="20,20,18" type="sliced"/>
+<sprite depth="5" pos="44,-22" width="312" height="38" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>
+<simplebutton depth="7" name="officeBack" pos="0,-22" width="38" height="38" caption="&lt;" font_size="24"/>
+<label depth="7" pos="50,-29" width="300" height="28" text="{hm_office}" font_size="23" color="248,185,73" justify="center" overflow="ShrinkContent"/>
+<simplebutton depth="7" name="officeNext" pos="362,-22" width="38" height="38" caption="&gt;" font_size="24"/>
+</rect>
+<simplebutton depth="7" name="setup" pos="390,-390" width="260" height="48" caption="{hm_setup_btn}" font_size="26"/>
+<simplebutton depth="7" name="nameBack" pos="450,-446" width="140" height="34" caption="BACK" font_size="20" visible="{hm_naming_on}"/>
 </rect>
 <sprite depth="3" pos="0,-560" width="1040" height="44" sprite="menu_empty" color="30,30,28" type="sliced"/>
 <sprite depth="4" pos="0,-560" width="1040" height="44" sprite="menu_empty2px" color="[black]" type="sliced" fillcenter="false"/>

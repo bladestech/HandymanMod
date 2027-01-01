@@ -35,12 +35,15 @@ namespace Handyman {
                 _clipName="none"; // The game's own word for no clip.
             }
         }
-        static AudioClip Read(string name){
+        static readonly Dictionary<string,AudioClip> kept=new Dictionary<string,AudioClip>();
+        internal static AudioClip Read(string name){
+            AudioClip had;
+            if(kept.TryGetValue(name,out had) && had!=null)return had;
             int rate;
             var data=Wav.Read(File.ReadAllBytes(Path.Combine(Folder,name+".wav")),out rate);
             var clip=AudioClip.Create("hm:"+name,data.Length,1,rate,false);
             if(!clip.SetData(data,0))throw new InvalidDataException("Unity refused the samples.");
-            return clip;
+            return kept[name]=clip;
         }
 
         // Call from GridModels.Compose on the inactive clone, before its dedicated server return.

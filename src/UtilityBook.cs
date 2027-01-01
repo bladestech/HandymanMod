@@ -12,6 +12,8 @@ namespace Handyman {
         public string Company;
         public long Balance; // Millionths of a Duke.
         public bool Low; // Already warned.
+        public string Founder; // The player who owns this further company. Null for a player's own account.
+        public string Active; // The company this player looked at last.
         public string Boss,Asked; // The company owner this player works for, and one who has invited them.
         public string Season; // The last season notice this player saw.
         public int Owed,Slip; // Dukes taken out that the player's game has not confirmed yet, and the number of that payout.
@@ -45,8 +47,7 @@ namespace Handyman {
             return a;
         }
         public void Found(string actor,string name){
-            Require(name!=null && Regex.IsMatch(name,@"\A[A-Za-z0-9_-]{2,24}\z"),"Use 2-24 letters, numbers, underscores or hyphens.");
-            Require(!Accounts.Any(other=>String.Equals(other.Company,name,StringComparison.OrdinalIgnoreCase)),"Company name taken.");
+            Nameable(name);
             var a=For(actor);
             Require(a.Company==null,"You already own a company.");
             a.Company=name;
@@ -68,6 +69,7 @@ namespace Handyman {
             Require(sites.TryGetValue(meter,out s) && s.Owner==actor,"Only the meter installer can offer service.");
             Require(For(actor).Company!=null,"Create a company first.");
             Require(!open.ContainsKey(meter),"Meter already has an offer or contract.");
+            Require(customer==null || customer!=Person(actor),"You own this company, so you cannot be its customer.");
             // No customer means anyone may sign up at the meter.
             var c=new ServiceAgreement(actor,customer??"*",meter,rate);
             if(customer!=null)For(customer);else c.CustomerId=null;
@@ -87,6 +89,7 @@ namespace Handyman {
         public void Accept(string actor,int number,int? spendingLimit=null){
             var c=Get(actor,number);
             Require(c.OwnerId!=actor && (c.Public || actor==c.CustomerId),"Only the customer can accept.");
+            Require(Person(c.OwnerId)!=actor,"You own this company, so you cannot be its customer.");
             Require(!spendingLimit.HasValue || spendingLimit.Value>0,"Use a positive whole limit.");
             Require(!ShutOff || For(actor).Balance>=Unit,"Add some Dukes to your balance first.");
             c.Accept();
@@ -102,7 +105,7 @@ namespace Handyman {
         }
         void End(ServiceAgreement c,string reason,string actor){
             bool active=c.Status==ServiceAgreementStatus.Accepted;
-            c.Cancel();c.EndReason=reason;c.Unpaid=false;c.Due=0;open.Remove(c.MeterId);
+            c.Cancel();c.EndReason=reason;c.Unpaid=false;c.Due=0;c.NewRate=0;open.Remove(c.MeterId);
             // An ended agreement leaves the line off, so nobody gets free power. A withdrawn offer puts it back as it was.
             Switch(c.MeterId,active || c.WasOff);
             flipped.Add(c.MeterId);
@@ -139,17 +142,20 @@ namespace Handyman {
             if(b.Version==1)b.FromCredits(File.Exists(path)?path:path+".bak",path+".credits");
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var a in b.Accounts){
-                if(a.Company!=null)Require(Regex.IsMatch(a.Company,@"\A[A-Za-z0-9_-]{2,24}\z") && names.Add(a.Company),"Invalid company.");
+                if(a.Company!=null)Require(CompanyName(a.Company) && names.Add(a.Company),"Invalid company.");
                 Require(a.Owed>=0 && a.Balance>=0 && !String.IsNullOrWhiteSpace(a.Player),"Invalid account.");
                 Require(a.Notices!=null && a.Notices.Count<=NoticeLimit,"Invalid notices.");
                 b.people.Add(a.Player,a);
             }
+            b.IndexCompanies();
             foreach(var s in b.Sites)b.sites.Add(s.Meter,s);
             int i=0;
             foreach(var c in b.Contracts){
                 Require(c.Number==++i && c.CustomerId!=c.OwnerId && (c.CustomerId==null?c.Status!=ServiceAgreementStatus.Accepted:b.people.ContainsKey(c.CustomerId)) && b.people.ContainsKey(c.OwnerId)
                     && c.MicroCreditsPerWattTick>=1 && c.MicroCreditsPerWattTick<=100 && c.TotalDeliveredWattTicks>=0
-                    && checked(c.TotalDeliveredWattTicks*c.MicroCreditsPerWattTick)==c.TotalMicroCredits,"Invalid agreement.");
+                    && c.OldWattTicks>=0 && c.OldWattTicks<=c.TotalDeliveredWattTicks && c.OldMicroCredits>=0
+                    && checked((c.TotalDeliveredWattTicks-c.OldWattTicks)*c.MicroCreditsPerWattTick+c.OldMicroCredits)==c.TotalMicroCredits,"Invalid agreement.");
+                Require(c.NewRate==0 || c.NewRate>c.MicroCreditsPerWattTick && c.NewRate<=100 && c.Status==ServiceAgreementStatus.Accepted,"Invalid price change.");
                 Require(c.Due>=0 && c.LimitMicroCredits>=0 && (c.LimitMicroCredits==0 || c.TotalMicroCredits<=c.LimitMicroCredits),"Invalid limit.");
                 if(c.Status==ServiceAgreementStatus.Cancelled)continue;
                 Require(b.sites[c.MeterId].Owner==c.OwnerId,"Installer mismatch.");

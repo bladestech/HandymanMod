@@ -27,6 +27,7 @@ public class ModelsLab : IModApi {
         if(!ready || Time.realtimeSinceStartup<next)return;
         ready=false;
         try{
+            if(!thrown)Pooled();
             if(!thrown)foreach(var n in all){
                 var p=Prefab(n);
                 Check(p.name.StartsWith("hm:") && p.GetComponent<BoxCollider>()!=null && p.CompareTag("T_Block"),n+" collider "+p.GetComponent<BoxCollider>().center+" size "+p.GetComponent<BoxCollider>().size);
@@ -43,6 +44,21 @@ public class ModelsLab : IModApi {
             Debug.Log("[lab] PASS");
         }catch(Exception e){Debug.Log("[lab] FAIL "+e);}
         Application.Quit();
+    }
+    // A placed block does not ask its shape for a model. It takes whatever the game's pool holds under the model's name.
+    static void Pooled(){
+        var any=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance;
+        var pool=(System.Collections.IDictionary)typeof(GameObjectPool).GetField("pool",any).GetValue(GameObjectPool.Instance);
+        var wrong=new List<string>();
+        foreach(var n in all){
+            string key=((BlockShapeModelEntity)Block.GetBlockValue(n).Block.shape).modelName;
+            var item=pool[key];
+            var got=(GameObject)item.GetType().GetField("prefab",any).GetValue(item);
+            bool want=n.EndsWith("New",StringComparison.Ordinal),has=got.name.EndsWith("_new",StringComparison.Ordinal);
+            Debug.Log("[lab] placing "+n+" takes "+key+" and gets "+got.name);
+            if(want!=has || got!=Prefab(n).gameObject)wrong.Add(n);
+        }
+        Check(wrong.Count==0,"every placed machine has its own finish"+(wrong.Count==0?"":", but not "+String.Join(", ",wrong.ToArray())));
     }
     // The game's pool destroys discarded models, and used to take the materials every other machine shares.
     static bool thrown;

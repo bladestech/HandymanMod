@@ -209,6 +209,10 @@ if __name__ == '__main__':
         a = np.clip((.995-r)*512, 0, 1)*255; return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a]).astype(np.uint8))
     for name, i, sq, px in (('hm_dial_load', 0, False, 420), ('hm_dial_battery', 1, True, 220), ('hm_dial_fuel', 2, True, 220), ('hm_dial_output', 4, False, 300)):
         bezel(faces[i], sq).resize((px, px), Image.LANCZOS).save(os.path.join(sprites, name+'.png'))
+    # The meter screen changes to a finer scale for small loads.
+    for top in (30, 300):
+        face = dark('W', 'OUTPUT', 6, 5, [str(top*i//6) for i in range(7)], 4)
+        bezel(face, False).resize((300, 300), Image.LANCZOS).save(os.path.join(sprites, f'hm_dial_output{top}.png'))
     bezel(warm.crop((0, 0, 1024, 1024)), False).resize((420, 420), Image.LANCZOS).save(os.path.join(sprites, 'hm_dial_temp.png'))
     # Needles point up with their pivot at the sprite centre.
     for name, col in (('hm_needle', (24, 22, 20)), ('hm_needle_red', (178, 30, 18))):

@@ -4,7 +4,7 @@
 
 The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
-Updated 1 January 2027 with 0.5.0, which adds outlets, fridges, a freezer and optional food spoilage. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
+Updated 1 January 2027 with 0.6.0, which adds several companies per player, clearer prices, bigger rooms, storms, the season on the HUD and the logo. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
 
@@ -129,12 +129,47 @@ The owner asked for homes that run on their own power and use the grid only when
 - `Frost.cs` frosts plants. It paints copies of their textures with `Hidden/Internal-Colored`, whose blend modes leave alpha alone. Forest-only models change their shared material. Oaks also grow in the desert, so each oak in the forest gets a twin material that is never destroyed. Grass is one mesh per map section and shares one atlas, so forest sections get a copied material.
 - Owner's decisions: snow in the forest and snow biomes only, never in desert, wasteland or burnt forest. Snow must build up in patches, not switch on.
 - A door counts as a wall while it is closed. Closed doors look open to `WaterFlowMask`, so `Climate` asks the door itself.
-- Factory-new blocks are named after their worn twin plus `New`, extend it and set `HmFinish`. Compare block types only through `HandymanMod.Worn(...)`, or the new gear stops working. The finish shares the worn GLB and swaps the `_new` maps, painted by `art/models.ps1 -Fresh`.
+- Factory-new blocks are named after their worn twin plus `New`, extend it and name the model `hm:NAME_new`. The game pools placed models by that name alone, so two finishes under one name both come out the same. The Models suite checks what the pool hands out. Compare block types only through `HandymanMod.Worn(...)`, or the new gear stops working. The finish shares the worn GLB and swaps the `_new` maps, painted by `art/models.ps1 -Fresh`.
 - `test-mod.ps1 -New` runs a suite with every machine placed as its new twin and the smart thermostat in place of the dial one.
 - `LiveScreen.cs` draws the smart thermostat's display on the CPU, only when a number on it changes.
 - `CrewBook.cs` holds who works for whom (`Account.Boss`, `Account.Asked`) and `Crew.cs` adds admins and the screen. Check rights with `Crew.Runs(book,owner,actor)`, then act under the owner with `Crew.Seat`. Prices use `Crew.Seller`, which leaves the crew out. `OwnerSet` gives what a crew member places to the company. Joining needs the player's own yes, since it decides who owns what they build.
 - `Climate.Reset` throws unless all five kinds of `HmClimate` block exist.
 - `src/Sounds.cs` follows a machine's `Activated` child. Flames in the furnace need the game's additive particle shader. The Models suite logs which one it found.
+
+## Prices
+
+- `Prices.cs` holds the rules. An agreement still stores millionths of a Duke per watt-update, 1 to 100. Players only see Dukes per kWh, which is 22.5 times that.
+- `NewRate` is a raise the customer has not answered. `Answer` takes the price they saw, so it cannot change under their finger. `OldWattTicks` and `OldMicroCredits` hold what was billed before the present price, and `Load` checks the totals against both.
+- Versions before 0.5.1 refuse a book in which a price has changed during an agreement.
+
+## Room size and the edge of the outdoors
+
+- Owner's decision: 4,000 m³ is the standard room for one unit, and bigger rooms are slower unless units are added. `ClimateMath.Ease` lowers mass and wall loss for rooms from 300 to 4,000 m³, then both grow with size. `RoomLimit` is the hard cap.
+- `Climate.Explore` floods a room once. Only a room that meets the sky or hits the cap gets the second look, where `Porch` treats covered air as outdoors when it sees the sky both along and across. The idea is the owner's, from EZvac.
+- After a big room the next survey waits longer, so cost per second stays flat.
+
+## How storms are drawn
+
+- `src/Storms.cs` runs on clients only and never changes the weather. It clones the game's own rain and snow particles, so collisions, splashes and materials stay right, and fades the stock ones out while ours run. Showing both at once looked wrong to the owner.
+- Never add to `SkyManager.SetFogDensity`. The game eases its density from the last frame's value, so an addition piles up to solid fog. Add in `UpdateFogShader` instead. The owner wants to see through storms: `StormMath.Haze` stays under 0.14.
+- Stock rain falls at 45 m/s. Keep that speed and lean it. Slower drops with the same wind fly sideways.
+- Lightning is drawn inside the camera's far plane at the same apparent size. Thunder uses the real distance.
+- `play.ps1 -Photo -Only storm` photographs stock and ours in one place and films ten seconds of each. The season on the HUD is added to the game's `outsidetemp` text, so it follows other HUD mods.
+
+## Several companies for one player
+
+- `Companies.cs` holds the rules. The first company is the player's own account. Each further one is an `Account` called `<player id>~<n>` with `Founder` set. Owners in the book are account ids, so compare rights with `book.Owns`, `book.Works` or `book.Kin`, never with `==` against a player id. Call `book.Person(id)` before handing an id to the game.
+- `PlantOperations.OwnerOf` asks the book first. The game's own tile owner only knows the player.
+- Owner's decisions: each company has its own Dukes, and each new switchboard asks which company it is for. Machines follow when wired in (`Assign`) and meters follow on the slow poll (`Follow`), unless an agreement is open.
+- `Account.Active` is the company on the screen. `pay` with three parts pays into it. With two parts, at a meter, it pays the player's own balance, which is what bills are taken from.
+- A closed company keeps its account without a name, because old agreements refer to it. Ids are never reused.
+- Versions before 0.6.0 refuse a book with names that use the new characters.
+
+## Power down a long line
+
+- The stock game stops walking a line once the supply is spent, and devices past that point keep their old state. `PlantPool` records what the walk reached and darkens the rest.
+- `Breakers.Halts` finds what holds power back further down, so a reading of 1 W comes with a reason.
+- The Chain suite compares random networks of over 10,000 devices with a separate calculation. Its devices have no blocks, so the game and the mod both forget them at startup and the test puts them back.
 
 ## Fridges and spoiling
 
