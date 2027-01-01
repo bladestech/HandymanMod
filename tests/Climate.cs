@@ -235,6 +235,17 @@ public class Lab:IModApi {
         Tool(pump,ventA);Tool(ventA,ventB);Tool(ventB,ventA,false);
         var duct=DuctRoute.Read(Part(ventA).Path);var back=Climate.Behind(w,Part(ventA));
         Check(duct[0].Equals(new Cell(pump.x,pump.y+1,pump.z)) && duct[duct.Count-1].Equals(new Cell(back.x,back.y,back.z)),"the duct runs from the unit to the wall behind the vent: "+Part(ventA).Path);
+        // Between the outside wall and the vents, nothing may show in the rooms.
+        // These vents hang free, so the ends of each duct have to be in the open.
+        Func<ClimatePart,Cell[]> bare=v=>DuctRoute.Cells(DuctRoute.Read(v.Path)).Where(c=>!c.Equals(DuctRoute.Read(v.Path)[0]) && !c.Equals(DuctRoute.Read(v.Path).Last()) && c.X>=X && c.X<=X+4 && c.Y>=Y && c.Y<=Y+2 && c.Z>=Z && c.Z<=Z+10 && w.GetBlock(new Vector3i(c.X,c.Y,c.Z)).isair).ToArray();
+        Check(bare(Part(ventA)).Length==0 && bare(Part(ventB)).Length==0,"ducts stay inside the walls: "+Part(ventA).Path+" and "+Part(ventB).Path);
+        // A duct from before hung in the room. It moves into the walls by itself.
+        string good=Part(ventA).Path;int within=Part(ventA).Inside,beyond=Part(ventA).Outdoors;
+        var old=Part(ventA);old.Laid=0;old.Path=DuctRoute.Write(new List<Cell>{new Cell(pump.x,pump.y+1,pump.z),new Cell(X+2,pump.y+1,pump.z),new Cell(back.x,back.y,back.z)});
+        for(int i=0;i<3;i++)Climate.Renew(w,Book);
+        Check(old.Path==good && old.Inside==within && old.Outdoors==beyond && old.Laid==DuctRoute.Rules && Book.Served(Part(ventB)),"an older duct is laid again inside the walls");
+        Tool(pump,ventA); // Clicking a finished link again is harmless.
+        Check(old.Path==good && Book.Served(Part(ventB)),"and keeps a good route");
         Check(Part(ventA).Outdoors>0 && Part(ventB).Outdoors<=Part(ventA).Outdoors && Book.LossTo(Part(ventB))>Book.LossTo(Part(ventA)) && Book.LossTo(Part(ventB))<.3,"longer ducts lose more, "+Book.LossTo(Part(ventA)).ToString("0.000")+" and "+Book.LossTo(Part(ventB)).ToString("0.000"));
         owner.at=dial.ToVector3();guest.at=owner.at;
         Check(Panel.Handle(Book,guest,"duct",dial,0,"cut")["ok"]!="true" && Book.ThermostatFor(Part(ventB))==Part(dial),"strangers cannot cut ducts");

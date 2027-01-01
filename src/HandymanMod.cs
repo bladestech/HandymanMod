@@ -66,14 +66,21 @@ namespace Handyman {
             // Block models load before the world starts, on clients as well as servers.
             GridModels.Folder=Path.Combine(mod.Path,"Models");
             Sounds.Folder=Path.Combine(mod.Path,"Sounds");
-            var client=new Harmony("handyman.models");
-            foreach(var t in Everywhere)
-                client.CreateClassProcessor(t).Patch();
+            // Registered before any hook is applied, so a hook that fails can never keep the accounts from starting.
             ModEvents.GameStartDone.RegisterHandler(Start);
             ModEvents.ChatMessage.RegisterHandler(Commands.Chat);
             ModEvents.WorldShuttingDown.RegisterHandler(Stop);
             ModEvents.GameShutdown.RegisterHandler(Forget);
             ModEvents.GameUpdate.RegisterHandler(Update);
+            var client=new Harmony("handyman.models");
+            foreach(var t in Everywhere)if(!GameManager.IsDedicatedServer || !Drawn.Contains(t))Try(client,t);
+        }
+        // Only for a player's screen. The dedicated server download leaves out some of the methods these hook.
+        static readonly Type[] Drawn=new[]{typeof(Storms.Frame),typeof(Storms.Fog),typeof(Storms.Light),typeof(Storms.Quiet),typeof(SeasonHud.Show),typeof(Ground.Table)};
+        // One missing method costs one feature, not the mod.
+        static void Try(Harmony h,Type t){
+            try{h.CreateClassProcessor(t).Patch();}
+            catch(Exception e){Debug.LogError("[Handyman] Could not hook "+t.FullName+". The rest of the mod carries on. "+e);}
         }
         // Patched on every client before a world loads. The server's own patches come later and must not repeat these.
         internal static readonly Type[] Everywhere=new[]{typeof(GridModels).GetNestedType("Load",System.Reflection.BindingFlags.NonPublic),typeof(GridModels.Keep),typeof(GridMotion.SourcePlaced),typeof(GridMotion.MeterPlaced),typeof(Sounds.Load),typeof(Air.Weather),typeof(Food.Card),typeof(Ground.Table),typeof(Storms.Frame),typeof(Storms.Fog),typeof(Storms.Light),typeof(Storms.Quiet),typeof(SeasonHud.Show),typeof(Lines.Hang),typeof(Lines.Recycle)}.Concat(WireTool.Patches).Concat(SkillPages.Patches).ToArray();
@@ -163,7 +170,7 @@ namespace Handyman {
         }
         static void Forget(ref ModEvents.SGameShutdownData data){Fresh();}
         // Nothing about one world may follow a player into the next.
-        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();Food.Reset();DuctView.Clear();Ground.Reset();Storms.Forget();SeasonHud.Shown=SeasonHud.None;Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
+        static void Fresh(){GridMotion.Latest.Clear();Air.Reset();Food.Reset();DuctView.Clear();Ground.Reset();if(!GameManager.IsDedicatedServer)Storms.Forget();SeasonHud.Shown=SeasonHud.None;Gauges.Reset();XUiC_Console.Leave();Panel.Forget();}
         static void Stop(ref ModEvents.SWorldShuttingDownData data){ Flush();Book=null;Store=null;retry=0;MeterGate.Release();Fresh(); }
         static void Update(ref ModEvents.SGameUpdateData data){
             Food.Carry();

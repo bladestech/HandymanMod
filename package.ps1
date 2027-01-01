@@ -4,17 +4,20 @@ Set-Location $PSScriptRoot
 & .\build-mod.ps1 -Game $Game
 & .\unit-tests.ps1
 & .\build-app.ps1 -Test
-$files=@('ModInfo.xml','Handyman.dll','Config\blocks.xml','Config\items.xml','Config\recipes.xml','Config\sounds.xml','Config\buffs.xml','Config\Localization.csv')
-$files+=Get-ChildItem Handyman\Models\* -Include *.glb,*.jpg|ForEach-Object {"Models\$($_.Name)"}
-$files+=Get-ChildItem Handyman\Sounds\*.wav|ForEach-Object {"Sounds\$($_.Name)"}
-$files+=Get-ChildItem Handyman\Config\XUi_InGame\*.xml|ForEach-Object {"Config\XUi_InGame\$($_.Name)"}
-$files+=Get-ChildItem Handyman\UIAtlases\UIAtlas\*.png|ForEach-Object {"UIAtlases\UIAtlas\$($_.Name)"}
-$files+=Get-ChildItem Handyman\UIAtlases\ItemIconAtlas\*.png|ForEach-Object {"UIAtlases\ItemIconAtlas\$($_.Name)"}
+# Everything in the mod folder ships. A list written by hand once left out loot.xml, and fridges did not work.
+$root=(Resolve-Path Handyman).Path
+$files=@(Get-ChildItem Handyman -Recurse -File|Where-Object {$_.Extension -ne '.pdb'}|ForEach-Object {$_.FullName.Substring($root.Length+1)})
+$odd=@($files|Where-Object {$_ -notmatch '\.(xml|dll|csv|glb|jpg|png|wav)$'})
+if($odd){throw "Unexpected files in the mod folder: $odd"}
+foreach($name in git ls-files Handyman){if($files -notcontains $name.Substring(9).Replace('/','\')){throw "Missing $name"}}
 # Every item and block shows an icon of its own.
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml,Handyman\Config\items.xml -Raw),'name="CustomIcon" value="(\w+)"')){
     if($files -notcontains "UIAtlases\ItemIconAtlas\$($m.Groups[1].Value).png"){throw "Missing icon $($m.Groups[1].Value)"}
 }
 foreach($face in 'dials.jpg','climate.jpg','dials_new.jpg','climate_new.jpg','cold.jpg','cold_new.jpg','digits.jpg','flame.jpg','duct_albedo.jpg','duct_normal.jpg','duct_surface.jpg'){if($files -notcontains "Models\$face"){throw "Missing $face"}}
+# Every container a block names must be in loot.xml.
+$loot=(Get-Content Handyman\Config\loot.xml -Raw)
+foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'name="LootList" value="(hm\w+)"')){if($loot -notmatch "lootcontainer name=`"$($m.Groups[1].Value)`""){throw "Missing container $($m.Groups[1].Value)"}}
 # A block that hums needs all three parts of its sound.
 foreach($m in [regex]::Matches((Get-Content Handyman\Config\blocks.xml -Raw),'name="HmSound" value="(\w+),')){
     foreach($part in 'start','loop','stop'){if($files -notcontains "Sounds\$($m.Groups[1].Value)_$part.wav"){throw "Missing sound $($m.Groups[1].Value)_$part"}}
@@ -37,6 +40,7 @@ New-Item -ItemType Directory -Force "$stage\Handyman\Config\XUi_InGame","$stage\
 foreach($name in $files){
     $path=Join-Path 'Handyman' $name
     if($name.EndsWith('.xml')){[xml]$doc=Get-Content $path -Raw}
+    New-Item -ItemType Directory -Force (Split-Path "$stage\Handyman\$name")|Out-Null
     Copy-Item $path "$stage\Handyman\$name"
 }
 Copy-Item README.md,LICENSE,NOTICE,'run\app\Handyman Manager.exe' $stage.FullName

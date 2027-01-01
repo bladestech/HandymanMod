@@ -4,7 +4,7 @@
 
 The owner asked for work to resume on 23 December 2026. The interrupted alpha6 trial was replaced by the fresh pair base20261223a, which passed on unchanged code. The two-customer persistence experiment then passed over three boots as shared1. The later build adds pooled plants and original models. Its evidence uses the final_ trials, where the untouched suites ran on the build just before the last model surface change. No player session is scheduled.
 
-Updated 1 January 2027 with 0.6.0, which adds several companies per player, clearer prices, bigger rooms, storms, the season on the HUD and the logo. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
+Updated 1 January 2027 with 0.6.2, which fixes dedicated servers, fridges and duct routes on top of 0.6.0, which adds several companies per player, clearer prices, bigger rooms, storms, the season on the HUD and the logo. This is a public alpha for PC. Check `git status --short` and `git log -3 --oneline` before editing. The authoritative source is the working tree and the [main branch](https://github.com/bladestech/HandymanMod). Keep local edits that have not been pushed. The last tested game was 7 Days to Die V3.5.0 b16, Steam build 27246757. Check the installed version again after any game update.
 
 ## What the owner wants
 
@@ -121,7 +121,7 @@ The owner asked for homes that run on their own power and use the grid only when
 - Joined rooms are mixed once, by volume, for every vent in the new space. Players are told when they leave a conditioned room, and `Air.Reset` clears client state between worlds.
 - Refuelling trusts the client's gasoline count, because the game keeps backpacks on the client. Only the owner and allies can fill a furnace.
 - Units on standby are silent and still. `GridMotion.Poll` decides that from the load.
-- Nothing joins a thermostat by itself. `ClimatePart.Link` holds a unit's thermostat or the unit or vent feeding a vent, and `UtilityBook.Match` decides what two picks mean. `DuctRoute` is a price-based path search with no game code. `Climate.Price` prices each block. `DuctNet` turns the runs into a trunk with branches, also without game code, and `DuctMesh` shapes each part. `DuctView` draws ducts on clients from `NetPackageHmDucts`, sent only when they change.
+- Nothing joins a thermostat by itself. `ClimatePart.Link` holds a unit's thermostat or the unit or vent feeding a vent, and `UtilityBook.Match` decides what two picks mean. `DuctRoute` is a price-based path search with no game code. `Climate.Price` prices each block from the costs in `DuctRoute`: the owner wants ducts inside walls unless that is too far. Raise `DuctRoute.Rules` when routes should be chosen anew, and `Climate.Renew` lays older ducts again. `DuctNet` turns the runs into a trunk with branches, also without game code, and `DuctMesh` shapes each part. `DuctView` draws ducts on clients from `NetPackageHmDucts`, sent only when they change.
 - `ItemActionHmDuct` is the tool. It asks through `NetPackageHmAsk` with page `duct` and shows the answer as a tooltip.
 - Rooms drift toward `ClimateMath.Rest`: walls feel `Natural` (a slow biome average, then the ground at 58 with depth) and gaps feel the true weather.
 - `Seasons.cs` holds the calendar without game code. `Outdoors.cs` replaces the result of `BiomeWeather.CalcGlobalTemperature` on the server. The game itself turns rain to snow at 32 and sends the result to clients. Viewer event weather keeps stock numbers.
@@ -147,6 +147,12 @@ The owner asked for homes that run on their own power and use the grid only when
 - Owner's decision: 4,000 m³ is the standard room for one unit, and bigger rooms are slower unless units are added. `ClimateMath.Ease` lowers mass and wall loss for rooms from 300 to 4,000 m³, then both grow with size. `RoomLimit` is the hard cap.
 - `Climate.Explore` floods a room once. Only a room that meets the sky or hits the cap gets the second look, where `Porch` treats covered air as outdoors when it sees the sky both along and across. The idea is the owner's, from EZvac.
 - After a big room the next survey waits longer, so cost per second stays flat.
+
+## Hooks and the dedicated server
+
+- Before a release, unpack the zip and run the suites with `HM_MOD` set to its Handyman folder. The project folder once held files the zip lacked.
+- The separate Dedicated Server download may lack client methods. A server owner reported that `WeatherManager.ParticlesFrameUpdate` is missing there, which stopped 0.6.0 before the accounts started. The suites run the regular game in server mode, so they cannot catch this.
+- Event handlers are registered before any hook. `HandymanMod.Try` lets a startup hook fail alone. Hooks that only draw belong in `HandymanMod.Drawn`, which a dedicated server skips.
 
 ## How storms are drawn
 

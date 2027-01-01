@@ -13,7 +13,7 @@ if(!$Restart){
         .\build-app.ps1 -Test
         & .\run\mgr\cases.exe "$PSScriptRoot\Handyman" "$dir\data" lab
         if($LASTEXITCODE){throw 'The manager could not prepare the server'}
-    }else{Copy-Item Handyman "$dir\data\Mods\Handyman" -Recurse}
+    }else{Copy-Item $(if($env:HM_MOD){$env:HM_MOD}else{"Handyman"}) "$dir\data\Mods\Handyman" -Recurse}
     $files=if($Suite -eq "Dynamic"){ @("/define:DYNAMIC","tests\Lab.cs","tests\Dynamic.cs","tests\UserFlow.cs") }else{ @("tests\$Suite.cs") }
     if($New){
         # The same test with every machine placed as its factory-new twin, and the smart thermostat on the wall.

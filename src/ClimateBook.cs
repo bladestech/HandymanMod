@@ -15,6 +15,7 @@ namespace Handyman {
         public string Link;  // A unit's thermostat, or the unit or vent that feeds this vent. Written x,y,z.
         public string Path;  // The corners of the duct that comes in here.
         public int Inside,Outdoors; // Metres of that duct.
+        public int Laid;     // The routing rules this duct was laid by.
         public int Break;    // Where that duct broke, counted from 1 along its cells. Zero while it is whole.
         internal bool Is(string kind){return Kind==kind;}
     }
@@ -159,7 +160,7 @@ namespace Handyman {
             for(int i=0;i<=Climate.Count;i++){at=Source(at);if(at==null)return false;if(at==p)return true;}
             return true;
         }
-        static void Loose(ClimatePart p){p.Link=p.Path=null;p.Inside=p.Outdoors=p.Break=0;}
+        static void Loose(ClimatePart p){p.Link=p.Path=null;p.Inside=p.Outdoors=p.Break=p.Laid=0;}
         // Decides what a link between two machines means. The first is the one picked first.
         public void Match(string actor,ClimatePart a,ClimatePart b,out ClimatePart source,out ClimatePart child){
             Pair(actor,a,b,out source,out child);
@@ -242,7 +243,7 @@ namespace Handyman {
                 var from=run[i-1];var to=run[i];
                 to.Link=Spot(from.X,from.Y,from.Z);
                 var way=DuctRoute.Read(from.Path);way.Reverse();
-                to.Path=DuctRoute.Write(way);to.Inside=from.Inside;to.Outdoors=from.Outdoors;
+                to.Path=DuctRoute.Write(way);to.Inside=from.Inside;to.Outdoors=from.Outdoors;to.Laid=from.Laid;
                 to.Break=from.Break==0?0:Math.Max(1,DuctRoute.Cells(way).Count+1-from.Break);
             }
             Loose(vent);

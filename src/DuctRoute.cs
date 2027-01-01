@@ -13,12 +13,21 @@ namespace Handyman {
         public Cell Step(int way){return new Cell(X+DuctRoute.Ways[way,0],Y+DuctRoute.Ways[way,1],Z+DuctRoute.Ways[way,2]);}
         public override string ToString(){return X.ToString(CultureInfo.InvariantCulture)+","+Y.ToString(CultureInfo.InvariantCulture)+","+Z.ToString(CultureInfo.InvariantCulture);}
     }
-    // Lays a duct the way an installer would: straight runs, few bends, along ceilings where it can.
+    // Lays a duct the way an installer would: out of sight in walls and floors, with straight runs and few bends.
+    // It crosses a room only when the hidden way is several times longer, and then it keeps to the ceiling and the walls.
     // The caller prices each cubic metre. No game code, so the unit tests can check it.
     public static class DuctRoute {
         public static readonly int[,] Ways={{0,1,0},{0,-1,0},{0,0,1},{0,0,-1},{1,0,0},{-1,0,0}};
         const double Bend=2.5;
-        const int Margin=6,Limit=60000;
+        const int Margin=6,Limit=90000;
+        public const int Rules=1; // Goes up when routes are chosen differently, so ducts laid before are laid again.
+        // What a metre costs. One metre in full view under a ceiling is worth a detour of about four hidden ones.
+        public const double Hidden=1,Soil=5,Partly=9,Machine=30; // Partly is glass, stairs, railings and other blocks a duct would show through.
+        public static double Open(bool sky,bool ceiling,bool wall,bool floor){
+            if(sky)return wall || floor?5:9;
+            if(ceiling)return wall?3.5:4.5;
+            return wall || floor?6.5:9;
+        }
         struct Node {internal Cell At;internal int Way;internal double Cost,Score;}
         sealed class Heap {
             readonly List<Node> n=new List<Node>();

@@ -323,6 +323,7 @@ namespace Handyman {
                     int seen=0;
                     for(int i=0;i<Math.Min(3,vents.Length) && seen<1500;i++)seen+=Survey(w,b,vents[turn++%vents.Length]);
                     scan+=seen/3000f;
+                    Renew(w,b);
                 }
                 if(Time.time<due)return;
                 float step=due==0?1:Mathf.Clamp(Time.time-due+1,1,5);
@@ -490,7 +491,11 @@ namespace Handyman {
             var w=GameManager.Instance.World;
             b.Match(actor,from,to,out source,out child);
             if(child.Link==Key(source)){
-                if(child.Break==0)return "Already connected.";
+                if(child.Break==0){
+                    string was=child.Path;
+                    if(was==null || !Route(w,b,source,child) || child.Path==was)return "Already connected.";
+                    return Told(b,child,"Duct laid again");
+                }
                 b.Mend(child);return "Duct repaired.";
             }
             if(child.Is(ClimateMath.Vent) && source.Is(ClimateMath.Thermostat)){b.Join(source,child,null,0,0);return "Vent linked. Now click the unit, and its duct runs by itself.";}
@@ -507,17 +512,51 @@ namespace Handyman {
             return said+(b.Feed(child)==null?" Now link one of these vents to a unit.":b.ThermostatFor(child)==null?" Now link the unit to a thermostat.":"");
         }
         static string Lay(World w,UtilityBook b,ClimatePart source,ClimatePart child){
+            int indoors;
+            var path=Way(w,b,source,child,out indoors);
+            if(path==null)return null;
+            b.Join(source,child,DuctRoute.Write(DuctRoute.Corners(path)),indoors,path.Count-indoors);
+            child.Laid=DuctRoute.Rules;
+            return Told(b,child,"Duct run");
+        }
+        static string Told(UtilityBook b,ClimatePart child,string what){return what+", "+(child.Inside+child.Outdoors)+" m, "+Math.Round(100*b.LossTo(child))+"% lost on the way.";}
+        // Gives a whole duct a new way between the same two machines.
+        static bool Route(World w,UtilityBook b,ClimatePart source,ClimatePart child){
+            int indoors;
+            var path=Way(w,b,source,child,out indoors);
+            child.Laid=DuctRoute.Rules;
+            if(path==null)return false; // The old way stays.
+            child.Path=DuctRoute.Write(DuctRoute.Corners(path));child.Inside=indoors;child.Outdoors=path.Count-indoors;
+            HandymanMod.Changed=true;
+            return true;
+        }
+        // Ducts from an older version move into the walls one at a time, once the whole area has loaded.
+        internal static void Renew(World w,UtilityBook b){
+            foreach(var v in b.Climate){
+                if(v.Path==null || v.Break!=0 || v.Laid>=DuctRoute.Rules)continue;
+                var at=v.Link==null?Vector3i.zero:HandymanMod.Spot(v.Link);
+                var source=b.ClimateAt(at.x,at.y,at.z);
+                if(source==null || !Loaded(w,At(source),At(v)))continue;
+                Route(w,b,source,v);
+                return;
+            }
+        }
+        static bool Loaded(World w,Vector3i a,Vector3i b){
+            for(int x=Math.Min(a.x,b.x)-8;x<=Math.Max(a.x,b.x)+23;x+=16)for(int z=Math.Min(a.z,b.z)-8;z<=Math.Max(a.z,b.z)+23;z+=16)
+                if(w.GetChunkFromWorldPos(new Vector3i(x,0,z))==null)return false;
+            return true;
+        }
+        static List<Cell> Way(World w,UtilityBook b,ClimatePart source,ClimatePart child,out int indoors){
             var start=source.Is(ClimateMath.Vent)?Behind(w,source):At(source)+(Tall(source.Kind)?Vector3i.up:Vector3i.zero);
             var end=Behind(w,child);
             var shut=new HashSet<Vector3i>(b.Climate.SelectMany(p=>Tall(p.Kind)?new[]{At(p),At(p)+Vector3i.up}:new[]{At(p)}));
-            int indoors=0;
+            indoors=0;
             // Ducts from the same unit share a trunk for as long as that is no detour.
-            var trunk=new HashSet<Cell>(source.Is(ClimateMath.Vent)?new Cell[0]:b.Climate.Where(p=>p!=child && p.Is(ClimateMath.Vent) && p.Link==Key(source) && p.Path!=null).SelectMany(p=>DuctRoute.Cells(DuctRoute.Read(p.Path))));
+            var trunk=new HashSet<Cell>(source.Is(ClimateMath.Vent)?new Cell[0]:b.Climate.Where(p=>p!=child && p.Is(ClimateMath.Vent) && p.Link==Key(source) && p.Path!=null && p.Laid>=DuctRoute.Rules).SelectMany(p=>DuctRoute.Cells(DuctRoute.Read(p.Path))));
             var path=DuctRoute.Find(Of(start),Of(end),source.Is(ClimateMath.Furnace)?0:-1,c=>{double p=Price(w,new Vector3i(c.X,c.Y,c.Z),shut);return p>0 && trunk.Contains(c)?1:p;});
             if(path==null)return null;
             foreach(var c in path)if(!w.IsOpenSkyAbove(c.X,c.Y,c.Z))indoors++;
-            b.Join(source,child,DuctRoute.Write(DuctRoute.Corners(path)),indoors,path.Count-indoors);
-            return "Duct run, "+path.Count+" m, "+Math.Round(100*b.LossTo(child))+"% lost on the way.";
+            return path;
         }
         // A blast tears every duct it reaches. A duct also falls when the block it hangs from or runs through is smashed.
         internal static void Blast(Vector3 at,float radius){
@@ -537,22 +576,23 @@ namespace Handyman {
                 HandymanMod.Changed=true;
             }
         }
-        // Along a ceiling is best. Through a wall costs more, and other machines and doors are kept clear.
+        // Out of sight is best. Other machines and doors are kept clear.
         static bool Solid(World w,Vector3i p){var v=w.GetBlock(p);return !v.isair && v.rotatedWaterFlowMask!=0;}
+        static readonly BlockFaceFlag Closed=new[]{BlockFace.Top,BlockFace.Bottom,BlockFace.North,BlockFace.South,BlockFace.East,BlockFace.West}.Aggregate(BlockFaceFlag.None,(a,f)=>a|BlockFaceFlags.FromBlockFace(f));
         static double Price(World w,Vector3i p,HashSet<Vector3i> shut){
             if(p.y<2 || p.y>253 || shut.Contains(p) || w.GetChunkFromWorldPos(p)==null)return -1;
             var v=w.GetBlock(p);
             if(v.isair){
-                // Best under a ceiling and along a wall, then along a wall or floor. Hanging in the open costs most.
                 bool side=false;
                 for(int i=2;i<6 && !side;i++)side=Solid(w,p+steps[i]);
-                if(w.IsOpenSkyAbove(p.x,p.y,p.z))return side || Solid(w,p+Vector3i.down)?3:5;
-                if(!w.GetBlock(p+Vector3i.up).isair)return side?1.4:1.6;
-                return side || Solid(w,p+Vector3i.down)?2.8:4;
+                return DuctRoute.Open(w.IsOpenSkyAbove(p.x,p.y,p.z),!w.GetBlock(p+Vector3i.up).isair,side,Solid(w,p+Vector3i.down));
             }
             if(v.Block==null)return -1;
-            if(v.Block.HasTileEntity || v.ischild)return 30;
-            return v.Block.shape!=null && v.Block.shape.IsTerrain()?11:5.5;
+            if(v.Block.HasTileEntity || v.ischild)return DuctRoute.Machine;
+            var shape=v.Block.shape;
+            if(shape!=null && shape.IsTerrain())return DuctRoute.Soil;
+            // IsSolidCube is false for every building shape. A full cube closes all six sides, and mesh 0 is the opaque one.
+            return v.Block.MeshIndex==0 && (v.rotatedWaterFlowMask&Closed)==Closed?DuctRoute.Hidden:DuctRoute.Partly;
         }
         // Ducts and control wires near a player, for their game to draw.
         internal static readonly Dictionary<int,string> Drawn=new Dictionary<int,string>();

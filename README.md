@@ -159,7 +159,7 @@ Screens show how long things last at the present load: batteries until empty or 
 4. Press E on any of them. The screen shows every unit and room, what each one needs, and the watts in use. Set 50 to 90°F and a mode: auto, heat, cool or off.
 5. Fill a furnace from its screen while carrying gasoline and standing next to it.
 
-Ducts find their own way along ceilings and walls, and everyone can see them. Click a unit and then each vent, and the ducts share one trunk that gets narrower after every branch. Hangers hold ducts to the ceiling, or stands on the floor. Ducts linked in an older version get the new look by themselves. To give them a new route, cut the link and make it again. Every metre loses a little air, and duct under open sky loses about six times as much. Picking a thermostat and then a vent runs the duct from the nearest unit on that thermostat. Units on one thermostat share all its ducts. Ducts do not block movement.
+Ducts run hidden inside walls, floors and ceilings wherever those are solid. A duct crosses a room only when the hidden way is several times longer, and then it keeps to the ceiling. They avoid glass and stairs, where they would show. Everyone can see the ducts that are in the open. Click a unit and then each vent, and the ducts share one trunk that gets narrower after every branch. Hangers hold ducts to the ceiling, or stands on the floor. Ducts from an older version move into the walls by themselves when you come near. After rebuilding a wall, click the unit and the vent again to lay the duct anew. Every metre loses a little air, and duct under open sky loses about six times as much. Picking a thermostat and then a vent runs the duct from the nearest unit on that thermostat. Units on one thermostat share all its ducts. Ducts do not block movement.
 
 Explosions tear ducts, and a duct falls when the block it hangs from or runs through is smashed. Vents behind the break get no air. The screen says which room is affected. Click the vent with the Duct Tool to repair it. One click repairs every duct of the same unit that shares the break.
 
@@ -340,7 +340,7 @@ On Windows with PowerShell 7 and .NET Framework 4.x, run the following from the 
 .\package.ps1 -Game "D:\SteamLibrary\steamapps\common\7 Days To Die"
 ```
 
-The build produces `dist/Handyman-0.6.0.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
+The build produces `dist/Handyman-0.6.2.zip` and verifies it by extracting and comparing each packaged mod file. The archive holds the mod's Handyman folder and the Handyman Manager app. See [development and tests](DEVELOPMENT.md), [electricity research](research/electricity.md), [restoration trials](research/restoration.md) and [roadmap](ROADMAP.md).
 
 ## License
 

@@ -143,6 +143,43 @@ public static class DuctCases {
         Check(up[1].Equals(At(0, 1, 0)), "way 0 must be up (+Y), got " + Text(up));
     }
 
+    // A two-storey house, 10 by 8 inside, with one-block walls, a floor between the storeys and a stairwell through it.
+    static double House(Cell c, bool stairwell) {
+        bool inX = c.X >= 0 && c.X <= 11, inZ = c.Z >= 0 && c.Z <= 9, inY = c.Y >= 0 && c.Y <= 8;
+        if (!inX || !inZ || !inY) return c.Y < 0 ? DuctRoute.Soil : DuctRoute.Open(true, false, false, c.Y == 0);
+        bool well = stairwell && c.Y == 4 && c.X >= 4 && c.X <= 6 && c.Z >= 2 && c.Z <= 7;
+        if ((c.X == 0 || c.X == 11 || c.Z == 0 || c.Z == 9 || c.Y == 0 || c.Y == 4 || c.Y == 8) && !well) return DuctRoute.Hidden;
+        bool ceiling = (c.Y == 3 || c.Y == 7) && !(stairwell && c.Y == 3 && c.X >= 4 && c.X <= 6 && c.Z >= 2 && c.Z <= 7);
+        return DuctRoute.Open(false, ceiling, c.X == 1 || c.X == 10 || c.Z == 1 || c.Z == 8, c.Y == 1 || c.Y == 5);
+    }
+
+    static void Find_StaysInWallsAroundAStairwell() {
+        foreach (bool well in new[] { false, true })
+            foreach (int floor in new[] { 2, 6 }) {
+                // From a unit outside one end to a vent in the far wall.
+                Cell from = At(-2, 0, 4), to = At(11, floor, 5);
+                List<Cell> path = DuctRoute.Find(from, to, -1, c => House(c, well));
+                CheckWalk(path, from, to, "house");
+                foreach (Cell c in path)
+                    Check(c.X <= 0 || House(c, well) == DuctRoute.Hidden || c.Equals(to), "a duct shows in the room at (" + c + "): " + Text(path));
+            }
+    }
+
+    static void Find_CrossesARoomOnlyWhenTheWallsAreTooFar() {
+        // Two walls joined by one far away: straight across costs 4.5 a metre, and the way round is all hidden.
+        Func<int, Func<Cell, double>> gap = around => c => c.Y != 0 ? -1 : c.X == 0 || c.X == 6 || c.Z == around ? DuctRoute.Hidden : c.X > 0 && c.X < 6 && c.Z < around ? DuctRoute.Open(false, true, false, false) : -1;
+        List<Cell> near = DuctRoute.Find(At(0, 0, 0), At(6, 0, 0), -1, gap(4));
+        Check(near.Any(c => c.Z == 4), "a short detour is taken: " + Text(near));
+        List<Cell> far = DuctRoute.Find(At(0, 0, 0), At(6, 0, 0), -1, gap(30));
+        Check(far.Count == 7, "a long detour is not: " + Text(far));
+    }
+
+    static void Open_CeilingCornerIsTheBestPlaceInView() {
+        double corner = DuctRoute.Open(false, true, true, false), middle = DuctRoute.Open(false, true, false, false), wall = DuctRoute.Open(false, false, true, false), hanging = DuctRoute.Open(false, false, false, false);
+        Check(DuctRoute.Hidden < corner && corner < middle && middle < wall && wall < hanging, "order of places");
+        Check(DuctRoute.Partly > wall && DuctRoute.Soil > DuctRoute.Hidden, "a window is no place for a duct");
+    }
+
     static void Find_SameCellGivesOneCell() {
         Cell here = At(2, -1, 4);
         List<Cell> path = DuctRoute.Find(here, here, 0, Open());
@@ -438,6 +475,9 @@ public static class DuctCases {
             new KeyValuePair<string, Action>("Find_WallIsRoutedThroughItsOpening", Find_WallIsRoutedThroughItsOpening),
             new KeyValuePair<string, Action>("Find_EnclosedGoalHasNoRoute", Find_EnclosedGoalHasNoRoute),
             new KeyValuePair<string, Action>("Find_FirstArgumentForcesTheFirstWay", Find_FirstArgumentForcesTheFirstWay),
+            new KeyValuePair<string, Action>("Find_StaysInWallsAroundAStairwell", Find_StaysInWallsAroundAStairwell),
+            new KeyValuePair<string, Action>("Find_CrossesARoomOnlyWhenTheWallsAreTooFar", Find_CrossesARoomOnlyWhenTheWallsAreTooFar),
+            new KeyValuePair<string, Action>("Open_CeilingCornerIsTheBestPlaceInView", Open_CeilingCornerIsTheBestPlaceInView),
             new KeyValuePair<string, Action>("Find_SameCellGivesOneCell", Find_SameCellGivesOneCell),
             new KeyValuePair<string, Action>("Corners_WriteAndReadRoundTripWithNegativeCoordinates", Corners_WriteAndReadRoundTripWithNegativeCoordinates),
             new KeyValuePair<string, Action>("Corners_ExpandedStraightRunsGiveBackTheOriginalPath", Corners_ExpandedStraightRunsGiveBackTheOriginalPath),
